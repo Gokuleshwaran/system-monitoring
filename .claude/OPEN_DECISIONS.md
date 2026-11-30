@@ -1,0 +1,108 @@
+# Architecture and product decisions
+
+This file separates finalized decisions from the small set of items still deferred. Claude must not silently finalize deferred items.
+
+## Finalized baseline
+
+1. Product: centralized dashboard for monitoring authorized physical machines and VMs.
+2. OS scope: Windows and Linux.
+3. Frontend: Next.js + React + TypeScript.
+4. Backend: Node.js + Express + TypeScript.
+5. Database: Supabase PostgreSQL.
+6. Agent: common TypeScript codebase with platform-specific Windows/Linux collection.
+7. Deployment direction: native and Docker options.
+8. Agent sends outbound HTTPS data to Express; no direct agent-to-Supabase access.
+9. Local offline queue: SQLite.
+10. Monitoring includes CPU, RAM, GPU where supported, disk, network, system details, top processes and full process inventory.
+11. Detailed metrics retention target: 30 days.
+12. Rule-based analysis first; AI may be considered later.
+13. First release is read-only.
+14. **IP address is the actual machine primary key. No separate machine_id is to be introduced.**
+15. When a new IP is reported, a new machine record is created; the old record and its history are preserved. Never silently change the old primary key or migrate history.
+16. A separate agent_id exists for agent installation authentication/lifecycle; it is not machine identity.
+
+## Decisions approved on 2026-11-30 (previously open items A-K)
+
+### A. IP identity scope
+- Release 1 is a single organization with a **global IP-only primary key** (`machines.ip_address`, INET).
+- If an IP is already registered to another active agent, a second claim is **rejected and audited**.
+- Overlapping private IP ranges across networks are **unsupported** in release 1 and documented as a known limitation. A composite key would require a new explicit approval.
+
+### B. Reported IP
+- The agent reports **one primary IPv4** address taken from the interface holding the default route.
+- Loopback, link-local, container, virtual and VPN interfaces are ignored. An admin may override the interface in agent configuration.
+- IPv6 is deferred. API routes still canonicalize and URL-encode IP values safely.
+
+### C. Agent lifecycle
+- On an IP change, the backend creates a **new machine record**; the same agent_id/credential is re-associated to it. The old record is kept (marked offline/stale), with no history migration.
+- Every re-association is audit-logged.
+- **One active agent per IP.** Credential loss, reinstall or reimage = an admin revokes the old agent and issues a new enrollment token. Rotation happens on admin request. Revoked credentials are rejected immediately.
+
+### D. Registration and ownership
+- Single team with roles **admin** and **viewer**. No multi-tenancy, no per-machine ownership in release 1.
+- Registration uses an **admin-issued, one-time, expiring enrollment token**. The machine record is created for the IP the agent reports.
+
+### E. Database design
+- Metrics are stored as **wide rows per sample** (typed nullable columns; null = unavailable), time-partitioned, with 30-day raw retention via partition drop and hourly rollups for charts.
+- Idempotency: unique batch ID plus (ip, sample time).
+- Processes: top-N snapshots as a time series with 30-day retention; full inventory keeps the latest snapshot plus a short rolling history (default 24h, configurable). No command lines, environment variables or user content.
+- Final tables, columns, indexes and delete behavior are produced by the database stories and reviewed before migrations.
+
+### F. API contracts
+- Versioned under `/api/v1`. Machine routes: `/api/v1/machines/{ip}/...` with canonicalized, URL-encoded IP. Agent routes: `/api/v1/agent/*`.
+- Errors use RFC 9457 problem+json with request IDs. Cursor pagination with a maximum page size.
+- Exact request/response schemas are defined in the contracts stories and live in `packages/api-contracts`.
+
+### G. Agent behavior
+- Default intervals: CPU/RAM 2s; GPU/slower metrics 5s; batch send 5s; heartbeat 15s; top processes 5s; full inventory 30s.
+- Configuration is server-driven, delivered via heartbeat, with floor/ceiling limits.
+- SQLite queue is bounded (default 100 MB or 24h). On overflow the oldest raw samples are dropped and a counted gap is recorded. Retry uses exponential backoff with jitter, capped at 5 minutes.
+- Self-update is out of release 1.
+- GPU support: **NVIDIA only** (NVML/nvidia-smi). Other vendors report unsupported (null + capability metadata, never zero).
+
+### H. Docker
+- Docker agent supported on **Linux hosts only**: read-only /proc and /sys mounts, non-root, no privileged mode, no broad host mounts.
+- Windows hosts are monitored with the **native Windows Service**. Windows containers are out of scope.
+- Host metrics and container metrics are never conflated. Docker is also used for backend and web images.
+
+### I. Dashboard behavior
+- **5-second polling** (paused when the tab is hidden). No SSE/WebSocket/Supabase Realtime in release 1.
+- Chart ranges: 15m, 1h, 6h, 24h, 7d, 30d with server-side downsampling.
+- Alerts: **acknowledge only**, in-app only. No mute, escalation, email or Slack in release 1.
+
+### J. Analysis and recommendations (defaults, tunable)
+- Severities: Warning and Critical.
+- CPU and RAM: warning >= 85%, critical >= 95%, sustained 5 minutes. Disk: warning >= 85%, critical >= 95% (no window). GPU: warning >= 90% sustained 5 minutes. Offline: 3 missed heartbeats (45s).
+- Hysteresis: alert clears after 5 consecutive points below threshold. One open alert per machine+rule (deduplication); 15-minute cooldown after clear.
+- Recommendations are rule-based and show the triggering evidence. No automatic remediation.
+
+### K. Hosting and delivery
+- Provider-neutral: release 1 targets **Docker Compose on a single VM/host**; provider chosen later.
+- Registry: **GHCR**. CI/CD: GitHub Actions with tagged releases.
+- Supabase: separate dev and prod projects. Secrets: GitHub Environments plus host environment variables/Docker secrets.
+- Migrations run through the Supabase CLI as a gated pipeline step. Rollback = previous image tag plus forward-fix migrations.
+
+### Repository and tooling
+- Layout as in CLAUDE.md section 11. Node 22 LTS, pnpm workspaces, Zod for runtime validation, Vitest, Playwright, ESLint + Prettier, Husky hooks.
+- Trunk-based development with short-lived feature branches and pull-request review.
+- Load target to validate: 100 agents at default intervals.
+
+## Still deferred (not approved; do not assume)
+
+- Tuning of the J threshold values and the 100-agent load target after measurement.
+- IPv6 support.
+- AMD and Intel GPU support.
+- Email/Slack notifications, alert mute and escalation.
+- Agent self-update.
+- Windows containers.
+- Multi-tenancy, per-machine ownership, or a composite (site + IP) key.
+- Production hosting provider selection.
+- AI-assisted recommendations (provider, privacy, cost).
+
+## Instruction to Claude
+
+When the user asks to finalize any deferred item:
+1. Explain options and implications.
+2. Ask for explicit approval if the choice materially changes architecture, security, schema, or cost.
+3. After approval, update this file and all affected project instructions.
+4. Do not infer approval from a request to explain or compare options.

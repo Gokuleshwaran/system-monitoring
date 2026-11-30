@@ -1,0 +1,2 @@
+#!/usr/bin/env sh
+# E1-6: lint-staged + secret scan (to be wired after dependency approval)

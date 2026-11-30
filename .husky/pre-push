@@ -1,0 +1,2 @@
+#!/usr/bin/env sh
+# E1-6: pnpm typecheck && pnpm test
