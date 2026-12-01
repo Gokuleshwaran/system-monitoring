@@ -6,8 +6,9 @@
   },
   "scripts": {
     "build": "pnpm -r --if-present build",
-    "lint": "eslint . && pnpm typecheck",
+    "lint": "eslint . && pnpm check:strict && pnpm typecheck",
     "typecheck": "pnpm -r --if-present typecheck",
+    "check:strict": "node infrastructure/scripts/check-strict.mjs",
     "test": "pnpm -r --if-present test",
     "format:check": "prettier --check .",
     "format": "prettier --write ."
