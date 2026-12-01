@@ -45,7 +45,7 @@ This file separates finalized decisions from the small set of items still deferr
 ### E. Database design
 - Metrics are stored as **wide rows per sample** (typed nullable columns; null = unavailable), time-partitioned, with 30-day raw retention via partition drop and hourly rollups for charts.
 - Idempotency: unique batch ID plus (ip, sample time).
-- Processes: top-N snapshots as a time series with 30-day retention; full inventory keeps the latest snapshot plus a short rolling history (default 24h, configurable). No command lines, environment variables or user content.
+- Processes: top-N snapshots as a time series retained for 30 days at a tiered resolution (5-second resolution for 24 hours, then one snapshot per minute; see L, which updated this on 2026-12-01); full inventory keeps the latest snapshot plus a short rolling history (default 24h, configurable). No command lines, environment variables or user content.
 - Final tables, columns, indexes and delete behavior are produced by the database stories and reviewed before migrations.
 
 ### F. API contracts
@@ -82,12 +82,24 @@ This file separates finalized decisions from the small set of items still deferr
 - Supabase: separate dev and prod projects. Secrets: GitHub Environments plus host environment variables/Docker secrets.
 - Migrations run through the Supabase CLI as a gated pipeline step. Rollback = previous image tag plus forward-fix migrations.
 
+### L. Database design details (approved 2026-12-01)
+
+Approved from the draft ERD and data dictionary in `docs/database/` (still a proposal for the E2-2 design review; no migration is written before that review).
+
+- **Top-N process history:** capture stays every 5 seconds. Storage keeps 5-second resolution for 24 hours, then one snapshot per minute until 30 days. This replaces the earlier "5 s for 30 days" shape, because that shape is about 1 billion rows (roughly 100-140 GB) at 100 agents. A snapshot is a deduplicated union of the top processes by CPU and by memory, about 20 rows (`top_n` default 20).
+- **Metric tables:** two wide tables by cadence: fast (CPU/RAM, 2 s) and slow (GPU, disk and network totals, 5 s).
+- **Per-device detail:** per-disk, per-NIC and per-GPU rows live in a separate table with a 30-second default interval. Scalar totals stay at 5 seconds.
+- **Partitioning:** daily partitions managed by `pg_cron` plus SQL functions. Samples older than the retention window, or too far in the future, are rejected at the API (the threshold is set in the contracts story).
+- **Foreign keys:** `ON DELETE RESTRICT` everywhere, no `ON UPDATE CASCADE`. Machines are never deleted in release 1.
+
 ### Repository and tooling
 - Layout as in CLAUDE.md section 11. Node 22 LTS, pnpm workspaces, Zod for runtime validation, Vitest, Playwright, ESLint + Prettier, Husky hooks.
 - Trunk-based development with short-lived feature branches and pull-request review.
 - Load target to validate: 100 agents at default intervals.
 
 ## Still deferred (not approved; do not assume)
+
+- Database details still open (see `docs/database/erd.md`): rollup retention duration and an optional 5-minute rollup; the Express database access path (RPC per batch vs a direct Postgres connection, which would add a `DATABASE_URL` secret); audit-log and closed-alert retention; the "stale" threshold for old machine records; floor and ceiling limits for agent intervals.
 
 - Tuning of the J threshold values and the 100-agent load target after measurement.
 - IPv6 support.

@@ -86,7 +86,8 @@ Store only credential hashes or secure verifier material server-side; protect se
   - Heartbeat: every 15 seconds.
   - Top processes: every 5 seconds.
   - Full process inventory: every 30 seconds.
-- Detailed metrics retention target: 30 days.
+  - Per-device detail (disks, network interfaces, GPUs): every 30 seconds (approved 2026-12-01; scalar totals stay at 5 seconds).
+- Detailed metrics retention target: 30 days. Top-process history is stored at 5-second resolution for 24 hours, then one snapshot per minute until 30 days (approved 2026-12-01; details in `.claude/OPEN_DECISIONS.md`, section L).
 - Agent buffers offline data in SQLite and retries with bounded exponential backoff.
 - Rule-based alerts/recommendations first; AI later.
 - First release is read-only. Never kill processes, delete files, change host settings, or execute remediation automatically.
