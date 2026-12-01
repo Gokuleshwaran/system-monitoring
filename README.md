@@ -1,5 +1,7 @@
 # System Monitoring Dashboard
 
+[![ci](https://github.com/Gokuleshwaran/system-monitoring/actions/workflows/ci.yml/badge.svg)](https://github.com/Gokuleshwaran/system-monitoring/actions/workflows/ci.yml)
+
 See CLAUDE.md and .claude/OPEN_DECISIONS.md. For the Git workflow, branch and commit naming, and review rules, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Tooling (TypeScript, lint, format)

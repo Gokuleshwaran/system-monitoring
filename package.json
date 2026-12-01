@@ -5,6 +5,7 @@
     "node": ">=22"
   },
   "scripts": {
+    "prepare": "husky",
     "build": "pnpm -r --if-present build",
     "lint": "eslint . && pnpm check:strict && pnpm typecheck",
     "typecheck": "pnpm -r --if-present typecheck",
@@ -27,5 +28,14 @@
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.74.0",
     "vitest": "^5.1.2"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,mjs}": [
+      "prettier --write",
+      "eslint --max-warnings=0 --no-warn-ignored"
+    ],
+    "*.{json,md,yml,yaml,css}": [
+      "prettier --write"
+    ]
   }
 }

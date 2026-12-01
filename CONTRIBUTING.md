@@ -47,10 +47,25 @@ pnpm build
 
 All of these must pass. Add or update tests for the behaviour you change, and update the documentation where needed.
 
+## Local git hooks
+
+[Husky](https://typicode.github.io/husky/) installs the hooks automatically when you run `pnpm install` (the root `prepare` script sets `core.hooksPath` to `.husky/_`).
+
+| Hook         | Runs                                                                                                                                     | Purpose                                       |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `pre-commit` | `lint-staged`: Prettier (writes fixes) and ESLint (`--max-warnings=0`) on staged `*.ts, *.tsx, *.js, *.mjs`; Prettier on json/md/yml/css | Catch format and lint problems on your change |
+| `pre-push`   | `pnpm typecheck` and `pnpm test` (unit tests)                                                                                            | Catch type errors and broken tests            |
+
+- A failing hook blocks the commit or push and prints the error. Fix the problem and try again.
+- Prettier fixes are re-staged automatically. ESLint only reports; fix lint errors yourself.
+- E2E tests and the build run in CI only.
+- **CI is the authoritative gate.** It runs the same checks (format check, lint, typecheck, test, build) on every pull request, so bypassing hooks with `git commit --no-verify` or `git push --no-verify` does not get a change past review. Skip hooks only in an emergency.
+- Set `HUSKY=0` to disable hooks temporarily. If hooks do not run, re-run `pnpm install` and check `git config core.hooksPath`.
+
 ## Review rules
 
 - At least **1 approving review** is required before merge.
-- All required CI checks must pass. The required-check list is finalised after the CI pipeline story (SMD-8); until then the required check is `checks`.
+- All required CI checks must pass. The required checks are the six CI jobs: `format`, `lint`, `typecheck`, `test`, `build` and `audit`.
 - All review conversations must be resolved.
 - Keep pull requests small and focused on one ticket. Link the Jira key in the PR template.
 - Authors do not merge with failing checks or unresolved comments.
@@ -74,7 +89,7 @@ These settings are applied in GitHub by a repository admin (Settings → Branche
 
 - [ ] Require a pull request before merging.
 - [ ] Require approvals: **1**. Dismiss stale approvals when new commits are pushed.
-- [ ] Require status checks to pass before merging, and require branches to be up to date. Required check: `checks` (update after SMD-8).
+- [ ] Require status checks to pass before merging, and require branches to be up to date. Required checks: `format`, `lint`, `typecheck`, `test`, `build`, `audit` (the CI jobs in `.github/workflows/ci.yml`).
 - [ ] Require conversation resolution before merging.
 - [ ] Require linear history.
 - [ ] Block force pushes and block deletion of `main`.

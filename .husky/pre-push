@@ -1,2 +1,2 @@
-#!/usr/bin/env sh
-# E1-6: pnpm typecheck && pnpm test
+# Typecheck and unit tests. E2E and build run in CI only.
+pnpm typecheck && pnpm test

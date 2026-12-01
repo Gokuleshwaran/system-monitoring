@@ -1,2 +1,2 @@
-#!/usr/bin/env sh
-# E1-6: lint-staged + secret scan (to be wired after dependency approval)
+# Format and lint only the staged files. CI remains the authoritative gate.
+pnpm exec lint-staged
