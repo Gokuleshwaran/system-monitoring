@@ -7,3 +7,6 @@ coverage/
 !.env.example
 *.sqlite
 *.sqlite-journal
+playwright-report/
+test-results/
+next-env.d.ts

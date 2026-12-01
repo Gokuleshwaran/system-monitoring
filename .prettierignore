@@ -6,3 +6,6 @@ pnpm-lock.yaml
 # Project instruction files are hand-maintained; do not reformat
 CLAUDE.md
 .claude
+playwright-report
+test-results
+next-env.d.ts

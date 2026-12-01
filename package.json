@@ -10,6 +10,8 @@
     "typecheck": "pnpm -r --if-present typecheck",
     "check:strict": "node infrastructure/scripts/check-strict.mjs",
     "test": "pnpm -r --if-present test",
+    "test:coverage": "pnpm -r --if-present test:coverage",
+    "test:e2e": "pnpm --filter @smd/web test:e2e",
     "format:check": "prettier --check .",
     "format": "prettier --write ."
   },
@@ -17,6 +19,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.11",
+    "@vitest/coverage-v8": "5.1.2",
     "eslint": "^10.16.0",
     "husky": "^9.1.7",
     "lint-staged": "^17.6.3",
