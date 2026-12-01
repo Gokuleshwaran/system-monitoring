@@ -9,6 +9,7 @@
     "skipLibCheck": true,
     "declaration": true,
     "noImplicitOverride": true,
-    "forceConsistentCasingInFileNames": true
+    "forceConsistentCasingInFileNames": true,
+    "rewriteRelativeImportExtensions": true
   }
 }

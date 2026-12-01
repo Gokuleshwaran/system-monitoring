@@ -1,6 +1,6 @@
 # System Monitoring Dashboard
 
-See CLAUDE.md and .claude/OPEN_DECISIONS.md.
+See CLAUDE.md and .claude/OPEN_DECISIONS.md. For the Git workflow, branch and commit naming, and review rules, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Tooling (TypeScript, lint, format)
 
@@ -28,3 +28,19 @@ Unused variables and explicit `any` are reported by ESLint. Implicit `any` is re
 Each workspace has its own `vitest.config.ts`; the root `vitest.config.ts` runs them all as projects (`npx vitest run`).
 First-time E2E setup needs the browser: `pnpm --filter @smd/web exec playwright install chromium`.
 Unit tests live in `src/**/*.test.ts`; E2E specs live in `apps/web/e2e/`.
+
+## Environment configuration
+
+Each app validates its environment with Zod at startup (`src/config/env.ts`). An invalid or missing variable exits with code 1 and a message that names the variable but never prints its value. Copy the app's `.env.example` to `.env` and fill it in. `.env` files are gitignored; `.env.example` files hold placeholders only (a test rejects secret-looking values).
+
+| App          | Variable                    | Required | Default                 | Notes                                                          |
+| ------------ | --------------------------- | -------- | ----------------------- | -------------------------------------------------------------- |
+| `apps/api`   | `NODE_ENV`                  | no       | `development`           | `development`, `test` or `production`.                         |
+| `apps/api`   | `API_PORT`                  | no       | `4000`                  | Integer 1-65535.                                               |
+| `apps/api`   | `SUPABASE_URL`              | yes      |                         | Valid URL.                                                     |
+| `apps/api`   | `SUPABASE_SERVICE_ROLE_KEY` | yes      |                         | **Secret. Read by `apps/api` only**; ESLint blocks other apps. |
+| `apps/web`   | `NEXT_PUBLIC_API_BASE_URL`  | no       | `http://localhost:4000` | Public (inlined into the browser bundle). Validated at build.  |
+| `apps/agent` | `API_BASE_URL`              | yes      |                         | Must be an `https://` URL.                                     |
+| `apps/agent` | `LOG_LEVEL`                 | no       | `info`                  | `debug`, `info`, `warn` or `error`.                            |
+
+Only `NEXT_PUBLIC_*` variables reach the browser. Secret scanning in CI is added in later stories.

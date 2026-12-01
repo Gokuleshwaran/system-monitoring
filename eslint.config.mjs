@@ -28,4 +28,22 @@ export default tseslint.config(
       '@typescript-eslint/no-explicit-any': 'error',
     },
   },
+  {
+    // The Supabase service-role key is only ever read by apps/api.
+    files: ['apps/web/**/*.{ts,tsx}', 'apps/agent/**/*.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...[
+          'Literal[value=/SUPABASE_SERVICE_ROLE_KEY/]',
+          'Identifier[name=/SUPABASE_SERVICE_ROLE_KEY/]',
+          'TemplateElement[value.raw=/SUPABASE_SERVICE_ROLE_KEY/]',
+        ].map((selector) => ({
+          selector,
+          message:
+            'SUPABASE_SERVICE_ROLE_KEY must only be referenced in apps/api.',
+        })),
+      ],
+    },
+  },
 );
