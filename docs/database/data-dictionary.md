@@ -1,6 +1,6 @@
-# Data dictionary (draft proposal)
+# Data dictionary
 
-> **Status: proposal pending review (Jira SMD-11, story E2-2).** Column names, types and constraints are a starting point for review, not final. Nothing here is implemented, and no migration exists. Decisions 1-5 and 10 in [erd.md](erd.md) were approved on 2026-12-01 and decisions 6 and 9 on 2026-12-02; decisions 7, 8 and 11 are still open.
+> **Status: design approved (Jira SMD-11, story E2-2, completed 2026-12-02).** Implemented so far: `machines` and the `machine_status` view (SMD-12). Every other table here is still a design: its columns, types and constraints are the agreed starting point and are finalized by its own story's migration. Decisions 1-6, 9 and 10 in [erd.md](erd.md) are approved; decisions 7, 8 and 11 are still open (see the status note there for which stories they affect).
 
 Conventions:
 
@@ -35,19 +35,21 @@ Clock skew and out-of-order batches: partitions are chosen by `sampled_at`, so l
 
 ### machines
 
-| Column              | Type          | Constraints and notes                                                                                 |
-| ------------------- | ------------- | ----------------------------------------------------------------------------------------------------- |
-| `ip_address`        | `inet`        | **Primary key.** Checks: `family = 4`, `masklen = 32`, not in `127.0.0.0/8`, not in `169.254.0.0/16`. |
-| `hostname`          | `text`        | Nullable, display metadata only. Never a key.                                                         |
-| `os_family`         | `text`        | Check: `windows` or `linux`.                                                                          |
-| `os_version`        | `text`        | Nullable.                                                                                             |
-| `arch`              | `text`        | Nullable.                                                                                             |
-| `cpu_model`         | `text`        | Nullable.                                                                                             |
-| `cpu_logical_cores` | `smallint`    | Nullable, check `> 0`.                                                                                |
-| `ram_total_bytes`   | `bigint`      | Nullable, check `> 0`.                                                                                |
-| `is_vm`             | `boolean`     | Nullable (unknown).                                                                                   |
-| `first_seen_at`     | `timestamptz` | Not null, default `now()`.                                                                            |
-| `last_heartbeat_at` | `timestamptz` | Nullable. Updated by heartbeats. Heartbeats are not stored as rows.                                   |
+**Implemented (SMD-12), as `app.machines`.** All application tables live in the `app` schema, which PostgREST does not expose.
+
+| Column              | Type          | Constraints and notes                                                                                                                                                                                                                                                                                |
+| ------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ip_address`        | `inet`        | **Primary key.** Checks: `family = 4`, `masklen = 32`, and not in `0.0.0.0/8`, `127.0.0.0/8` (loopback), `169.254.0.0/16` (link-local) or `224.0.0.0/4` (multicast), and not `255.255.255.255`. `inet` stores one canonical value: `10.0.0.5`, `10.0.0.5/32` and `010.000.000.005` are the same key. |
+| `hostname`          | `text`        | Nullable, display metadata only. Never a key.                                                                                                                                                                                                                                                        |
+| `os_family`         | `text`        | Check: `windows` or `linux`.                                                                                                                                                                                                                                                                         |
+| `os_version`        | `text`        | Nullable.                                                                                                                                                                                                                                                                                            |
+| `arch`              | `text`        | Nullable.                                                                                                                                                                                                                                                                                            |
+| `cpu_model`         | `text`        | Nullable.                                                                                                                                                                                                                                                                                            |
+| `cpu_logical_cores` | `smallint`    | Nullable, check `> 0`.                                                                                                                                                                                                                                                                               |
+| `ram_total_bytes`   | `bigint`      | Nullable, check `> 0`.                                                                                                                                                                                                                                                                               |
+| `is_vm`             | `boolean`     | Nullable (unknown).                                                                                                                                                                                                                                                                                  |
+| `first_seen_at`     | `timestamptz` | Not null, default `now()`.                                                                                                                                                                                                                                                                           |
+| `last_heartbeat_at` | `timestamptz` | Nullable. Updated by heartbeats. Heartbeats are not stored as rows.                                                                                                                                                                                                                                  |
 
 No MAC address, serial number or machine GUID is stored (not approved).
 
