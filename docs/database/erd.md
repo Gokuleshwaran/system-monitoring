@@ -1,6 +1,6 @@
 # Database ERD (draft proposal)
 
-> **Status: proposal pending review (Jira SMD-9, story E2-2).** Nothing here is implemented, and no migrations exist yet. On 2026-12-01 decisions 1-5 and 10 below were approved and recorded in `.claude/OPEN_DECISIONS.md` (section L). Decisions 6-9 and 11 are still open and must be approved before they are written into migrations.
+> **Status: proposal pending review (Jira SMD-11, story E2-2; epic SMD-9).** Nothing here is implemented, and no migrations exist yet. On 2026-12-01 decisions 1-5 and 10 below were approved, and on 2026-12-02 decisions 6 and 9 were approved. All are recorded in `.claude/OPEN_DECISIONS.md` (section L). Decisions 7, 8 and 11 are still open and must be approved before they are written into migrations.
 
 See also: [data-dictionary.md](data-dictionary.md).
 
@@ -98,17 +98,27 @@ erDiagram
 
 ## Open decisions
 
-Decisions 1-5 and 10 are **approved (2026-12-01)**. Decisions 6-9 and 11 are **still open**.
+Decisions 1-5 and 10 are **approved (2026-12-01)**. Decisions 6 and 9 are **approved (2026-12-02)**. Decisions 7, 8 and 11 are **still open**.
+
+### SMD-11 sub-choices: options, recommendation, approval
+
+| Sub-choice            | Options considered                     | Recommendation                     | Approval                                                                              |
+| --------------------- | -------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------- |
+| Partition granularity | daily, weekly, monthly                 | daily (cheap whole-partition drop) | Approved 2026-12-01: daily                                                            |
+| Top-N process count   | 10, 20, 50                             | 20                                 | Approved 2026-12-01: 20                                                               |
+| FK delete behavior    | RESTRICT, CASCADE, SET NULL            | RESTRICT (history never deleted)   | Approved 2026-12-01: RESTRICT                                                         |
+| Rollup retention      | 90 days, 12 months, 24 months, forever | 12 months                          | Approved 2026-12-02: 12 months; no 5-minute rollup (raw is downsampled on query)      |
+| Offline/stale status  | derived view, stored column            | derived view                       | Approved 2026-12-02: derived `machine_status` view; offline at 45 s, stale after 24 h |
 
 1. **Top-N process history. Approved.** Capture stays at 5 s. Storage keeps 5 s resolution for 24 h, then 1 snapshot per minute up to 30 days (about 15 GB). This replaces the earlier 5 s x 30 days shape (about 1.04 billion rows, roughly 100-140 GB).
 2. **Metric tables. Approved.** Two wide tables by cadence (`metric_samples_fast` 2 s, `metric_samples_slow` 5 s).
 3. **Per-device detail. Approved.** Per-disk, per-NIC and per-GPU rows at 30 s instead of 5 s (about 6x larger).
 4. **Partitioning. Approved.** Daily partitions managed by `pg_cron` plus SQL functions. Samples older than the retention window, or too far in the future, are rejected at the API (threshold set in the contracts story).
 5. **Delete behavior. Approved.** `ON DELETE RESTRICT` everywhere. Machines are never deleted in release 1.
-6. **Rollup retention.** Hourly rollups kept longer than 30 days (duration to decide). Optionally add a 5-minute rollup, since a 24 h chart on hourly data is coarse.
+6. **Rollup retention. Approved (2026-12-02).** Hourly rollups are kept 12 months. No 5-minute rollup: windows up to 30 days are downsampled server-side from raw partitions, and hourly rollups serve only data older than 30 days.
 7. **Database access path.** Express currently has a Supabase URL and service-role key. Heavy ingest wants either an RPC function per batch or a direct Postgres connection. A direct connection needs a new `DATABASE_URL` secret and a change to the SMD-5 environment schema.
 8. **Audit-log and closed-alert retention.** No value has been approved.
-9. **Stale threshold.** Offline is derived at 45 s (three missed heartbeats, decision J). The "stale" threshold for old machine records is not defined.
+9. **Stale threshold. Approved (2026-12-02).** Status is derived, not stored. Offline at 45 s (three missed heartbeats, decision J), stale after 24 hours without a heartbeat.
 10. **Meaning of top-N = 20. Approved.** About 20 rows per snapshot, as a deduplicated union of the top processes by CPU and by memory.
 11. **Agent config limits.** Floor and ceiling values for server-driven intervals are not approved. The data dictionary leaves them as placeholders.
 
