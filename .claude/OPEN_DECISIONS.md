@@ -91,6 +91,8 @@ Approved from the draft ERD and data dictionary in `docs/database/` (still a pro
 - **Per-device detail:** per-disk, per-NIC and per-GPU rows live in a separate table with a 30-second default interval. Scalar totals stay at 5 seconds.
 - **Partitioning:** daily partitions managed by `pg_cron` plus SQL functions. Samples older than the retention window, or too far in the future, are rejected at the API (the threshold is set in the contracts story).
 - **Foreign keys:** `ON DELETE RESTRICT` everywhere, no `ON UPDATE CASCADE`. Machines are never deleted in release 1.
+- **Rollup retention (approved 2026-12-02, SMD-11):** hourly rollups are kept 12 months. No 5-minute rollup; windows up to 30 days are downsampled server-side from raw partitions.
+- **Machine status (approved 2026-12-02, SMD-11):** offline/stale is a derived `machine_status` view, not a stored column. Offline at 45 s without a heartbeat (decision J); stale after 24 hours.
 
 ### Repository and tooling
 - Layout as in CLAUDE.md section 11. Node 22 LTS, pnpm workspaces, Zod for runtime validation, Vitest, Playwright, ESLint + Prettier, Husky hooks.
@@ -99,7 +101,7 @@ Approved from the draft ERD and data dictionary in `docs/database/` (still a pro
 
 ## Still deferred (not approved; do not assume)
 
-- Database details still open (see `docs/database/erd.md`): rollup retention duration and an optional 5-minute rollup; the Express database access path (RPC per batch vs a direct Postgres connection, which would add a `DATABASE_URL` secret); audit-log and closed-alert retention; the "stale" threshold for old machine records; floor and ceiling limits for agent intervals.
+- Database details still open (see `docs/database/erd.md`): the Express database access path (RPC per batch vs a direct Postgres connection, which would add a `DATABASE_URL` secret); audit-log and closed-alert retention; floor and ceiling limits for agent intervals.
 
 - Tuning of the J threshold values and the 100-agent load target after measurement.
 - IPv6 support.

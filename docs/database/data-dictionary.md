@@ -1,6 +1,6 @@
 # Data dictionary (draft proposal)
 
-> **Status: proposal pending review (Jira SMD-9, story E2-2).** Column names, types and constraints are a starting point for review, not final. Nothing here is implemented, and no migration exists. Decisions 1-5 and 10 in [erd.md](erd.md) were approved on 2026-12-01; decisions 6-9 and 11 are still open.
+> **Status: proposal pending review (Jira SMD-11, story E2-2).** Column names, types and constraints are a starting point for review, not final. Nothing here is implemented, and no migration exists. Decisions 1-5 and 10 in [erd.md](erd.md) were approved on 2026-12-01 and decisions 6 and 9 on 2026-12-02; decisions 7, 8 and 11 are still open.
 
 Conventions:
 
@@ -8,6 +8,17 @@ Conventions:
 - All timestamps are `timestamptz`, UTC. `NULL` in a metric column means unavailable or unsupported, never zero.
 - Foreign keys to `machines(ip_address)` use `ON DELETE RESTRICT` and no `ON UPDATE CASCADE`.
 - No command lines, environment variables, user content or secrets are ever stored.
+
+## Why null is allowed (per nullable column)
+
+A nullable column is never a stand-in for zero. Every case below falls into one of four reasons.
+
+| Reason                  | Meaning                                                                | Columns                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ----------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unavailable/unsupported | The collector could not read it, or the platform or hardware lacks it. | All metric columns in `metric_samples_fast`, `metric_samples_slow`, `metric_device_samples` and `metric_rollups_hourly` (a failed collector must not fabricate a value; `load_avg_1` is also Linux only; GPU columns are null without NVIDIA); `machines`: `hostname`, `os_version`, `arch`, `cpu_model`, `cpu_logical_cores`, `ram_total_bytes`, `is_vm` (unknown); `process_top_snapshots`: `cpu_pct`, `mem_bytes`; `machine_capabilities`: `gpu_vendor`, `gpu_count`, `gpu_driver_version`; `agents`: `agent_version`. |
+| Not yet happened        | The event has not occurred.                                            | `machines.last_heartbeat_at`; `agents`: `credential_rotated_at`, `revoked_at`, `revoked_by`, `last_seen_at`; `agent_ip_assignments.ended_at` (null = current); `enrollment_tokens`: `used_at`, `used_by_agent_id`; `alerts`: `acknowledged_at`, `acknowledged_by`, `cleared_at`, `cooldown_until`; `recommendations`: `alert_id`, `resolved_at`; `profiles.disabled_at`.                                                                                                                                                  |
+| Not applicable          | The column belongs to a different kind of row or actor.                | `metric_device_samples` columns that do not apply to the row `kind`; `process_top_snapshots`: `cpu_rank` or `mem_rank` (one may be null, not both); `audit_log`: `actor_user_id`, `actor_agent_id`, `machine_ip`, `request_id`, `details`; `alert_rules`: `warning_threshold`, `critical_threshold` (for example GPU has no critical level).                                                                                                                                                                              |
+| Optional/default        | Optional metadata, or "use the default".                               | `profiles.display_name`; `enrollment_tokens.label`; `ingest_batches`: `first_sample_at`, `last_sample_at` (empty batch); `recommendations.detail`; `agent_config`: every interval and `top_n` (null = use `agent_config_defaults`), `network_interface_override`.                                                                                                                                                                                                                                                         |
 
 ## Timestamp meanings
 
@@ -40,7 +51,7 @@ Clock skew and out-of-order batches: partitions are chosen by `sampled_at`, so l
 
 No MAC address, serial number or machine GUID is stored (not approved).
 
-**View `machine_status`** (derived, not stored): `online`, `offline` (no heartbeat for 45 s, decision J) or `stale` (threshold to decide).
+**View `machine_status`** (derived, not stored): `online`, `offline` (no heartbeat for 45 s, decision J) or `stale` (no heartbeat for 24 hours, approved 2026-12-02). A machine with `last_heartbeat_at IS NULL` is `offline` until its first heartbeat.
 
 ### agents
 
@@ -165,7 +176,7 @@ Partitions are named like `metric_samples_fast_p20261201`. Primary keys include 
 
 ### metric_rollups_hourly
 
-Not partitioned (small). Retention longer than 30 days, duration to decide.
+Not partitioned (small). Retention 12 months (approved 2026-12-02). Serves charts for data older than 30 days; newer windows are downsampled from raw samples.
 
 | Column                                    | Type          | Constraints and notes                  |
 | ----------------------------------------- | ------------- | -------------------------------------- |
@@ -328,7 +339,7 @@ Jobs are SQL functions scheduled with `pg_cron`. Each takes a `p_now timestamptz
 | Hourly rollups             | hourly    | Upsert one row per machine for the last completed hour.                         |
 | Purge `ingest_batches`     | hourly    | Delete rows older than 48 hours.                                                |
 | Purge inventory history    | hourly    | Drop partitions or delete rows older than the configured window (default 24 h). |
-| Purge old rollups          | daily     | After the rollup retention is decided (open decision 6).                        |
+| Purge old rollups          | daily     | Delete rollup rows older than 12 months.                                        |
 
 ## Row-level security summary
 
