@@ -96,6 +96,10 @@ These settings are applied in GitHub by a repository admin (Settings → Branche
 - [ ] Repository settings → General → Pull Requests: allow **squash merging only**, default commit message = pull request title.
 - [ ] **Do not allow bypassing the above settings** (enable "Do not allow bypassing" / "Include administrators") if direct pushes by admins must also be rejected. With a single maintainer, leave bypass allowed only if you accept that the owner can merge their own pull requests and push directly.
 
+## Database migrations
+
+Schema changes are versioned SQL migrations in `supabase/migrations/`, created with `pnpm exec supabase migration new <name>` and wrapped in a transaction. Never edit an applied migration; fix forward with a new one. Never make schema changes by hand on dev or prod. See [docs/database/migrations.md](docs/database/migrations.md).
+
 ## Code owners
 
 `.github/CODEOWNERS` lists the default reviewers. Keep it in sync with the real team.

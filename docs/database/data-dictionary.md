@@ -1,0 +1,357 @@
+# Data dictionary (draft proposal)
+
+> **Status: proposal pending review (Jira SMD-9, story E2-2).** Column names, types and constraints are a starting point for review, not final. Nothing here is implemented, and no migration exists. Decisions 1-5 and 10 in [erd.md](erd.md) were approved on 2026-12-01; decisions 6-9 and 11 are still open.
+
+Conventions:
+
+- `INET` values are canonical IPv4 hosts. API strings use the canonical text form (`host(ip_address)`).
+- All timestamps are `timestamptz`, UTC. `NULL` in a metric column means unavailable or unsupported, never zero.
+- Foreign keys to `machines(ip_address)` use `ON DELETE RESTRICT` and no `ON UPDATE CASCADE`.
+- No command lines, environment variables, user content or secrets are ever stored.
+
+## Timestamp meanings
+
+| Column         | Meaning                                                                             |
+| -------------- | ----------------------------------------------------------------------------------- |
+| `sampled_at`   | When the agent took the sample (agent clock, UTC). Preserved when replaying queues. |
+| `captured_at`  | When the agent captured a process inventory.                                        |
+| `received_at`  | When the API accepted the batch (server clock). Stored on `ingest_batches` only.    |
+| `bucket_start` | Start of the hour for a rollup row (UTC, hour-aligned).                             |
+
+Clock skew and out-of-order batches: partitions are chosen by `sampled_at`, so late batches land in the correct day. Samples outside the allowed window (older than retention, or too far in the future) are rejected at the API.
+
+## Identity and access
+
+### machines
+
+| Column              | Type          | Constraints and notes                                                                                 |
+| ------------------- | ------------- | ----------------------------------------------------------------------------------------------------- |
+| `ip_address`        | `inet`        | **Primary key.** Checks: `family = 4`, `masklen = 32`, not in `127.0.0.0/8`, not in `169.254.0.0/16`. |
+| `hostname`          | `text`        | Nullable, display metadata only. Never a key.                                                         |
+| `os_family`         | `text`        | Check: `windows` or `linux`.                                                                          |
+| `os_version`        | `text`        | Nullable.                                                                                             |
+| `arch`              | `text`        | Nullable.                                                                                             |
+| `cpu_model`         | `text`        | Nullable.                                                                                             |
+| `cpu_logical_cores` | `smallint`    | Nullable, check `> 0`.                                                                                |
+| `ram_total_bytes`   | `bigint`      | Nullable, check `> 0`.                                                                                |
+| `is_vm`             | `boolean`     | Nullable (unknown).                                                                                   |
+| `first_seen_at`     | `timestamptz` | Not null, default `now()`.                                                                            |
+| `last_heartbeat_at` | `timestamptz` | Nullable. Updated by heartbeats. Heartbeats are not stored as rows.                                   |
+
+No MAC address, serial number or machine GUID is stored (not approved).
+
+**View `machine_status`** (derived, not stored): `online`, `offline` (no heartbeat for 45 s, decision J) or `stale` (threshold to decide).
+
+### agents
+
+| Column                  | Type          | Constraints and notes                                             |
+| ----------------------- | ------------- | ----------------------------------------------------------------- |
+| `agent_id`              | `uuid`        | Primary key, default `gen_random_uuid()`. Not a machine identity. |
+| `credential_hash`       | `text`        | Not null. Hash or verifier only. Never the token.                 |
+| `status`                | `text`        | Check: `active` or `revoked`.                                     |
+| `enrolled_at`           | `timestamptz` | Not null, default `now()`.                                        |
+| `credential_rotated_at` | `timestamptz` | Nullable.                                                         |
+| `revoked_at`            | `timestamptz` | Nullable. Check: not null exactly when `status = 'revoked'`.      |
+| `revoked_by`            | `uuid`        | Nullable, references `profiles(user_id)`.                         |
+| `agent_version`         | `text`        | Nullable.                                                         |
+| `last_seen_at`          | `timestamptz` | Nullable.                                                         |
+
+### agent_ip_assignments
+
+Records which agent held which machine IP over time. This is the audit trail for IP changes.
+
+| Column        | Type          | Constraints and notes                                      |
+| ------------- | ------------- | ---------------------------------------------------------- |
+| `id`          | `bigint`      | Primary key (identity).                                    |
+| `agent_id`    | `uuid`        | Not null, references `agents` (RESTRICT).                  |
+| `machine_ip`  | `inet`        | Not null, references `machines(ip_address)` (RESTRICT).    |
+| `assigned_at` | `timestamptz` | Not null, default `now()`.                                 |
+| `ended_at`    | `timestamptz` | Nullable. Check: `ended_at >= assigned_at`.                |
+| `reason`      | `text`        | Check: `enrollment`, `ip_change`, `reinstall` or `manual`. |
+
+Indexes: unique partial on `(machine_ip) WHERE ended_at IS NULL` (one active agent per IP) and on `(agent_id) WHERE ended_at IS NULL`.
+
+### enrollment_tokens
+
+| Column             | Type          | Constraints and notes                                                    |
+| ------------------ | ------------- | ------------------------------------------------------------------------ |
+| `id`               | `uuid`        | Primary key.                                                             |
+| `token_hash`       | `text`        | Not null, unique. The token itself is never stored.                      |
+| `created_by`       | `uuid`        | Not null, references `profiles(user_id)`.                                |
+| `created_at`       | `timestamptz` | Not null, default `now()`.                                               |
+| `expires_at`       | `timestamptz` | Not null, check `> created_at`.                                          |
+| `used_at`          | `timestamptz` | Nullable. Check: `used_at <= expires_at`.                                |
+| `used_by_agent_id` | `uuid`        | Nullable, references `agents`. Check: set exactly when `used_at` is set. |
+| `label`            | `text`        | Nullable note for the admin.                                             |
+
+### profiles
+
+| Column         | Type          | Constraints and notes                                |
+| -------------- | ------------- | ---------------------------------------------------- |
+| `user_id`      | `uuid`        | Primary key, references `auth.users(id)` (RESTRICT). |
+| `role`         | `text`        | Not null. Check: `admin` or `viewer`.                |
+| `display_name` | `text`        | Nullable.                                            |
+| `created_at`   | `timestamptz` | Not null, default `now()`.                           |
+| `disabled_at`  | `timestamptz` | Nullable.                                            |
+
+## Ingestion
+
+### ingest_batches
+
+Idempotency ledger. Kept for about 48 hours, because the agent queue holds at most 24 hours. Duplicate samples are also prevented by the sample tables' own keys.
+
+| Column                   | Type          | Constraints and notes                           |
+| ------------------------ | ------------- | ----------------------------------------------- |
+| `batch_id`               | `uuid`        | Primary key (generated by the agent).           |
+| `agent_id`               | `uuid`        | Not null, references `agents`.                  |
+| `machine_ip`             | `inet`        | Not null, references `machines(ip_address)`.    |
+| `received_at`            | `timestamptz` | Not null, default `now()`. Indexed for purging. |
+| `first_sample_at`        | `timestamptz` | Nullable.                                       |
+| `last_sample_at`         | `timestamptz` | Nullable.                                       |
+| `sample_count`           | `integer`     | Not null, check `>= 0`.                         |
+| `process_snapshot_count` | `integer`     | Not null, check `>= 0`.                         |
+
+## Metrics (partitioned daily by `sampled_at`)
+
+Partitions are named like `metric_samples_fast_p20261201`. Primary keys include the partition key. Retention drops whole partitions.
+
+### metric_samples_fast (CPU and RAM, 2 s)
+
+| Column            | Type          | Constraints and notes                        |
+| ----------------- | ------------- | -------------------------------------------- |
+| `machine_ip`      | `inet`        | PK part 1, references `machines` (RESTRICT). |
+| `sampled_at`      | `timestamptz` | PK part 2, partition key.                    |
+| `cpu_pct`         | `real`        | Nullable, check `0..100`.                    |
+| `cpu_user_pct`    | `real`        | Nullable, check `0..100`.                    |
+| `cpu_system_pct`  | `real`        | Nullable, check `0..100`.                    |
+| `load_avg_1`      | `real`        | Nullable (Linux only), check `>= 0`.         |
+| `mem_used_bytes`  | `bigint`      | Nullable, check `>= 0`.                      |
+| `mem_used_pct`    | `real`        | Nullable, check `0..100`.                    |
+| `swap_used_bytes` | `bigint`      | Nullable, check `>= 0`.                      |
+
+### metric_samples_slow (GPU, disk and network totals, 5 s)
+
+| Column               | Type          | Constraints and notes                                       |
+| -------------------- | ------------- | ----------------------------------------------------------- |
+| `machine_ip`         | `inet`        | PK part 1, references `machines`.                           |
+| `sampled_at`         | `timestamptz` | PK part 2, partition key.                                   |
+| `gpu_util_pct`       | `real`        | Nullable (NULL when unsupported), check `0..100`.           |
+| `gpu_mem_used_bytes` | `bigint`      | Nullable, check `>= 0`.                                     |
+| `gpu_temp_c`         | `real`        | Nullable, check `-50..150`.                                 |
+| `gpu_power_w`        | `real`        | Nullable, check `>= 0`.                                     |
+| `disk_read_bps`      | `bigint`      | Nullable, check `>= 0`.                                     |
+| `disk_write_bps`     | `bigint`      | Nullable, check `>= 0`.                                     |
+| `disk_used_pct_max`  | `real`        | Nullable. Fullest volume, used by the disk alert. `0..100`. |
+| `net_rx_bps`         | `bigint`      | Nullable, check `>= 0`.                                     |
+| `net_tx_bps`         | `bigint`      | Nullable, check `>= 0`.                                     |
+
+### metric_device_samples (per disk, NIC and GPU, 30 s)
+
+| Column           | Type          | Constraints and notes                                      |
+| ---------------- | ------------- | ---------------------------------------------------------- |
+| `machine_ip`     | `inet`        | PK part 1, references `machines`.                          |
+| `sampled_at`     | `timestamptz` | PK part 2, partition key.                                  |
+| `kind`           | `text`        | PK part 3. Check: `disk`, `nic` or `gpu`.                  |
+| `device`         | `text`        | PK part 4. Volume, interface or GPU index. Length cap 128. |
+| `used_bytes`     | `bigint`      | Nullable. Disk.                                            |
+| `total_bytes`    | `bigint`      | Nullable. Disk.                                            |
+| `read_bps`       | `bigint`      | Nullable. Disk.                                            |
+| `write_bps`      | `bigint`      | Nullable. Disk.                                            |
+| `rx_bps`         | `bigint`      | Nullable. NIC.                                             |
+| `tx_bps`         | `bigint`      | Nullable. NIC.                                             |
+| `util_pct`       | `real`        | Nullable. GPU. `0..100`.                                   |
+| `mem_used_bytes` | `bigint`      | Nullable. GPU.                                             |
+| `temp_c`         | `real`        | Nullable. GPU.                                             |
+
+### metric_rollups_hourly
+
+Not partitioned (small). Retention longer than 30 days, duration to decide.
+
+| Column                                    | Type          | Constraints and notes                  |
+| ----------------------------------------- | ------------- | -------------------------------------- |
+| `machine_ip`                              | `inet`        | PK part 1, references `machines`.      |
+| `bucket_start`                            | `timestamptz` | PK part 2. Check: hour-aligned.        |
+| `sample_count`                            | `integer`     | Not null, check `> 0`.                 |
+| `cpu_avg`, `cpu_max`, `cpu_p95`           | `real`        | Nullable.                              |
+| `mem_avg`, `mem_max`                      | `real`        | Nullable.                              |
+| `gpu_avg`, `gpu_max`                      | `real`        | Nullable (unsupported GPUs stay null). |
+| `disk_used_pct_max`                       | `real`        | Nullable.                              |
+| `disk_read_bps_avg`, `disk_write_bps_avg` | `bigint`      | Nullable.                              |
+| `net_rx_bps_avg`, `net_tx_bps_avg`        | `bigint`      | Nullable.                              |
+
+The rollup job is idempotent (an upsert per machine and hour).
+
+## Processes
+
+### process_top_snapshots (partitioned daily by `sampled_at`)
+
+Top processes by CPU and by memory, as a deduplicated union per snapshot (about 20 rows; see open decision 10).
+
+| Column       | Type          | Constraints and notes                                                     |
+| ------------ | ------------- | ------------------------------------------------------------------------- |
+| `machine_ip` | `inet`        | PK part 1, references `machines`.                                         |
+| `sampled_at` | `timestamptz` | PK part 2, partition key.                                                 |
+| `pid`        | `integer`     | PK part 3, check `> 0`.                                                   |
+| `name`       | `text`        | Not null, length cap 255. Executable name only, never a command line.     |
+| `cpu_pct`    | `real`        | Nullable, check `>= 0`.                                                   |
+| `mem_bytes`  | `bigint`      | Nullable, check `>= 0`.                                                   |
+| `cpu_rank`   | `smallint`    | Nullable, check `>= 1`.                                                   |
+| `mem_rank`   | `smallint`    | Nullable, check `>= 1`. Check: at least one of the two ranks is not null. |
+
+Retention shape (approved 2026-12-01): 5 s resolution for 24 h, then one snapshot per minute until 30 days.
+
+### process_inventory_current
+
+| Column          | Type          | Constraints and notes                                                                    |
+| --------------- | ------------- | ---------------------------------------------------------------------------------------- |
+| `machine_ip`    | `inet`        | Primary key, references `machines`.                                                      |
+| `captured_at`   | `timestamptz` | Not null.                                                                                |
+| `process_count` | `integer`     | Not null, check `0..5000`.                                                               |
+| `processes`     | `jsonb`       | Not null. Check: JSON array. Items: `pid`, `name`, `cpu_pct`, `mem_bytes`, `started_at`. |
+
+One row per machine, replaced on every inventory (about every 30 s). A process is identified by `(pid, started_at)`, because PIDs are reused.
+
+### process_inventory_history
+
+Same columns as `process_inventory_current`, primary key `(machine_ip, captured_at)`, partitioned daily. Default window 24 h (configurable).
+
+## Configuration
+
+### machine_capabilities
+
+| Column               | Type          | Constraints and notes                              |
+| -------------------- | ------------- | -------------------------------------------------- |
+| `machine_ip`         | `inet`        | Primary key, references `machines`.                |
+| `gpu_supported`      | `boolean`     | Not null, default false. NVIDIA only in release 1. |
+| `gpu_vendor`         | `text`        | Nullable.                                          |
+| `gpu_count`          | `smallint`    | Nullable, check `>= 0`.                            |
+| `gpu_driver_version` | `text`        | Nullable.                                          |
+| `has_load_average`   | `boolean`     | Not null, default false.                           |
+| `detected_at`        | `timestamptz` | Not null, default `now()`.                         |
+
+### agent_config_defaults (single row) and agent_config (per machine)
+
+| Column                             | Type                  | Notes                                                                                       |
+| ---------------------------------- | --------------------- | ------------------------------------------------------------------------------------------- |
+| `machine_ip` (`agent_config` only) | `inet`                | Primary key, references `machines`. The defaults table has a boolean singleton key instead. |
+| `cpu_mem_interval_s`               | `integer`             | Default 2. Null in `agent_config` means use the default.                                    |
+| `slow_interval_s`                  | `integer`             | Default 5.                                                                                  |
+| `device_interval_s`                | `integer`             | Approved default 30 (decision 3).                                                           |
+| `batch_interval_s`                 | `integer`             | Default 5.                                                                                  |
+| `heartbeat_interval_s`             | `integer`             | Default 15.                                                                                 |
+| `top_process_interval_s`           | `integer`             | Default 5.                                                                                  |
+| `inventory_interval_s`             | `integer`             | Default 30.                                                                                 |
+| `top_n`                            | `smallint`            | Approved default 20.                                                                        |
+| `network_interface_override`       | `text`                | Nullable. Admin override of the interface used to pick the reported IP.                     |
+| `config_version`                   | `integer`             | Not null, default 1. Incremented on change, acknowledged via heartbeat.                     |
+| `updated_at`, `updated_by`         | `timestamptz`, `uuid` | `updated_by` references `profiles`.                                                         |
+
+Floor and ceiling checks on each interval are placeholders. The limits are not approved (open decision 11).
+
+## Alerts and recommendations
+
+### alert_rules
+
+| Column               | Type       | Notes                                                                    |
+| -------------------- | ---------- | ------------------------------------------------------------------------ |
+| `rule_key`           | `text`     | Primary key: `cpu_high`, `ram_high`, `disk_high`, `gpu_high`, `offline`. |
+| `metric`             | `text`     | Not null.                                                                |
+| `warning_threshold`  | `real`     | Nullable.                                                                |
+| `critical_threshold` | `real`     | Nullable (GPU has a warning level only).                                 |
+| `window_seconds`     | `integer`  | Not null, check `>= 0`.                                                  |
+| `clear_points`       | `smallint` | Not null, default 5 (hysteresis).                                        |
+| `cooldown_seconds`   | `integer`  | Not null, default 900.                                                   |
+| `enabled`            | `boolean`  | Not null, default true.                                                  |
+
+Seed values come from decision J: CPU and RAM 85 and 95 over 300 s; disk 85 and 95 with no window; GPU warning at 90 over 300 s; offline after 3 missed heartbeats (45 s). Thresholds are tunable. Per-machine overrides are not approved.
+
+### alerts
+
+| Column            | Type          | Constraints and notes                          |
+| ----------------- | ------------- | ---------------------------------------------- |
+| `id`              | `bigint`      | Primary key (identity).                        |
+| `machine_ip`      | `inet`        | Not null, references `machines` (RESTRICT).    |
+| `rule_key`        | `text`        | Not null, references `alert_rules`.            |
+| `severity`        | `text`        | Check: `warning` or `critical`.                |
+| `status`          | `text`        | Check: `open`, `acknowledged` or `cleared`.    |
+| `opened_at`       | `timestamptz` | Not null, default `now()`.                     |
+| `acknowledged_at` | `timestamptz` | Nullable. Set with `acknowledged_by`.          |
+| `acknowledged_by` | `uuid`        | Nullable, references `profiles`.               |
+| `cleared_at`      | `timestamptz` | Nullable. Set when `status = 'cleared'`.       |
+| `cooldown_until`  | `timestamptz` | Nullable.                                      |
+| `evidence`        | `jsonb`       | Not null. The values that triggered the alert. |
+
+Indexes: unique partial on `(machine_ip, rule_key) WHERE status <> 'cleared'` (one open alert per machine and rule); `(machine_ip, opened_at DESC)`.
+
+### recommendations
+
+| Column        | Type          | Constraints and notes                                          |
+| ------------- | ------------- | -------------------------------------------------------------- |
+| `id`          | `bigint`      | Primary key (identity).                                        |
+| `machine_ip`  | `inet`        | Not null, references `machines` (RESTRICT).                    |
+| `alert_id`    | `bigint`      | Nullable, references `alerts`.                                 |
+| `rule_key`    | `text`        | Not null.                                                      |
+| `title`       | `text`        | Not null.                                                      |
+| `detail`      | `text`        | Nullable.                                                      |
+| `evidence`    | `jsonb`       | Not null. Recommendations always show the triggering evidence. |
+| `created_at`  | `timestamptz` | Not null, default `now()`.                                     |
+| `resolved_at` | `timestamptz` | Nullable. Set when the condition clears.                       |
+
+No remediation is ever executed. Recommendations are read-only advice.
+
+## Audit
+
+### audit_log
+
+Append-only: `UPDATE` and `DELETE` are revoked and blocked by a trigger.
+
+| Column           | Type          | Constraints and notes                                                                                                                                     |
+| ---------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`             | `bigint`      | Primary key (identity).                                                                                                                                   |
+| `occurred_at`    | `timestamptz` | Not null, default `now()`.                                                                                                                                |
+| `actor_type`     | `text`        | Check: `user`, `agent` or `system`.                                                                                                                       |
+| `actor_user_id`  | `uuid`        | Nullable, references `profiles`.                                                                                                                          |
+| `actor_agent_id` | `uuid`        | Nullable, references `agents`.                                                                                                                            |
+| `action`         | `text`        | Not null. For example `token.issued`, `agent.enrolled`, `agent.revoked`, `agent.reassociated`, `ip_claim.rejected`, `alert.acknowledged`, `role.changed`. |
+| `machine_ip`     | `inet`        | Nullable, references `machines` (RESTRICT).                                                                                                               |
+| `request_id`     | `text`        | Nullable. Correlates with API request ids.                                                                                                                |
+| `details`        | `jsonb`       | Nullable. Never contains tokens, credentials or other secrets.                                                                                            |
+
+## Retention and jobs
+
+Jobs are SQL functions scheduled with `pg_cron`. Each takes a `p_now timestamptz` parameter (default `now()`), so tests can fake the clock.
+
+| Job                        | Frequency | Action                                                                          |
+| -------------------------- | --------- | ------------------------------------------------------------------------------- |
+| Create partitions          | daily     | Create the next few days of partitions for every partitioned table.             |
+| Drop raw metric partitions | daily     | Drop partitions whose upper bound is older than 30 days.                        |
+| Hourly rollups             | hourly    | Upsert one row per machine for the last completed hour.                         |
+| Purge `ingest_batches`     | hourly    | Delete rows older than 48 hours.                                                |
+| Purge inventory history    | hourly    | Drop partitions or delete rows older than the configured window (default 24 h). |
+| Purge old rollups          | daily     | After the rollup retention is decided (open decision 6).                        |
+
+## Row-level security summary
+
+| Tables                                                    | `viewer`  | `admin`                      | Notes                                                     |
+| --------------------------------------------------------- | --------- | ---------------------------- | --------------------------------------------------------- |
+| `machines`, metrics, processes, alerts, recommendations   | read      | read, and acknowledge alerts | Writes by ingestion go through the server credential.     |
+| `profiles`, `agents`, `enrollment_tokens`, `agent_config` | no access | read and write               | Token and credential hashes are never exposed to viewers. |
+| `audit_log`                                               | no access | read only                    | Append-only for everyone.                                 |
+| `ingest_batches`, `agent_ip_assignments`                  | no access | read only                    | Written by the server only.                               |
+
+Express enforces roles itself. RLS is a backstop, and the app schema is not exposed through PostgREST.
+
+## Volume estimate (100 agents, 30 days, rough)
+
+| Data                                                   | Rows               | Size             |
+| ------------------------------------------------------ | ------------------ | ---------------- |
+| `metric_samples_fast` (2 s)                            | about 130 M        | about 16 GB      |
+| `metric_samples_slow` (5 s)                            | about 52 M         | about 8 GB       |
+| `metric_device_samples` (30 s, about 6 devices)        | about 52 M         | about 5 GB       |
+| `process_top_snapshots`, as approved (5 s x 20 x 30 d) | about 1.04 billion | about 100-140 GB |
+| `process_top_snapshots`, 5 s for 24 h then 1/min       | about 120 M        | about 15 GB      |
+| `process_top_snapshots`, 30 s x 20 x 30 d              | about 173 M        | about 22 GB      |
+| `process_inventory_history` (24 h)                     | about 288 k        | about 2 GB       |
+| `ingest_batches` (48 h)                                | about 3.5 M        | about 0.4 GB     |
+
+Approved design: about 165 GB in total. With the approved top-N change: about 45 GB. Estimates are rough (plus or minus 50%) and must be validated in E2-12.

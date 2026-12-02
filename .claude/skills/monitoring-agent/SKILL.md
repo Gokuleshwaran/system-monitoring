@@ -39,6 +39,7 @@ Use platform-specific collectors behind common interfaces. Treat unsupported val
 - Heartbeat: 15 seconds.
 - Top processes: 5 seconds.
 - Full process inventory: 30 seconds.
+- Per-device detail (disks, network interfaces, GPUs): 30 seconds (scalar totals stay at 5 seconds).
 
 Configuration is delivered via heartbeat. GPU support in release 1 is NVIDIA only (NVML/nvidia-smi); other vendors report unsupported. Self-update is out of release 1.
 
