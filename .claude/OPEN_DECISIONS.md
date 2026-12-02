@@ -92,6 +92,8 @@ Approved from the draft ERD and data dictionary in `docs/database/` (still a pro
 - **Partitioning:** daily partitions managed by `pg_cron` plus SQL functions. Samples older than the retention window, or too far in the future, are rejected at the API (the threshold is set in the contracts story).
 - **Foreign keys:** `ON DELETE RESTRICT` everywhere, no `ON UPDATE CASCADE`. Machines are never deleted in release 1.
 - **Rollup retention (approved 2026-12-02, SMD-11):** hourly rollups are kept 12 months. No 5-minute rollup; windows up to 30 days are downsampled server-side from raw partitions.
+- **Application schema (approved 2026-12-02, SMD-12):** application tables live in a dedicated `app` schema that PostgREST does not expose; `public` stays empty. RLS is enabled on every table.
+- **Machine key validation (approved 2026-12-02, SMD-12):** besides IPv4 and `/32`, `machines.ip_address` also rejects `0.0.0.0/8`, `127.0.0.0/8`, `169.254.0.0/16`, `224.0.0.0/4` and `255.255.255.255`.
 - **Machine status (approved 2026-12-02, SMD-11):** offline/stale is a derived `machine_status` view, not a stored column. Offline at 45 s without a heartbeat (decision J); stale after 24 hours.
 
 ### Repository and tooling

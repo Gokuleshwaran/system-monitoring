@@ -1,6 +1,6 @@
-# Database ERD (draft proposal)
+# Database ERD
 
-> **Status: proposal pending review (Jira SMD-11, story E2-2; epic SMD-9).** Nothing here is implemented, and no migrations exist yet. On 2026-12-01 decisions 1-5 and 10 below were approved, and on 2026-12-02 decisions 6 and 9 were approved. All are recorded in `.claude/OPEN_DECISIONS.md` (section L). Decisions 7, 8 and 11 are still open and must be approved before they are written into migrations.
+> **Status: design approved (Jira SMD-11, story E2-2, completed 2026-12-02; epic SMD-9). Implementation is in progress, one story at a time.** Implemented so far: `machines` and the `machine_status` view (SMD-12, migration `create_machines`). Every other table below is still a design and has no migration. Decisions 1-6, 9 and 10 are approved (2026-12-01 and 2026-12-02) and recorded in `.claude/OPEN_DECISIONS.md` (section L). Decisions 7, 8 and 11 are still open. They do not affect `machines`, but must be approved before the stories that need them: 7 before SMD-79 (database access layer), 8 before SMD-18 and SMD-20 (audit log and retention), 11 before SMD-16 (agent configuration).
 
 See also: [data-dictionary.md](data-dictionary.md).
 
@@ -78,17 +78,17 @@ erDiagram
 
 ## Relationship rules
 
-| Rule                                  | How the schema enforces it                                                                                                         |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| IP is the machine key                 | `machines.ip_address INET PRIMARY KEY`, with checks: IPv4, host address (`/32`), not loopback, not link-local.                     |
-| One active agent per IP               | Partial unique index on `agent_ip_assignments(machine_ip) WHERE ended_at IS NULL`.                                                 |
-| One active IP per agent               | Partial unique index on `agent_ip_assignments(agent_id) WHERE ended_at IS NULL`.                                                   |
-| IP change keeps history               | A new `machines` row is created. The old assignment is closed (`ended_at`). No update of `ip_address`, no cascade.                 |
-| Every machine-scoped table references | `machine_ip INET NOT NULL REFERENCES machines(ip_address) ON DELETE RESTRICT` (no `ON UPDATE CASCADE`).                            |
-| Duplicate batches are harmless        | Sample tables are unique on `(machine_ip, sampled_at)`; replays use `ON CONFLICT DO NOTHING`. `ingest_batches` records `batch_id`. |
-| One open alert per machine and rule   | Partial unique index on `alerts(machine_ip, rule_key) WHERE status <> 'cleared'`.                                                  |
-| Viewers cannot write                  | RLS: write policies only for `admin`. Ingestion tables have no `authenticated` write policy.                                       |
-| 30-day raw retention                  | Daily partitions are dropped when their upper bound is older than 30 days (a job, not row deletes).                                |
+| Rule                                  | How the schema enforces it                                                                                                                        |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| IP is the machine key                 | `machines.ip_address INET PRIMARY KEY`, with checks: IPv4, host address (`/32`), and not this-host, loopback, link-local, multicast or broadcast. |
+| One active agent per IP               | Partial unique index on `agent_ip_assignments(machine_ip) WHERE ended_at IS NULL`.                                                                |
+| One active IP per agent               | Partial unique index on `agent_ip_assignments(agent_id) WHERE ended_at IS NULL`.                                                                  |
+| IP change keeps history               | A new `machines` row is created. The old assignment is closed (`ended_at`). No update of `ip_address`, no cascade.                                |
+| Every machine-scoped table references | `machine_ip INET NOT NULL REFERENCES machines(ip_address) ON DELETE RESTRICT` (no `ON UPDATE CASCADE`).                                           |
+| Duplicate batches are harmless        | Sample tables are unique on `(machine_ip, sampled_at)`; replays use `ON CONFLICT DO NOTHING`. `ingest_batches` records `batch_id`.                |
+| One open alert per machine and rule   | Partial unique index on `alerts(machine_ip, rule_key) WHERE status <> 'cleared'`.                                                                 |
+| Viewers cannot write                  | RLS: write policies only for `admin`. Ingestion tables have no `authenticated` write policy.                                                      |
+| 30-day raw retention                  | Daily partitions are dropped when their upper bound is older than 30 days (a job, not row deletes).                                               |
 
 ## Schema layout
 

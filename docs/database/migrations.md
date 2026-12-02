@@ -37,7 +37,8 @@ The `SUPABASE_SERVICE_ROLE_KEY` is only ever read by `apps/api`. It never appear
 
 3. Create a migration: `pnpm exec supabase migration new <name>`, then write the SQL.
 4. Rebuild from scratch and run the seed: `pnpm exec supabase db reset`. This applies every migration in order, then `supabase/seed.sql`. It must exit 0 before you open a pull request.
-5. Stop the stack: `pnpm exec supabase stop`.
+5. Run the database tests: `pnpm exec supabase test db`. These are pgTAP files in `supabase/tests/database/`. Each file runs in a transaction that is rolled back. Add or update a test file with every schema change.
+6. Stop the stack: `pnpm exec supabase stop`.
 
 `supabase/seed.sql` runs only on a local `db reset`. `supabase db push` does not run it unless `--include-seed` is passed, which you must never do against dev or prod.
 
