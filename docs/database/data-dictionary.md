@@ -117,6 +117,8 @@ Indexes: unique partial on `(machine_ip) WHERE ended_at IS NULL` (one active age
 
 ### ingest_batches
 
+**Implemented (SMD-14).** Jira calls this table `metric_batches`; the approved dictionary name is used.
+
 Idempotency ledger. Kept for about 48 hours, because the agent queue holds at most 24 hours. Duplicate samples are also prevented by the sample tables' own keys.
 
 | Column                   | Type          | Constraints and notes                           |
@@ -132,7 +134,7 @@ Idempotency ledger. Kept for about 48 hours, because the agent queue holds at mo
 
 ## Metrics (partitioned daily by `sampled_at`)
 
-Partitions are named like `metric_samples_fast_p20261201`. Primary keys include the partition key. Retention drops whole partitions.
+**Implemented (SMD-14):** the three sample tables below. Partitions are named like `metric_samples_fast_p20261201` (UTC days). Primary keys include the partition key. Retention drops whole partitions (SMD-20). `app.create_daily_partitions(table, from, to)` creates partitions idempotently, enables RLS on each and revokes client access; a sample for a day without a partition fails with SQLSTATE 23514. `mem_used_pct` is checked `0..100`, which is how "RAM used above RAM total" is rejected (the total is not stored per sample). The rollup table arrives with SMD-20.
 
 ### metric_samples_fast (CPU and RAM, 2 s)
 

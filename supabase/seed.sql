@@ -55,3 +55,33 @@ insert into app.enrollment_tokens (id, token_hash, created_by, created_at, expir
   ('c0000000-0000-0000-0000-000000000003', 'seed-dummy-token-hash-expired', 'a0000000-0000-0000-0000-000000000001',
      now() - interval '2 days', now() - interval '1 day', null, null, 'expired, never used')
 on conflict (id) do nothing;
+
+-- SMD-14 (E2-5): fictional metric samples for machine 10.0.0.11 (a GPU-less Linux host, so GPU
+-- columns stay NULL). Partitions are created for yesterday through three days ahead; the scheduled
+-- maintenance job (SMD-20) keeps creating them in a running system.
+select app.create_daily_partitions(t, (now() at time zone 'UTC')::date - 1, (now() at time zone 'UTC')::date + 3)
+from unnest(array['metric_samples_fast', 'metric_samples_slow', 'metric_device_samples']) as t;
+
+insert into app.metric_samples_fast (machine_ip, sampled_at, cpu_pct, cpu_user_pct, cpu_system_pct, load_avg_1, mem_used_bytes, mem_used_pct, swap_used_bytes)
+select '10.0.0.11', now() - make_interval(secs => g * 2),
+       20 + (g % 7) * 3, 14 + (g % 7) * 2, 6 + (g % 7), 0.4 + (g % 5) / 10.0,
+       6000000000 + g * 1000000, 35 + (g % 4), 0
+from generate_series(0, 29) as g
+on conflict (machine_ip, sampled_at) do nothing;
+
+insert into app.metric_samples_slow (machine_ip, sampled_at, disk_read_bps, disk_write_bps, disk_used_pct_max, net_rx_bps, net_tx_bps)
+select '10.0.0.11', now() - make_interval(secs => g * 5),
+       100000 + g * 1000, 50000 + g * 500, 52.5, 20000 + g * 100, 8000 + g * 50
+from generate_series(0, 11) as g
+on conflict (machine_ip, sampled_at) do nothing;
+
+insert into app.metric_device_samples (machine_ip, sampled_at, kind, device, used_bytes, total_bytes, read_bps, write_bps, rx_bps, tx_bps)
+values
+  ('10.0.0.11', date_trunc('second', now()), 'disk', '/',    52428800000, 107374182400, 100000, 50000, null, null),
+  ('10.0.0.11', date_trunc('second', now()), 'nic',  'eth0', null, null, null, null, 20000, 8000)
+on conflict (machine_ip, sampled_at, kind, device) do nothing;
+
+insert into app.ingest_batches (batch_id, agent_id, machine_ip, first_sample_at, last_sample_at, sample_count, process_snapshot_count)
+values ('d0000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001', '10.0.0.11',
+        now() - interval '58 seconds', now(), 30, 0)
+on conflict (batch_id) do nothing;
