@@ -6,11 +6,11 @@ The CLI is a pinned devDependency (`supabase@3.4.0`). Run it with `pnpm exec sup
 
 ## Environments
 
-| Environment | What it is                                             | Who changes its schema                                   |
-| ----------- | ------------------------------------------------------ | -------------------------------------------------------- |
-| local       | Docker-based stack started by the CLI                  | You, with `supabase db reset` and new migration files    |
-| dev         | Supabase cloud project (created by a repository admin) | The release pipeline or an admin, via `supabase db push` |
-| prod        | Supabase cloud project (created by a repository admin) | Only the gated release step, after dev is verified       |
+| Environment | What it is                                                                                     | Who changes its schema                                   |
+| ----------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| local       | Docker-based stack started by the CLI                                                          | You, with `supabase db reset` and new migration files    |
+| dev         | Supabase cloud project `System-monitoring-dashboard` (ref `fcyemcgmzdmkfrcdrhrg`, Postgres 17) | The release pipeline or an admin, via `supabase db push` |
+| prod        | Not created yet                                                                                | Only the gated release step, after dev is verified       |
 
 The `SUPABASE_SERVICE_ROLE_KEY` is only ever read by `apps/api`. It never appears in a committed file, in `apps/web` or in `apps/agent` (ESLint blocks it there).
 
@@ -44,15 +44,49 @@ The `SUPABASE_SERVICE_ROLE_KEY` is only ever read by `apps/api`. It never appear
 
 ## Release flow (dev, then prod)
 
-These commands touch cloud projects, so only the release pipeline or a repository admin runs them. They need a Supabase access token and a project reference.
+These commands touch cloud projects, so only the release pipeline or a repository admin runs them. They need a Supabase login (or access token) and the database password of the target project.
 
-1. Authenticate and link once per environment: `pnpm exec supabase login`, then `pnpm exec supabase link --project-ref <ref>`.
-2. Preview what would change: `pnpm exec supabase db push --dry-run --remote`.
-3. Apply to **dev** first: `pnpm exec supabase db push --remote`. Verify the application against dev.
-4. Apply the same migrations to **prod** only through the gated release step.
-5. Confirm both environments show the same applied versions: `pnpm exec supabase migration list --remote` (run once linked to dev, once linked to prod).
+**`db push` targets your local database unless you pass `--remote`.** Always name the target project explicitly with `--remote=<ref>`; that makes the target obvious in every command instead of relying on a cached link. The CLI caches the last project it used in the git-ignored `supabase/.temp/linked-project.json` (on the machine that ran the 2026-12-03 dev apply it points at dev); a bare `--remote` means "the linked project", so check that file or use `--remote=<ref>`. `supabase projects list` shows the references. Do not confuse projects: an organization can hold projects for other applications.
+
+1. Authenticate once, **in a normal interactive terminal** (the browser login and the database password prompt do not work in non-interactive shells such as the Claude Code `!` prompt): `pnpm exec supabase login`. In CI use `SUPABASE_ACCESS_TOKEN` and `SUPABASE_DB_PASSWORD` from the environment's secrets. Never put the token or the password in a command line that is logged or committed.
+2. Enable `pg_cron` on the target project (Dashboard, Database, Extensions), see "Extension availability" below.
+3. Preview what would change: `pnpm exec supabase db push --remote=<ref> --dry-run`. Check that the list is exactly the pending migrations.
+4. Apply to **dev** first: `pnpm exec supabase db push --remote=<ref>`, then run the verification queries below. Never pass `--include-seed`.
+5. Apply the same migrations to **prod** only through the gated release step.
+6. Confirm both environments show the same applied versions: `pnpm exec supabase migration list --remote=<ref>` once for dev and once for prod, or query `supabase_migrations.schema_migrations` in each.
 
 **Never run `supabase db reset --remote`.** It wipes a remote database.
+
+### Verification queries after a push
+
+Run these in the SQL editor of the target project. The expected values are for the current set of 11 migrations.
+
+```sql
+-- all migrations applied: 11, ending at 20261203044141
+select count(*) as applied, min(version), max(version) from supabase_migrations.schema_migrations;
+-- application tables: 22
+select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+ where n.nspname = 'app' and c.relkind in ('r','p') and not c.relispartition;
+-- every table has row level security: 0 rows
+select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+ where n.nspname = 'app' and c.relkind in ('r','p') and not c.relrowsecurity;
+-- the 7 maintenance schedules: 7 rows, all active
+select jobname, schedule, active from cron.job where jobname like 'smd-%' order by jobname;
+-- run one job by hand and read the log: status ok
+select app.run_maintenance_job('rollup_hourly');
+select job, status, error from app.maintenance_log order by id desc limit 3;
+-- partitions exist: 20 or more
+select count(*) from pg_inherits i join pg_class c on c.oid = i.inhrelid
+ where c.relnamespace = 'app'::regnamespace and c.relname ~ '_p[0-9]{8}$';
+```
+
+Also check in the Dashboard (Settings, API) that `app` is **not** in the exposed schemas: the design relies on PostgREST not exposing it.
+
+### Apply record
+
+| Date       | Environment | What                                                                                                                                                                                                                                                                     |
+| ---------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 2026-12-03 | dev         | `db push --remote=fcyemcgmzdmkfrcdrhrg`: all 11 migrations applied (`20261201073458` to `20261203044141`). Verification queries above passed: 22 tables, no table without row level security, 7 active `pg_cron` jobs, a manual job run logged `ok`, partitions created. |
 
 ## Environment variables and secrets
 
@@ -69,7 +103,7 @@ The local stack prints its own URLs and demo keys with `supabase status`. Do not
 
 ## Extension availability (pg_cron)
 
-Retention (E2-11) plans to use `pg_cron`. Check availability on each database with:
+Retention (E2-11) uses `pg_cron`, and the retention migration runs `create extension if not exists pg_cron with schema pg_catalog`. Enabled and verified on dev on 2026-12-03 (the maintenance jobs are scheduled and a manual run succeeded); check prod before its first release. Check availability on each database with:
 
 ```sql
 select name, default_version, installed_version
@@ -90,4 +124,5 @@ Run it on the local database and, in the Supabase SQL editor, on the dev and pro
 
 - The 100-agent load test (synthetic data for 100 machines, captured query plans and timings) has not been written yet, so the performance targets are unverified.
 - CI validation that flags edits to already-applied migrations is planned for E12.
-- This workflow has not yet been run against the dev or prod projects.
+- The workflow has been run against dev (see the apply record) but not against prod, which does not exist yet.
+- The schedules were verified from `cron.job` and by a manual run; their firing on real time on dev is still to be observed in `cron.job_run_details` after the next hourly run.
