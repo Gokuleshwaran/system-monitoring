@@ -267,12 +267,13 @@ select ok(
 );
 select ok(
   not has_table_privilege('anon', 'app.agents', 'select')
-    and not has_table_privilege('authenticated', 'app.agents', 'select')
-    and not has_table_privilege('authenticated', 'app.enrollment_tokens', 'select')
-    and not has_table_privilege('authenticated', 'app.agent_ip_history', 'select')
-    and not has_table_privilege('authenticated', 'app.profiles', 'select')
+    and not has_table_privilege('anon', 'app.enrollment_tokens', 'select')
+    and not has_table_privilege('anon', 'app.agent_ip_history', 'select')
+    and not has_table_privilege('anon', 'app.profiles', 'select')
+    and not has_column_privilege('authenticated', 'app.agents', 'credential_hash', 'select')
+    and not has_column_privilege('authenticated', 'app.enrollment_tokens', 'token_hash', 'select')
     and not has_table_privilege('authenticated', 'app.valid_enrollment_tokens', 'select'),
-  'anon and authenticated cannot read agents, tokens, history, profiles or the token view'
+  'anon reads nothing; signed-in users never read credential_hash, token_hash or the token view (row access is in rls.test.sql)'
 );
 
 select * from finish();

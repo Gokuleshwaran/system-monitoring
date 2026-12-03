@@ -103,7 +103,7 @@ Indexes: unique partial on `(machine_ip) WHERE ended_at IS NULL` (one active age
 
 ### profiles
 
-**Implemented (SMD-13), without policies.** Policies, role helpers and the sign-up flow arrive with SMD-19.
+**Implemented (SMD-13), with policies since SMD-19.** Everyone reads their own row; admins read every row and may create profiles and change `role`, `display_name` and `disabled_at`. A disabled profile has no role.
 
 | Column         | Type          | Constraints and notes                                |
 | -------------- | ------------- | ---------------------------------------------------- |
@@ -368,6 +368,8 @@ Jobs are SQL functions scheduled with `pg_cron`. Each takes a `p_now timestamptz
 | Purge old rollups          | daily     | Delete rollup rows older than 12 months.                                        |
 
 ## Row-level security summary
+
+**Implemented (SMD-19).** The table below is what the policies enforce for the `authenticated` role. `app.is_admin()` and `app.is_member()` read the caller's profile (a disabled profile counts as no role). `anon` has no privilege on anything. Signed-in users never get DELETE or TRUNCATE, never read `credential_hash` or `token_hash` (column-level grants), and never write metrics, processes or machines (ingestion uses the server credential). Admins acknowledge alerts (recording themselves), issue and relabel enrollment tokens, revoke agents, tune alert rules, change agent configuration and the retention window, and manage profiles. Viewers also read alert rules and machine capabilities. `service_role` is granted only the audit log (append-only) here; its other privileges depend on decision 7 (E7-3).
 
 | Tables                                                    | `viewer`  | `admin`                      | Notes                                                     |
 | --------------------------------------------------------- | --------- | ---------------------------- | --------------------------------------------------------- |

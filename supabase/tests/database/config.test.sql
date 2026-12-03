@@ -198,11 +198,10 @@ select ok(
 );
 select ok(
   not has_table_privilege('anon', 'app.agent_config', 'select')
-    and not has_table_privilege('authenticated', 'app.agent_config', 'select')
-    and not has_table_privilege('authenticated', 'app.agent_config_defaults', 'select')
-    and not has_table_privilege('authenticated', 'app.machine_capabilities', 'select')
-    and not has_table_privilege('authenticated', 'app.effective_agent_config', 'select'),
-  'anon and authenticated cannot read configuration, capabilities or the effective view'
+    and not has_table_privilege('anon', 'app.agent_config_defaults', 'select')
+    and not has_table_privilege('anon', 'app.machine_capabilities', 'select')
+    and not has_table_privilege('anon', 'app.effective_agent_config', 'select'),
+  'anon cannot read configuration, capabilities or the effective view (row access is in rls.test.sql)'
 );
 
 select * from finish();

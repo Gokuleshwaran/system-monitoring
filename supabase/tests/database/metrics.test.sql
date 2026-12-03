@@ -253,10 +253,9 @@ select ok(
 );
 select ok(
   not has_table_privilege('anon', 'app.metric_samples_fast', 'select')
-    and not has_table_privilege('authenticated', 'app.metric_samples_fast', 'select')
-    and not has_table_privilege('authenticated', 'app.metric_samples_fast_p20270301', 'select')
-    and not has_table_privilege('authenticated', 'app.ingest_batches', 'select'),
-  'anon and authenticated cannot read samples, partitions or batches'
+    and not has_table_privilege('anon', 'app.ingest_batches', 'select')
+    and not has_table_privilege('authenticated', 'app.metric_samples_fast_p20270301', 'select'),
+  'anon reads nothing, and no client role can read a partition directly (row access is in rls.test.sql)'
 );
 select ok(
   not has_function_privilege('authenticated', 'app.create_daily_partitions(text,date,date)', 'execute')

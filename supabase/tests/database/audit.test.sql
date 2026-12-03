@@ -114,9 +114,9 @@ select is(
 );
 select ok(
   not has_table_privilege('authenticated', 'app.audit_log', 'insert')
-    and not has_table_privilege('authenticated', 'app.audit_log', 'select')
+    and not has_table_privilege('anon', 'app.audit_log', 'insert')
     and not has_table_privilege('anon', 'app.audit_log', 'select'),
-  'client roles (anon, authenticated) cannot read or write the log'
+  'client roles cannot write the log, and anon cannot read it (admin read access is in rls.test.sql)'
 );
 
 -- ---------------------------------------------------------------------------------------------

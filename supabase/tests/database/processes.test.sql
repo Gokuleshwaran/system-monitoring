@@ -210,10 +210,10 @@ select ok(
 );
 select ok(
   not has_table_privilege('anon', 'app.process_top_snapshots', 'select')
-    and not has_table_privilege('authenticated', 'app.process_inventory_current', 'select')
-    and not has_table_privilege('authenticated', 'app.process_inventory_history_p20270401', 'select')
-    and not has_table_privilege('authenticated', 'app.retention_settings', 'select'),
-  'anon and authenticated cannot read process data or retention settings'
+    and not has_table_privilege('anon', 'app.process_inventory_current', 'select')
+    and not has_table_privilege('anon', 'app.retention_settings', 'select')
+    and not has_table_privilege('authenticated', 'app.process_inventory_history_p20270401', 'select'),
+  'anon reads nothing, and no client role can read a partition directly (row access is in rls.test.sql)'
 );
 
 select * from finish();

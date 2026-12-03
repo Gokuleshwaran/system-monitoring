@@ -215,10 +215,9 @@ select ok(
 );
 select ok(
   not has_table_privilege('anon', 'app.alerts', 'select')
-    and not has_table_privilege('authenticated', 'app.alerts', 'select')
-    and not has_table_privilege('authenticated', 'app.alert_rules', 'select')
-    and not has_table_privilege('authenticated', 'app.recommendations', 'select'),
-  'anon and authenticated cannot read alerts, rules or recommendations'
+    and not has_table_privilege('anon', 'app.alert_rules', 'select')
+    and not has_table_privilege('anon', 'app.recommendations', 'select'),
+  'anon cannot read alerts, rules or recommendations (row access is in rls.test.sql)'
 );
 
 select * from finish();

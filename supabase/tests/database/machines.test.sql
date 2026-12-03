@@ -197,21 +197,9 @@ select is(
   true,
   'row level security is enabled on app.machines'
 );
-select ok(
-  not has_schema_privilege('anon', 'app', 'usage')
-    and not has_schema_privilege('authenticated', 'app', 'usage'),
-  'anon and authenticated have no usage on schema app'
-);
-select ok(
-  not has_table_privilege('anon', 'app.machines', 'select')
-    and not has_table_privilege('authenticated', 'app.machines', 'select'),
-  'anon and authenticated cannot select from app.machines'
-);
-select ok(
-  not has_table_privilege('anon', 'app.machine_status', 'select')
-    and not has_table_privilege('authenticated', 'app.machine_status', 'select'),
-  'anon and authenticated cannot select from app.machine_status'
-);
+select ok(not has_schema_privilege('anon', 'app', 'usage'), 'anon has no usage on schema app (signed-in access is covered by rls.test.sql)');
+select ok(not has_table_privilege('anon', 'app.machines', 'select'), 'anon cannot select from app.machines');
+select ok(not has_table_privilege('anon', 'app.machine_status', 'select'), 'anon cannot select from app.machine_status');
 
 select * from finish();
 rollback;
