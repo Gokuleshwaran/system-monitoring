@@ -7,9 +7,12 @@
   "scripts": {
     "prepare": "husky",
     "build": "pnpm -r --if-present build",
-    "lint": "eslint . && pnpm check:strict && pnpm typecheck",
+    "lint": "eslint . && pnpm check:strict && pnpm check:service-role && pnpm typecheck",
     "typecheck": "pnpm -r --if-present typecheck",
     "check:strict": "node infrastructure/scripts/check-strict.mjs",
+    "check:service-role": "node infrastructure/scripts/check-service-role-key.mjs",
+    "db:test": "supabase test db",
+    "db:mutation-check": "node infrastructure/scripts/db-mutation-check.mjs",
     "test": "pnpm -r --if-present test",
     "test:coverage": "pnpm -r --if-present test:coverage",
     "test:e2e": "pnpm --filter @smd/web test:e2e",

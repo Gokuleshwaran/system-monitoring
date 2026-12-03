@@ -87,6 +87,26 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
 
+  database:
+    name: database
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Database only: the migrations and the tests need no Auth, API or Studio container.
+      - run: pnpm exec supabase start -x gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+      # A fresh database: every migration in order, then the seed. Must exit 0.
+      - run: pnpm exec supabase db reset
+      - run: pnpm exec supabase test db
+      - if: always()
+        run: pnpm exec supabase stop --no-backup
+
   audit:
     name: audit
     runs-on: ubuntu-latest
