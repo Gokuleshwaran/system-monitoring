@@ -246,6 +246,8 @@ Same columns as `process_inventory_current`, primary key `(machine_ip, captured_
 
 ### machine_capabilities
 
+**Implemented (SMD-16).** `gpu_supported boolean` was replaced by `gpu_status` (`supported`, `unsupported` or `permission_denied`, default `unsupported`), so an unsupported or unreadable GPU is explicit. A check allows `supported` only for vendor `NVIDIA` with at least one GPU (release 1).
+
 | Column               | Type          | Constraints and notes                              |
 | -------------------- | ------------- | -------------------------------------------------- |
 | `machine_ip`         | `inet`        | Primary key, references `machines`.                |
@@ -257,6 +259,8 @@ Same columns as `process_inventory_current`, primary key `(machine_ip, captured_
 | `detected_at`        | `timestamptz` | Not null, default `now()`.                         |
 
 ### agent_config_defaults (single row) and agent_config (per machine)
+
+**Implemented (SMD-16).** Adds `queue_max_bytes` (default 100 MB) and `queue_max_age_hours` (default 24) per decision G. A view `effective_agent_config` returns each machine's override or default plus `effective_version`. `config_version` and `updated_at` change only on a real change, so the agent can detect it via heartbeat. `app.top_n_for(ip)` reads `top_n` and drives the process rank limit.
 
 | Column                             | Type                  | Notes                                                                                       |
 | ---------------------------------- | --------------------- | ------------------------------------------------------------------------------------------- |
@@ -273,7 +277,7 @@ Same columns as `process_inventory_current`, primary key `(machine_ip, captured_
 | `config_version`                   | `integer`             | Not null, default 1. Incremented on change, acknowledged via heartbeat.                     |
 | `updated_at`, `updated_by`         | `timestamptz`, `uuid` | `updated_by` references `profiles`.                                                         |
 
-Floor and ceiling checks on each interval are placeholders. The limits are not approved (open decision 11).
+Floors and ceilings (approved 2026-12-03, in seconds): CPU/RAM 1-30, slow 2-60, per-device 10-300, batch 2-60, heartbeat 5-15 (the ceiling is the default because offline is 45 s without a heartbeat), top processes 5-60, inventory 10-300; `top_n` 5-50. The same checks apply to the defaults and the overrides.
 
 ## Alerts and recommendations
 

@@ -108,3 +108,14 @@ on conflict (machine_ip) do nothing;
 insert into app.process_inventory_history (machine_ip, captured_at, process_count, processes)
 select machine_ip, captured_at, process_count, processes from app.process_inventory_current where machine_ip = '10.0.0.11'
 on conflict (machine_ip, captured_at) do nothing;
+
+-- SMD-16 (E2-7): one machine with overrides and capabilities. Machines with no config row use the defaults.
+insert into app.agent_config (machine_ip, cpu_mem_interval_s, top_n, network_interface_override)
+values ('10.0.0.11', 5, 10, 'eth0')
+on conflict (machine_ip) do nothing;
+
+insert into app.machine_capabilities (machine_ip, gpu_status, gpu_vendor, gpu_count, has_load_average) values
+  ('10.0.0.11', 'unsupported', null,     null, true),
+  ('10.0.0.12', 'supported',   'NVIDIA', 1,    false),
+  ('10.0.0.21', 'unsupported', 'AMD',    1,    true)
+on conflict (machine_ip) do nothing;
