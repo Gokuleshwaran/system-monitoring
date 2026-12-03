@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { EnvValidationError, parseEnv, parseEnvOrExit } from './env.ts';
+import { EnvValidationError, parseEnv, parseEnvOrExit } from './env.js';
 
 const schema = z.object({
   API_PORT: z.coerce.number().int().min(1).max(65535),

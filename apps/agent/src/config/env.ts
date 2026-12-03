@@ -2,7 +2,7 @@ import {
   parseEnvOrExit,
   type EnvExitHooks,
   type EnvSource,
-} from '@smd/validation';
+} from '@smd/validation/env';
 import { z } from 'zod';
 
 export const envSchema = z.object({

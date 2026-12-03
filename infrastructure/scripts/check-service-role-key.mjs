@@ -31,6 +31,7 @@ const NAME_ALLOWED = [
   'eslint.config.mjs',
   'package.json',
   'infrastructure/scripts/check-service-role-key.mjs',
+  'infrastructure/scripts/check-browser-bundle.mjs',
 ];
 
 const NAME_PATTERN = /SERVICE[-_ ]?ROLE[-_ ]?KEY/i;

@@ -29,6 +29,64 @@ export default tseslint.config(
     },
   },
   {
+    // Browser-safe packages: no Node.js modules, no environment access, no server-only helpers (SMD-24, AC3).
+    files: [
+      'packages/api-contracts/src/**/*.ts',
+      'packages/shared-types/src/**/*.ts',
+    ],
+    ignores: ['**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['node:*'],
+              message: 'Browser-safe package: Node.js modules are not allowed.',
+            },
+            {
+              group: [
+                'fs',
+                'path',
+                'os',
+                'child_process',
+                'crypto',
+                'http',
+                'https',
+                'net',
+                'tls',
+                'stream',
+                'url',
+                'util',
+                'zlib',
+                'worker_threads',
+                'buffer',
+                'process',
+              ],
+              message: 'Browser-safe package: Node.js modules are not allowed.',
+            },
+            {
+              group: ['@smd/validation/env'],
+              message:
+                'Server-only entry point: never import it from a browser-safe package.',
+            },
+          ],
+        },
+      ],
+      'no-restricted-globals': [
+        'error',
+        {
+          name: 'process',
+          message: 'Browser-safe package: do not read the environment.',
+        },
+        {
+          name: 'Buffer',
+          message: 'Browser-safe package: Node.js globals are not allowed.',
+        },
+      ],
+    },
+  },
+  {
     // The Supabase service-role key is only ever read by apps/api.
     files: ['apps/web/**/*.{ts,tsx}', 'apps/agent/**/*.ts'],
     rules: {
