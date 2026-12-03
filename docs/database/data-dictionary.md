@@ -340,7 +340,7 @@ No remediation is ever executed. Recommendations are read-only advice.
 
 ### audit_log
 
-Append-only: `UPDATE` and `DELETE` are revoked and blocked by a trigger.
+**Implemented (SMD-18).** Append-only: `UPDATE`, `DELETE` and `TRUNCATE` are blocked by triggers for every role (including the table owner), and the application role `service_role` is granted only `SELECT` and `INSERT`. `app.write_audit_event()` is the one place that writes a row. The actor columns must agree with `actor_type`, `action` must look like `noun.verb`, and `details` must be a JSON object with no secret-looking key (token, credential, password, api key, authorization, cookie, session and similar) at any depth. The check inspects keys, not values, so callers must never put a secret in details. The code that calls the function on enrollment, revocation, rejected IP claims and re-association is E6-12.
 
 | Column           | Type          | Constraints and notes                                                                                                                                     |
 | ---------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |

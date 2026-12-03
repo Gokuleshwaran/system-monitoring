@@ -141,3 +141,16 @@ select '10.0.0.12', 1, 'cpu_high', 'Investigate sustained CPU use',
        'CPU stayed above 95 % for 5 minutes. Check the top processes for this machine.',
        '{"metric": "cpu_pct", "avg_5m": 96.4, "threshold": 95}'::jsonb
 where not exists (select 1 from app.recommendations where alert_id = 1);
+
+-- SMD-18 (E2-9): fictional audit events matching the seeded agents and machines. Written through the
+-- same function the API uses. Skipped when the log already has rows, because the log is append-only.
+select app.write_audit_event('user',   'token.issued',       p_actor_user_id  => 'a0000000-0000-0000-0000-000000000001',
+                             p_request_id => 'seed-req-1', p_details => '{"label": "unused, still valid"}')
+where not exists (select 1 from app.audit_log);
+select app.write_audit_event('agent',  'agent.enrolled',     p_actor_agent_id => 'b0000000-0000-0000-0000-000000000001',
+                             p_machine_ip => '10.0.0.11', p_request_id => 'seed-req-2')
+where not exists (select 1 from app.audit_log where request_id = 'seed-req-2');
+select app.write_audit_event('agent',  'agent.reassociated', p_actor_agent_id => 'b0000000-0000-0000-0000-000000000002',
+                             p_machine_ip => '10.0.0.22', p_request_id => 'seed-req-3',
+                             p_details => '{"old_ip": "10.0.0.21", "new_ip": "10.0.0.22"}')
+where not exists (select 1 from app.audit_log where request_id = 'seed-req-3');
