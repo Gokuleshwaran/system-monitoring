@@ -9,3 +9,5 @@ CLAUDE.md
 playwright-report
 test-results
 next-env.d.ts
+# Local Supabase CLI state (git-ignored)
+supabase/.temp
