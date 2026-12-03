@@ -2,7 +2,7 @@
 
 [![ci](https://github.com/Gokuleshwaran/system-monitoring/actions/workflows/ci.yml/badge.svg)](https://github.com/Gokuleshwaran/system-monitoring/actions/workflows/ci.yml)
 
-See CLAUDE.md and .claude/OPEN_DECISIONS.md. For the Git workflow, branch and commit naming, and review rules, see [CONTRIBUTING.md](CONTRIBUTING.md). For the Supabase environments and database migration workflow, see [docs/database/migrations.md](docs/database/migrations.md); the draft schema design is in [docs/database/erd.md](docs/database/erd.md).
+See CLAUDE.md and .claude/OPEN_DECISIONS.md. For the Git workflow, branch and commit naming, and review rules, see [CONTRIBUTING.md](CONTRIBUTING.md). For the Supabase environments and database migration workflow, see [docs/database/migrations.md](docs/database/migrations.md); the API contract design is in [docs/api/contracts.md](docs/api/contracts.md); the draft schema design is in [docs/database/erd.md](docs/database/erd.md).
 
 ## Tooling (TypeScript, lint, format)
 

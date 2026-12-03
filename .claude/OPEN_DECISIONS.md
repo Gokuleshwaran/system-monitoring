@@ -105,6 +105,22 @@ Approved from the draft ERD and data dictionary in `docs/database/` (still a pro
 - **Agent interval limits (decision 11), floor to ceiling in seconds:** CPU/RAM 1-30 (default 2); slow metrics 2-60 (5); per-device 10-300 (30); batch send 2-60 (5); heartbeat 5-15 (15, because offline is 45 s without a heartbeat); top processes 5-60 (5); full inventory 10-300 (30); `top_n` 5-50 (20).
 - **E2 delivery:** one branch (`feature/SMD-9-database-supabase`), one commit per story, one pull request. The 100-agent load test in SMD-21 is skipped for now, so SMD-21 is not completed.
 
+### N. API contract decisions (approved 2026-12-03, "go with all recommendations")
+
+Details, options and the field-to-column map are in `docs/api/contracts.md` (SMD-23, E3-1). Approved:
+
+- **Authentication:** agents send `Authorization: Bearer <credential>` plus `X-Agent-Id`; dashboard users send their Supabase Auth access token. No route carries `machine_id` or an `agent_id` as a machine key; revoke and rotate are `POST /api/v1/machines/{ip}/agent/...`.
+- **Idempotency:** `batch_id` (UUID) in the body; a repeated batch returns `200` with `already_accepted: true`. A batch is accepted whole or rejected whole; a `400` is not retried by the agent.
+- **Limits:** 1 MiB body (2 MiB for the process inventory), 500 samples per batch, 100 top snapshots per request, 5000 inventory processes, page size 200 (default 50), explicit windows at most 30 days. Samples more than 5 minutes ahead or older than 30 days are rejected; out-of-order batches are accepted.
+- **Formats:** RFC 3339 UTC with milliseconds; IPv4 in canonical form with no leading zeros (stricter than the database); IPv6 colons percent-encoded in paths, IPv6 not accepted as a reported IP.
+- **Batch shape:** three arrays (`fast`, `slow`, `devices`) matching the three sample tables; `mem_total_bytes` is transport-only and the API derives `mem_used_pct`; no per-agent sequence number; process data has its own endpoints, each recorded in the ledger.
+- **Top processes:** two ranked lists (by CPU and by memory), each at most the machine's `top_n`.
+- **IP changes:** only enroll and heartbeat re-associate an agent; data endpoints answer `409 agent_ip_mismatch`.
+- **Heartbeat configuration:** mirrors all seven intervals, `top_n`, queue limits and the interface override, with the approved floors and ceilings.
+- **Rollups serve chart ranges of 7 days and longer** (7 d: 1 h buckets, 30 d: 2 h buckets), with the incomplete current hour from raw samples. **This replaces the 2026-12-02 note that rollups serve only data older than 30 days.**
+- **Release 1 includes admin settings contracts** (machine and default agent configuration, alert rule tuning). User/profile management endpoints and retention-setting endpoints are not part of E3.
+- **Rotation:** issuing a new credential invalidates the old one immediately; automatic delivery with a grace period is decided in E6-1.
+
 ### Repository and tooling
 - Layout as in CLAUDE.md section 11. Node 22 LTS, pnpm workspaces, Zod for runtime validation, Vitest, Playwright, ESLint + Prettier, Husky hooks.
 - Trunk-based development with short-lived feature branches and pull-request review.

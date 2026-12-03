@@ -115,7 +115,7 @@ Decisions 1-5 and 10 are **approved (2026-12-01)**. Decisions 6 and 9 are **appr
 3. **Per-device detail. Approved.** Per-disk, per-NIC and per-GPU rows at 30 s instead of 5 s (about 6x larger).
 4. **Partitioning. Approved.** Daily partitions managed by `pg_cron` plus SQL functions. Samples older than the retention window, or too far in the future, are rejected at the API (threshold set in the contracts story).
 5. **Delete behavior. Approved.** `ON DELETE RESTRICT` everywhere. Machines are never deleted in release 1.
-6. **Rollup retention. Approved (2026-12-02).** Hourly rollups are kept 12 months. No 5-minute rollup: windows up to 30 days are downsampled server-side from raw partitions, and hourly rollups serve only data older than 30 days.
+6. **Rollup retention. Approved (2026-12-02).** Hourly rollups are kept 12 months. No 5-minute rollup. Changed 2026-12-03 (API contract design, `docs/api/contracts.md` section 2.7): chart ranges of 7 days and longer are served from the hourly rollups (plus the incomplete current hour from raw samples), and ranges up to 24 hours are downsampled server-side from raw partitions.
 7. **Database access path.** Express currently has a Supabase URL and service-role key. Heavy ingest wants either an RPC function per batch or a direct Postgres connection. A direct connection needs a new `DATABASE_URL` secret and a change to the SMD-5 environment schema.
 8. **Audit-log and closed-alert retention.** No value has been approved.
 9. **Stale threshold. Approved (2026-12-02).** Status is derived, not stored. Offline at 45 s (three missed heartbeats, decision J), stale after 24 hours without a heartbeat.

@@ -188,7 +188,7 @@ Idempotency ledger. Kept for about 48 hours, because the agent queue holds at mo
 
 **Implemented (SMD-20).** Adds `cpu_min`, `mem_min` and `gpu_min` to the shape below (the acceptance criterion asks for avg, min and max). `sample_count` is the number of raw rows (fast plus slow) used for the hour. Only hours that have raw data get a row, and a metric a machine never reported stays NULL.
 
-Not partitioned (small). Retention 12 months (approved 2026-12-02). Serves charts for data older than 30 days; newer windows are downsampled from raw samples.
+Not partitioned (small). Retention 12 months (approved 2026-12-02). Serves chart ranges of 7 days and longer (changed 2026-12-03, see `docs/api/contracts.md` section 2.7: the incomplete current hour is appended from raw samples); ranges up to 24 hours are downsampled from raw samples.
 
 | Column                                    | Type          | Constraints and notes                  |
 | ----------------------------------------- | ------------- | -------------------------------------- |
