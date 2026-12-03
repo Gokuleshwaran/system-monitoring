@@ -186,6 +186,8 @@ Idempotency ledger. Kept for about 48 hours, because the agent queue holds at mo
 
 ### metric_rollups_hourly
 
+**Implemented (SMD-20).** Adds `cpu_min`, `mem_min` and `gpu_min` to the shape below (the acceptance criterion asks for avg, min and max). `sample_count` is the number of raw rows (fast plus slow) used for the hour. Only hours that have raw data get a row, and a metric a machine never reported stays NULL.
+
 Not partitioned (small). Retention 12 months (approved 2026-12-02). Serves charts for data older than 30 days; newer windows are downsampled from raw samples.
 
 | Column                                    | Type          | Constraints and notes                  |
@@ -355,6 +357,20 @@ No remediation is ever executed. Recommendations are read-only advice.
 | `details`        | `jsonb`       | Nullable. Never contains tokens, credentials or other secrets.                                                                                            |
 
 ## Retention and jobs
+
+**Implemented (SMD-20)** as SQL functions that return a count and are scheduled with `pg_cron` (UTC) through a logging runner, `app.run_maintenance_job(job, now)`. The runner executes one job inside an exception block: on success it logs `ok` in `app.maintenance_log`; on failure the job's changes are rolled back, the error is logged as `failed`, and nothing is raised, so the next schedule retries (every job is idempotent).
+
+| Job (function)            | Schedule (UTC) | Does                                                                                                                                                        |
+| ------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `maintain_partitions`     | daily 00:05    | Creates today and the next 3 days of partitions for all five partitioned tables. Also run once by the migration.                                            |
+| `drop_expired_partitions` | daily 00:20    | Drops daily partitions whose upper bound is older than 30 days (inventory history: the configured window) and deletes inventory rows older than the window. |
+| `thin_top_snapshots`      | hourly :25     | Keeps one top-process snapshot per machine and minute (the first) in the 24-48 hour window.                                                                 |
+| `rollup_hourly`           | hourly :05     | Upserts rollups for the completed hours of the last 3 hours (never the current hour).                                                                       |
+| `purge_ingest_batches`    | hourly :35     | Deletes batches received more than 48 hours ago.                                                                                                            |
+| `purge_old_rollups`       | daily 00:40    | Deletes rollups older than 12 months.                                                                                                                       |
+| `purge_maintenance_log`   | daily 00:45    | Deletes job log rows older than 30 days.                                                                                                                    |
+
+Machines, alerts, recommendations, agents and the audit log are never deleted by these jobs. Their own retention (closed alerts 45 days, audit log 12 months) is approved but has no purge job yet.
 
 Jobs are SQL functions scheduled with `pg_cron`. Each takes a `p_now timestamptz` parameter (default `now()`), so tests can fake the clock.
 
