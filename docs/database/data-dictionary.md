@@ -396,6 +396,10 @@ Jobs are SQL functions scheduled with `pg_cron`. Each takes a `p_now timestamptz
 
 Express enforces roles itself. RLS is a backstop, and the app schema is not exposed through PostgREST.
 
+## Indexes (SMD-21)
+
+Machine + time queries are served by the primary keys `(machine_ip, sampled_at)` (latest sample per machine, time ranges, and `ON CONFLICT` replays); idempotency by the primary and unique keys; the one-active-agent and one-open-alert rules by partial unique indexes. SMD-21 added `machines(last_heartbeat_at)` for status lookups, `alerts(opened_at desc) WHERE status <> 'cleared'` for the open-alerts list, and an index under every foreign key that lacked one (`ON DELETE RESTRICT` makes a parent delete look for child rows). A test fails if a new foreign key has no supporting index. The tests are structural; speed against the 100-agent target is not yet measured.
+
 ## Volume estimate (100 agents, 30 days, rough)
 
 | Data                                                   | Rows               | Size             |

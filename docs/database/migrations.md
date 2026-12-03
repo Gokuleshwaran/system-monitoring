@@ -33,7 +33,7 @@ The `SUPABASE_SERVICE_ROLE_KEY` is only ever read by `apps/api`. It never appear
    pnpm exec supabase start -x gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
    ```
 
-   The Auth tables (`auth.users`) only exist when the `gotrue` container runs, so stories that need them (E2-10) start the full stack.
+   This database-only stack is enough for every migration and for the whole test suite: `auth.users`, the `anon`, `authenticated` and `service_role` roles and `pg_cron` are all present without the Auth, API or Studio containers (the CI job uses it). Start the full stack (`pnpm exec supabase start`) only when you need those services themselves.
 
 3. Create a migration: `pnpm exec supabase migration new <name>`, then write the SQL.
 4. Rebuild from scratch and run the seed: `pnpm exec supabase db reset`. This applies every migration in order, then `supabase/seed.sql`. It must exit 0 before you open a pull request.
@@ -79,7 +79,15 @@ where name in ('pg_cron', 'pg_partman');
 
 Run it on the local database and, in the Supabase SQL editor, on the dev and prod projects.
 
+## Database tests, CI and the regression check
+
+- The suite is pgTAP, in `supabase/tests/database/*.test.sql`, one file per area (machines, agents, metrics, processes, config, alerts, audit, rls, retention, indexes, identity). Run it with `pnpm db:test` (`supabase test db`) against the local database. Each file runs in a transaction that is rolled back, and it must not depend on the seed data.
+- CI runs it in the `database` job of `.github/workflows/ci.yml`: start the database-only stack, `supabase db reset` (every migration and the seed, must exit 0), then `supabase test db`.
+- `pnpm db:mutation-check` proves the suite catches regressions: it removes a constraint, index, policy or trigger from the local database, requires the suite to fail, and restores the database with `supabase db reset`, for six mutations. It is a manual check (about 5 minutes), not part of CI.
+- The index tests are structural (an index exists, the planner can use it, partitions are pruned). They do not measure speed.
+
 ## Known gaps
 
+- The 100-agent load test (synthetic data for 100 machines, captured query plans and timings) has not been written yet, so the performance targets are unverified.
 - CI validation that flags edits to already-applied migrations is planned for E12.
 - This workflow has not yet been run against the dev or prod projects.

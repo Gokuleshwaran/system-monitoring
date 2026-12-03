@@ -65,7 +65,7 @@ All of these must pass. Add or update tests for the behaviour you change, and up
 ## Review rules
 
 - At least **1 approving review** is required before merge.
-- All required CI checks must pass. The required checks are the six CI jobs: `format`, `lint`, `typecheck`, `test`, `build` and `audit`.
+- All required CI checks must pass. The required checks are the CI jobs: `format`, `lint`, `typecheck`, `test`, `build`, `audit` and `database`.
 - All review conversations must be resolved.
 - Keep pull requests small and focused on one ticket. Link the Jira key in the PR template.
 - Authors do not merge with failing checks or unresolved comments.
@@ -89,7 +89,7 @@ These settings are applied in GitHub by a repository admin (Settings → Branche
 
 - [ ] Require a pull request before merging.
 - [ ] Require approvals: **1**. Dismiss stale approvals when new commits are pushed.
-- [ ] Require status checks to pass before merging, and require branches to be up to date. Required checks: `format`, `lint`, `typecheck`, `test`, `build`, `audit` (the CI jobs in `.github/workflows/ci.yml`).
+- [ ] Require status checks to pass before merging, and require branches to be up to date. Required checks: `format`, `lint`, `typecheck`, `test`, `build`, `audit`, `database` (the CI jobs in `.github/workflows/ci.yml`; add `database` to the branch protection rule once the job has run).
 - [ ] Require conversation resolution before merging.
 - [ ] Require linear history.
 - [ ] Block force pushes and block deletion of `main`.
