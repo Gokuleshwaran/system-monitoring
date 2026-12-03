@@ -86,6 +86,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      # Server-only code and secrets must not reach the browser (built packages and the web bundle).
+      - run: pnpm check:bundle
 
   database:
     name: database

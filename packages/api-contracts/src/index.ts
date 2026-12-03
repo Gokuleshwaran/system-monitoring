@@ -1,1 +1,5 @@
-export {};
+// Per-endpoint request and response definitions under /api/v1 (docs/api/contracts.md). Browser-safe: this
+// package must not import Node.js modules, read the environment or import `@smd/validation/env`.
+export * from './endpoint.js';
+export * from './health.js';
+export * from './problem.js';

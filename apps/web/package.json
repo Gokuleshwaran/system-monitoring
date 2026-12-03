@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@smd/api-contracts": "workspace:*",
     "@smd/validation": "workspace:*",
     "next": "^16.4.6",
     "react": "^19.3.1",
@@ -19,6 +20,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "predev": "pnpm --workspace-root run build:packages",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",

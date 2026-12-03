@@ -2,7 +2,7 @@ import {
   parseEnvOrExit,
   type EnvExitHooks,
   type EnvSource,
-} from '@smd/validation';
+} from '@smd/validation/env';
 import { z } from 'zod';
 
 // Browser-visible configuration: only NEXT_PUBLIC_* variables belong here.

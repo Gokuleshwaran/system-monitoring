@@ -500,6 +500,8 @@ The API enforces this itself (the backend is the trusted boundary); the row leve
 
 ## 9. Versioning policy (story E3-2)
 
+The full policy is in [versioning-policy.md](versioning-policy.md); this section is its summary.
+
 - **Additive (allowed within `/api/v1`):** a new endpoint; a new optional request field; a new response field; a new value in a _request_ enumeration. Clients (agent and web) must ignore response fields they do not know.
 - **Breaking (needs `/api/v2` or an agreed migration):** removing or renaming a field; changing a field's type, unit or meaning; making an optional request field required; tightening a limit or a range; changing a status code or the meaning of an error code; adding a value to a _response_ enumeration that clients must handle.
 - **Strict requests:** ingestion payloads reject unknown fields (privacy, R3). A newer agent therefore never sends a field the API does not know yet: deploy the API first, then agents.

@@ -202,6 +202,9 @@ importers:
 
   apps/agent:
     dependencies:
+      '@smd/api-contracts':
+        specifier: workspace:*
+        version: link:../../packages/api-contracts
       '@smd/validation':
         specifier: workspace:*
         version: link:../../packages/validation
@@ -211,6 +214,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@smd/api-contracts':
+        specifier: workspace:*
+        version: link:../../packages/api-contracts
       '@smd/validation':
         specifier: workspace:*
         version: link:../../packages/validation
@@ -227,6 +233,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@smd/api-contracts':
+        specifier: workspace:*
+        version: link:../../packages/api-contracts
       '@smd/validation':
         specifier: workspace:*
         version: link:../../packages/validation
@@ -253,12 +262,25 @@ importers:
         specifier: ^19.3.0
         version: 19.3.0(@types/react@19.3.3)
 
-  packages/api-contracts: {}
+  packages/api-contracts:
+    dependencies:
+      '@smd/shared-types':
+        specifier: workspace:*
+        version: link:../shared-types
+      '@smd/validation':
+        specifier: workspace:*
+        version: link:../validation
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
 
   packages/shared-types: {}
 
   packages/validation:
     dependencies:
+      '@smd/shared-types':
+        specifier: workspace:*
+        version: link:../shared-types
       zod:
         specifier: ^4.6.7
         version: 4.6.7
