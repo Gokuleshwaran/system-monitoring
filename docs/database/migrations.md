@@ -84,9 +84,10 @@ Also check in the Dashboard (Settings, API) that `app` is **not** in the exposed
 
 ### Apply record
 
-| Date       | Environment | What                                                                                                                                                                                                                                                                     |
-| ---------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 2026-12-03 | dev         | `db push --remote=fcyemcgmzdmkfrcdrhrg`: all 11 migrations applied (`20261201073458` to `20261203044141`). Verification queries above passed: 22 tables, no table without row level security, 7 active `pg_cron` jobs, a manual job run logged `ok`, partitions created. |
+| Date       | Environment | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ---------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 2026-12-03 | dev         | `db push --remote=fcyemcgmzdmkfrcdrhrg`: all 11 migrations applied (`20261201073458` to `20261203044141`). Verification queries above passed: 22 tables, no table without row level security, 7 active `pg_cron` jobs, a manual job run logged `ok`, partitions created.                                                                                                                                                                                                                         |
+| 2026-12-03 | dev         | `db push --remote=fcyemcgmzdmkfrcdrhrg`: 1 migration applied (`20261203165348_add_purge_closed_alerts`, SMD-172), after a dry run that listed exactly that one. Verified: 12 migrations applied, 8 active `pg_cron` jobs including `smd-purge-closed-alerts` (`50 0 * * *`), `closed_alert_days` = 45, a manual `purge_closed_alerts` run logged `ok` with 0 rows. The log also held an `ok` run of `purge_ingest_batches` that nobody started by hand, so scheduled `pg_cron` runs fire on dev. |
 
 ## Environment variables and secrets
 
@@ -125,4 +126,4 @@ Run it on the local database and, in the Supabase SQL editor, on the dev and pro
 - The 100-agent load test (synthetic data for 100 machines, captured query plans and timings) has not been written yet, so the performance targets are unverified.
 - CI validation that flags edits to already-applied migrations is planned for E12.
 - The workflow has been run against dev (see the apply record) but not against prod, which does not exist yet.
-- The schedules were verified from `cron.job` and by a manual run; their firing on real time on dev is still to be observed in `cron.job_run_details` after the next hourly run.
+- Scheduled `pg_cron` runs fire on real time on dev (observed 2026-12-03: `purge_ingest_batches` logged `ok` in `maintenance_log` without a manual run). Not yet observed: the daily jobs (00:05 to 00:50 UTC) after their first scheduled time.
