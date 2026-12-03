@@ -85,3 +85,26 @@ insert into app.ingest_batches (batch_id, agent_id, machine_ip, first_sample_at,
 values ('d0000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001', '10.0.0.11',
         now() - interval '58 seconds', now(), 30, 0)
 on conflict (batch_id) do nothing;
+
+-- SMD-15 (E2-6): fictional process data for 10.0.0.11. Names only; never a command line.
+select app.create_daily_partitions(t, (now() at time zone 'UTC')::date - 1, (now() at time zone 'UTC')::date + 3)
+from unnest(array['process_top_snapshots', 'process_inventory_history']) as t;
+
+insert into app.process_top_snapshots (machine_ip, sampled_at, pid, name, cpu_pct, mem_bytes, cpu_rank, mem_rank)
+select '10.0.0.11', date_trunc('second', now()) - make_interval(secs => s * 5), p.pid, p.name, p.cpu_pct, p.mem_bytes, p.cpu_rank, p.mem_rank
+from generate_series(0, 2) as s,
+     (values (1201, 'node',     38.2, 912000000::bigint, 1, 2),
+             (880,  'postgres', 12.4, 1450000000::bigint, 2, 1),
+             (77,   'sshd',      0.3,   9000000::bigint,  3, null::int)) as p (pid, name, cpu_pct, mem_bytes, cpu_rank, mem_rank)
+on conflict (machine_ip, sampled_at, pid) do nothing;
+
+insert into app.process_inventory_current (machine_ip, captured_at, process_count, processes)
+values ('10.0.0.11', date_trunc('second', now()), 3,
+        '[{"pid":1201,"name":"node","cpu_pct":38.2,"mem_bytes":912000000,"started_at":"2026-12-01T08:00:00Z"},
+          {"pid":880,"name":"postgres","cpu_pct":12.4,"mem_bytes":1450000000,"started_at":"2026-12-01T07:59:00Z"},
+          {"pid":77,"name":"sshd","cpu_pct":0.3,"mem_bytes":9000000,"started_at":"2026-12-01T07:58:00Z"}]'::jsonb)
+on conflict (machine_ip) do nothing;
+
+insert into app.process_inventory_history (machine_ip, captured_at, process_count, processes)
+select machine_ip, captured_at, process_count, processes from app.process_inventory_current where machine_ip = '10.0.0.11'
+on conflict (machine_ip, captured_at) do nothing;

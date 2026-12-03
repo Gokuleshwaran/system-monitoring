@@ -206,6 +206,8 @@ The rollup job is idempotent (an upsert per machine and hour).
 
 ### process_top_snapshots (partitioned daily by `sampled_at`)
 
+**Implemented (SMD-15).** Jira calls this `process_snapshots_top`; the approved dictionary name is used. A trigger rejects a rank above the machine's top-N (`app.top_n_for(ip)`, default 20; SMD-16 makes it per-machine), and a check caps any rank at 50, the largest configurable N.
+
 Top processes by CPU and by memory, as a deduplicated union per snapshot (about 20 rows; see open decision 10).
 
 | Column       | Type          | Constraints and notes                                                     |
@@ -223,6 +225,8 @@ Retention shape (approved 2026-12-01): 5 s resolution for 24 h, then one snapsho
 
 ### process_inventory_current
 
+**Implemented (SMD-15).** A trigger keeps the newest inventory: a late or replayed older capture never overwrites it. `app.process_list_is_valid()` allows only the keys `pid`, `name`, `cpu_pct`, `mem_bytes` and `started_at` (so a command line or environment cannot be stored), and `process_count` must equal the array length.
+
 | Column          | Type          | Constraints and notes                                                                    |
 | --------------- | ------------- | ---------------------------------------------------------------------------------------- |
 | `machine_ip`    | `inet`        | Primary key, references `machines`.                                                      |
@@ -233,6 +237,8 @@ Retention shape (approved 2026-12-01): 5 s resolution for 24 h, then one snapsho
 One row per machine, replaced on every inventory (about every 30 s). A process is identified by `(pid, started_at)`, because PIDs are reused.
 
 ### process_inventory_history
+
+**Implemented (SMD-15).** The window is `retention_settings.inventory_history_hours` (singleton row, default 24, range 1 to 168); the purge job is SMD-20.
 
 Same columns as `process_inventory_current`, primary key `(machine_ip, captured_at)`, partitioned daily. Default window 24 h (configurable).
 
