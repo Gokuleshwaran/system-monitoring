@@ -52,4 +52,4 @@ Approved conventions: `/api/v1`; `/api/v1/machines/{ip}/...` (canonicalized, URL
 
 ## Before coding
 
-Read OPEN_DECISIONS.md. The auth model (Supabase Auth, admin/viewer roles), enrollment flow (one-time token), tenant scope (single team) and API conventions are approved; get review of the detailed payload schemas before implementing.
+Read OPEN_DECISIONS.md and `docs/api/contracts.md` (the endpoint list, payload fields and conventions; implement exactly what it says and change it first if it must change). The auth model (Supabase Auth, admin/viewer roles), enrollment flow (one-time token), tenant scope (single team) and API conventions are approved; get review of the detailed payload schemas before implementing.
