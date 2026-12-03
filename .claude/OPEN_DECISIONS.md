@@ -96,6 +96,15 @@ Approved from the draft ERD and data dictionary in `docs/database/` (still a pro
 - **Machine key validation (approved 2026-12-02, SMD-12):** besides IPv4 and `/32`, `machines.ip_address` also rejects `0.0.0.0/8`, `127.0.0.0/8`, `169.254.0.0/16`, `224.0.0.0/4` and `255.255.255.255`.
 - **Machine status (approved 2026-12-02, SMD-11):** offline/stale is a derived `machine_status` view, not a stored column. Offline at 45 s without a heartbeat (decision J); stale after 24 hours.
 
+### M. Epic E2 delivery decisions (approved 2026-12-03, "approve with changes")
+
+- **IP history table name:** `agent_ip_history` (not `agent_ip_assignments`). An agent's current IP is its open history row (`ended_at IS NULL`); `agents` has no IP column.
+- **`profiles`:** a minimal `app.profiles` table is created in SMD-13 (tokens and revocations reference it). RLS policies and role helpers are added in SMD-19.
+- **Enrollment token validity:** a `valid_enrollment_tokens` view returns only unused, unexpired tokens.
+- **Retention (decision 8):** the audit log is kept 12 months (append-only). Closed alerts and their recommendations are kept **45 days** (changed from the recommended 90). Purge jobs for these two are not part of SMD-20, whose acceptance criteria forbid retention from deleting alerts or the audit log; see the open item below.
+- **Agent interval limits (decision 11), floor to ceiling in seconds:** CPU/RAM 1-30 (default 2); slow metrics 2-60 (5); per-device 10-300 (30); batch send 2-60 (5); heartbeat 5-15 (15, because offline is 45 s without a heartbeat); top processes 5-60 (5); full inventory 10-300 (30); `top_n` 5-50 (20).
+- **E2 delivery:** one branch (`feature/SMD-9-database-supabase`), one commit per story, one pull request. The 100-agent load test in SMD-21 is skipped for now, so SMD-21 is not completed.
+
 ### Repository and tooling
 - Layout as in CLAUDE.md section 11. Node 22 LTS, pnpm workspaces, Zod for runtime validation, Vitest, Playwright, ESLint + Prettier, Husky hooks.
 - Trunk-based development with short-lived feature branches and pull-request review.
@@ -103,7 +112,7 @@ Approved from the draft ERD and data dictionary in `docs/database/` (still a pro
 
 ## Still deferred (not approved; do not assume)
 
-- Database details still open (see `docs/database/erd.md`): the Express database access path (RPC per batch vs a direct Postgres connection, which would add a `DATABASE_URL` secret); audit-log and closed-alert retention; floor and ceiling limits for agent intervals.
+- Database details still open (see `docs/database/erd.md`): the Express database access path (RPC per batch vs a direct Postgres connection, which would add a `DATABASE_URL` secret); which story implements the purge jobs for closed alerts (45 days) and the audit log (12 months), since SMD-20 must not delete them.
 
 - Tuning of the J threshold values and the 100-agent load target after measurement.
 - IPv6 support.

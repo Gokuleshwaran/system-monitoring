@@ -22,8 +22,8 @@ From `.claude/OPEN_DECISIONS.md` (A, C, D, E, J, K):
 
 ```mermaid
 erDiagram
-  machines ||--o{ agent_ip_assignments : "has"
-  agents ||--o{ agent_ip_assignments : "assigned to"
+  machines ||--o{ agent_ip_history : "has"
+  agents ||--o{ agent_ip_history : "assigned to"
   enrollment_tokens }o--o| agents : "used by"
   profiles ||--o{ enrollment_tokens : "created by"
   machines ||--o{ metric_samples_fast : "samples (2s)"
@@ -55,7 +55,7 @@ erDiagram
     text credential_hash
     text status
   }
-  agent_ip_assignments {
+  agent_ip_history {
     bigint id PK
     uuid agent_id FK
     inet machine_ip FK
@@ -81,8 +81,8 @@ erDiagram
 | Rule                                  | How the schema enforces it                                                                                                                        |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | IP is the machine key                 | `machines.ip_address INET PRIMARY KEY`, with checks: IPv4, host address (`/32`), and not this-host, loopback, link-local, multicast or broadcast. |
-| One active agent per IP               | Partial unique index on `agent_ip_assignments(machine_ip) WHERE ended_at IS NULL`.                                                                |
-| One active IP per agent               | Partial unique index on `agent_ip_assignments(agent_id) WHERE ended_at IS NULL`.                                                                  |
+| One active agent per IP               | Partial unique index on `agent_ip_history(machine_ip) WHERE ended_at IS NULL`.                                                                    |
+| One active IP per agent               | Partial unique index on `agent_ip_history(agent_id) WHERE ended_at IS NULL`.                                                                      |
 | IP change keeps history               | A new `machines` row is created. The old assignment is closed (`ended_at`). No update of `ip_address`, no cascade.                                |
 | Every machine-scoped table references | `machine_ip INET NOT NULL REFERENCES machines(ip_address) ON DELETE RESTRICT` (no `ON UPDATE CASCADE`).                                           |
 | Duplicate batches are harmless        | Sample tables are unique on `(machine_ip, sampled_at)`; replays use `ON CONFLICT DO NOTHING`. `ingest_batches` records `batch_id`.                |

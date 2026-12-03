@@ -16,7 +16,7 @@ A nullable column is never a stand-in for zero. Every case below falls into one 
 | Reason                  | Meaning                                                                | Columns                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ----------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Unavailable/unsupported | The collector could not read it, or the platform or hardware lacks it. | All metric columns in `metric_samples_fast`, `metric_samples_slow`, `metric_device_samples` and `metric_rollups_hourly` (a failed collector must not fabricate a value; `load_avg_1` is also Linux only; GPU columns are null without NVIDIA); `machines`: `hostname`, `os_version`, `arch`, `cpu_model`, `cpu_logical_cores`, `ram_total_bytes`, `is_vm` (unknown); `process_top_snapshots`: `cpu_pct`, `mem_bytes`; `machine_capabilities`: `gpu_vendor`, `gpu_count`, `gpu_driver_version`; `agents`: `agent_version`. |
-| Not yet happened        | The event has not occurred.                                            | `machines.last_heartbeat_at`; `agents`: `credential_rotated_at`, `revoked_at`, `revoked_by`, `last_seen_at`; `agent_ip_assignments.ended_at` (null = current); `enrollment_tokens`: `used_at`, `used_by_agent_id`; `alerts`: `acknowledged_at`, `acknowledged_by`, `cleared_at`, `cooldown_until`; `recommendations`: `alert_id`, `resolved_at`; `profiles.disabled_at`.                                                                                                                                                  |
+| Not yet happened        | The event has not occurred.                                            | `machines.last_heartbeat_at`; `agents`: `credential_rotated_at`, `revoked_at`, `revoked_by`, `last_seen_at`; `agent_ip_history.ended_at` (null = current); `enrollment_tokens`: `used_at`, `used_by_agent_id`; `alerts`: `acknowledged_at`, `acknowledged_by`, `cleared_at`, `cooldown_until`; `recommendations`: `alert_id`, `resolved_at`; `profiles.disabled_at`.                                                                                                                                                      |
 | Not applicable          | The column belongs to a different kind of row or actor.                | `metric_device_samples` columns that do not apply to the row `kind`; `process_top_snapshots`: `cpu_rank` or `mem_rank` (one may be null, not both); `audit_log`: `actor_user_id`, `actor_agent_id`, `machine_ip`, `request_id`, `details`; `alert_rules`: `warning_threshold`, `critical_threshold` (for example GPU has no critical level).                                                                                                                                                                              |
 | Optional/default        | Optional metadata, or "use the default".                               | `profiles.display_name`; `enrollment_tokens.label`; `ingest_batches`: `first_sample_at`, `last_sample_at` (empty batch); `recommendations.detail`; `agent_config`: every interval and `top_n` (null = use `agent_config_defaults`), `network_interface_override`.                                                                                                                                                                                                                                                         |
 
@@ -57,6 +57,8 @@ No MAC address, serial number or machine GUID is stored (not approved).
 
 ### agents
 
+**Implemented (SMD-13).** Triggers: a revoked agent cannot be reactivated, and revoking an agent closes its open `agent_ip_history` row (so the IP is free for a new agent).
+
 | Column                  | Type          | Constraints and notes                                             |
 | ----------------------- | ------------- | ----------------------------------------------------------------- |
 | `agent_id`              | `uuid`        | Primary key, default `gen_random_uuid()`. Not a machine identity. |
@@ -69,9 +71,9 @@ No MAC address, serial number or machine GUID is stored (not approved).
 | `agent_version`         | `text`        | Nullable.                                                         |
 | `last_seen_at`          | `timestamptz` | Nullable.                                                         |
 
-### agent_ip_assignments
+### agent_ip_history
 
-Records which agent held which machine IP over time. This is the audit trail for IP changes.
+**Implemented (SMD-13).** Records which agent held which machine IP over time. This is the audit trail for IP changes. The open row (`ended_at IS NULL`) is the agent's current IP; `agents` has no IP column. A revoked agent cannot be given a new open row.
 
 | Column        | Type          | Constraints and notes                                      |
 | ------------- | ------------- | ---------------------------------------------------------- |
@@ -86,6 +88,8 @@ Indexes: unique partial on `(machine_ip) WHERE ended_at IS NULL` (one active age
 
 ### enrollment_tokens
 
+**Implemented (SMD-13).** The view `valid_enrollment_tokens` returns only unused, unexpired tokens; redemption must look tokens up there.
+
 | Column             | Type          | Constraints and notes                                                    |
 | ------------------ | ------------- | ------------------------------------------------------------------------ |
 | `id`               | `uuid`        | Primary key.                                                             |
@@ -98,6 +102,8 @@ Indexes: unique partial on `(machine_ip) WHERE ended_at IS NULL` (one active age
 | `label`            | `text`        | Nullable note for the admin.                                             |
 
 ### profiles
+
+**Implemented (SMD-13), without policies.** Policies, role helpers and the sign-up flow arrive with SMD-19.
 
 | Column         | Type          | Constraints and notes                                |
 | -------------- | ------------- | ---------------------------------------------------- |
@@ -350,7 +356,7 @@ Jobs are SQL functions scheduled with `pg_cron`. Each takes a `p_now timestamptz
 | `machines`, metrics, processes, alerts, recommendations   | read      | read, and acknowledge alerts | Writes by ingestion go through the server credential.     |
 | `profiles`, `agents`, `enrollment_tokens`, `agent_config` | no access | read and write               | Token and credential hashes are never exposed to viewers. |
 | `audit_log`                                               | no access | read only                    | Append-only for everyone.                                 |
-| `ingest_batches`, `agent_ip_assignments`                  | no access | read only                    | Written by the server only.                               |
+| `ingest_batches`, `agent_ip_history`                      | no access | read only                    | Written by the server only.                               |
 
 Express enforces roles itself. RLS is a backstop, and the app schema is not exposed through PostgREST.
 
