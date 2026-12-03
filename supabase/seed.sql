@@ -119,3 +119,25 @@ insert into app.machine_capabilities (machine_ip, gpu_status, gpu_vendor, gpu_co
   ('10.0.0.12', 'supported',   'NVIDIA', 1,    false),
   ('10.0.0.21', 'unsupported', 'AMD',    1,    true)
 on conflict (machine_ip) do nothing;
+
+-- SMD-17 (E2-8): fictional alerts and a recommendation. (The alert rules themselves are seeded by the
+-- migration, because every environment needs them.)
+insert into app.alerts (id, machine_ip, rule_key, severity, status, opened_at, acknowledged_at, acknowledged_by, cleared_at, cooldown_until, evidence)
+overriding system value
+values
+  (1, '10.0.0.12', 'cpu_high',  'critical',     'acknowledged', now() - interval '20 minutes', now() - interval '10 minutes',
+      'a0000000-0000-0000-0000-000000000001', null, null,
+      '{"metric": "cpu_pct", "avg_5m": 96.4, "threshold": 95}'),
+  (2, '10.0.0.11', 'disk_high', 'warning',      'cleared',      now() - interval '2 days', null, null,
+      now() - interval '1 day', now() - interval '1 day' + interval '15 minutes',
+      '{"metric": "disk_used_pct_max", "value": 87.1, "threshold": 85}'),
+  (3, '10.0.0.21', 'offline',   'critical',     'open',         now() - interval '2 days', null, null, null, null,
+      '{"metric": "heartbeat_age_s", "value": 172800, "threshold": 45}')
+on conflict (id) do nothing;
+select setval(pg_get_serial_sequence('app.alerts', 'id'), greatest((select max(id) from app.alerts), 1));
+
+insert into app.recommendations (machine_ip, alert_id, rule_key, title, detail, evidence)
+select '10.0.0.12', 1, 'cpu_high', 'Investigate sustained CPU use',
+       'CPU stayed above 95 % for 5 minutes. Check the top processes for this machine.',
+       '{"metric": "cpu_pct", "avg_5m": 96.4, "threshold": 95}'::jsonb
+where not exists (select 1 from app.recommendations where alert_id = 1);

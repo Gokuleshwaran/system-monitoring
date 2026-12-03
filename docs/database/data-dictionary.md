@@ -283,6 +283,8 @@ Floors and ceilings (approved 2026-12-03, in seconds): CPU/RAM 1-30, slow 2-60, 
 
 ### alert_rules
 
+**Implemented (SMD-17).** The five default rules are inserted by the migration (every environment needs them). The `offline` rule stores its 45 s threshold as `critical_threshold` (offline is treated as critical). A check requires `warning_threshold < critical_threshold` when both are set.
+
 | Column               | Type       | Notes                                                                    |
 | -------------------- | ---------- | ------------------------------------------------------------------------ |
 | `rule_key`           | `text`     | Primary key: `cpu_high`, `ram_high`, `disk_high`, `gpu_high`, `offline`. |
@@ -297,6 +299,8 @@ Floors and ceilings (approved 2026-12-03, in seconds): CPU/RAM 1-30, slow 2-60, 
 Seed values come from decision J: CPU and RAM 85 and 95 over 300 s; disk 85 and 95 with no window; GPU warning at 90 over 300 s; offline after 3 missed heartbeats (45 s). Thresholds are tunable. Per-machine overrides are not approved.
 
 ### alerts
+
+**Implemented (SMD-17).** `acknowledged` is still an open alert: the unique index covers every non-cleared status. Checks keep `status`, `acknowledged_at/by` and `cleared_at` consistent, and `evidence` must be a non-empty JSON object. The 15-minute cooldown after a clear is stored in `cooldown_until` but enforced by the analysis service, not the database (a new alert must be insertable right after a clear).
 
 | Column            | Type          | Constraints and notes                          |
 | ----------------- | ------------- | ---------------------------------------------- |
@@ -315,6 +319,8 @@ Seed values come from decision J: CPU and RAM 85 and 95 over 300 s; disk 85 and 
 Indexes: unique partial on `(machine_ip, rule_key) WHERE status <> 'cleared'` (one open alert per machine and rule); `(machine_ip, opened_at DESC)`.
 
 ### recommendations
+
+**Implemented (SMD-17).** `alert_id` is optional; when set, a composite foreign key `(alert_id, machine_ip)` guarantees the alert belongs to the same machine. `rule_key` references `alert_rules`.
 
 | Column        | Type          | Constraints and notes                                          |
 | ------------- | ------------- | -------------------------------------------------------------- |
