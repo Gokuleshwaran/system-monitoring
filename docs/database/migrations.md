@@ -59,10 +59,10 @@ These commands touch cloud projects, so only the release pipeline or a repositor
 
 ### Verification queries after a push
 
-Run these in the SQL editor of the target project. The expected values are for the current set of 11 migrations.
+Run these in the SQL editor of the target project. The expected values are for the current set of 12 migrations.
 
 ```sql
--- all migrations applied: 11, ending at 20261203044141
+-- all migrations applied: 12, ending at 20261203165348
 select count(*) as applied, min(version), max(version) from supabase_migrations.schema_migrations;
 -- application tables: 22
 select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -70,7 +70,7 @@ select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
 -- every table has row level security: 0 rows
 select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
  where n.nspname = 'app' and c.relkind in ('r','p') and not c.relrowsecurity;
--- the 7 maintenance schedules: 7 rows, all active
+-- the 8 maintenance schedules: 8 rows, all active
 select jobname, schedule, active from cron.job where jobname like 'smd-%' order by jobname;
 -- run one job by hand and read the log: status ok
 select app.run_maintenance_job('rollup_hourly');

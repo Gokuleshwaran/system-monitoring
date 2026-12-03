@@ -350,10 +350,10 @@ select is(
 -- ---------------------------------------------------------------------------------------------
 -- Scheduling (pg_cron) and privileges.
 -- ---------------------------------------------------------------------------------------------
-select is((select count(*)::int from cron.job where jobname like 'smd-%'), 7, 'seven maintenance jobs are scheduled with pg_cron');
+select is((select count(*)::int from cron.job where jobname like 'smd-%'), 8, 'eight maintenance jobs are scheduled with pg_cron (SMD-20 added seven, SMD-172 the eighth)');
 select is(
   (select count(*)::int from cron.job where jobname like 'smd-%' and command like 'select app.run_maintenance_job(%)'),
-  7, 'every scheduled job goes through the logging runner'
+  8, 'every scheduled job goes through the logging runner'
 );
 select ok((select current_setting('cron.timezone') in ('GMT', 'UTC')), 'the schedule runs in UTC');
 select is(
@@ -367,7 +367,7 @@ select ok(
     select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'app'
        and p.proname in ('maintain_partitions', 'drop_expired_partitions', 'thin_top_snapshots', 'rollup_hourly',
-                         'purge_ingest_batches', 'purge_old_rollups', 'purge_maintenance_log', 'run_maintenance_job')
+                         'purge_ingest_batches', 'purge_old_rollups', 'purge_maintenance_log', 'purge_closed_alerts', 'run_maintenance_job')
        and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))),
   'no client role can run a maintenance job'
 );

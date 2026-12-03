@@ -360,17 +360,18 @@ No remediation is ever executed. Recommendations are read-only advice.
 
 **Implemented (SMD-20)** as SQL functions that return a count and are scheduled with `pg_cron` (UTC) through a logging runner, `app.run_maintenance_job(job, now)`. The runner executes one job inside an exception block: on success it logs `ok` in `app.maintenance_log`; on failure the job's changes are rolled back, the error is logged as `failed`, and nothing is raised, so the next schedule retries (every job is idempotent).
 
-| Job (function)            | Schedule (UTC) | Does                                                                                                                                                        |
-| ------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `maintain_partitions`     | daily 00:05    | Creates today and the next 3 days of partitions for all five partitioned tables. Also run once by the migration.                                            |
-| `drop_expired_partitions` | daily 00:20    | Drops daily partitions whose upper bound is older than 30 days (inventory history: the configured window) and deletes inventory rows older than the window. |
-| `thin_top_snapshots`      | hourly :25     | Keeps one top-process snapshot per machine and minute (the first) in the 24-48 hour window.                                                                 |
-| `rollup_hourly`           | hourly :05     | Upserts rollups for the completed hours of the last 3 hours (never the current hour).                                                                       |
-| `purge_ingest_batches`    | hourly :35     | Deletes batches received more than 48 hours ago.                                                                                                            |
-| `purge_old_rollups`       | daily 00:40    | Deletes rollups older than 12 months.                                                                                                                       |
-| `purge_maintenance_log`   | daily 00:45    | Deletes job log rows older than 30 days.                                                                                                                    |
+| Job (function)            | Schedule (UTC) | Does                                                                                                                                                                                                              |
+| ------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `maintain_partitions`     | daily 00:05    | Creates today and the next 3 days of partitions for all five partitioned tables. Also run once by the migration.                                                                                                  |
+| `drop_expired_partitions` | daily 00:20    | Drops daily partitions whose upper bound is older than 30 days (inventory history: the configured window) and deletes inventory rows older than the window.                                                       |
+| `thin_top_snapshots`      | hourly :25     | Keeps one top-process snapshot per machine and minute (the first) in the 24-48 hour window.                                                                                                                       |
+| `rollup_hourly`           | hourly :05     | Upserts rollups for the completed hours of the last 3 hours (never the current hour).                                                                                                                             |
+| `purge_ingest_batches`    | hourly :35     | Deletes batches received more than 48 hours ago.                                                                                                                                                                  |
+| `purge_old_rollups`       | daily 00:40    | Deletes rollups older than 12 months.                                                                                                                                                                             |
+| `purge_maintenance_log`   | daily 00:45    | Deletes job log rows older than 30 days.                                                                                                                                                                          |
+| `purge_closed_alerts`     | daily 00:50    | Deletes the recommendations linked to cleared alerts, then the cleared alerts, whose `cleared_at` is older than `retention_settings.closed_alert_days` (SMD-172). Open and acknowledged alerts are never deleted. |
 
-Machines, alerts, recommendations, agents and the audit log are never deleted by these jobs. Their own retention (closed alerts 45 days, audit log 12 months) is approved but has no purge job yet.
+Machines, agents, alert rules, open or acknowledged alerts and the audit log are never deleted by these jobs. Closed alerts (and the recommendations linked to them) are purged only by `purge_closed_alerts`, after 45 days by default (`retention_settings.closed_alert_days`, 7 to 365). Recommendations that are not linked to an alert are not purged. The audit log is approved at 12 months, but it is append-only for every role, so no purge job exists for it yet.
 
 Jobs are SQL functions scheduled with `pg_cron`. Each takes a `p_now timestamptz` parameter (default `now()`), so tests can fake the clock.
 

@@ -101,7 +101,7 @@ Approved from the draft ERD and data dictionary in `docs/database/` (still a pro
 - **IP history table name:** `agent_ip_history` (not `agent_ip_assignments`). An agent's current IP is its open history row (`ended_at IS NULL`); `agents` has no IP column.
 - **`profiles`:** a minimal `app.profiles` table is created in SMD-13 (tokens and revocations reference it). RLS policies and role helpers are added in SMD-19.
 - **Enrollment token validity:** a `valid_enrollment_tokens` view returns only unused, unexpired tokens.
-- **Retention (decision 8):** the audit log is kept 12 months (append-only). Closed alerts and their recommendations are kept **45 days** (changed from the recommended 90). Purge jobs for these two are not part of SMD-20, whose acceptance criteria forbid retention from deleting alerts or the audit log; see the open item below.
+- **Retention (decision 8):** the audit log is kept 12 months (append-only). Closed alerts and their recommendations are kept **45 days** (purged daily by `purge_closed_alerts`, SMD-172; the length is `retention_settings.closed_alert_days`) (changed from the recommended 90). Purge jobs for these two are not part of SMD-20, whose acceptance criteria forbid retention from deleting alerts or the audit log; see the open item below.
 - **Agent interval limits (decision 11), floor to ceiling in seconds:** CPU/RAM 1-30 (default 2); slow metrics 2-60 (5); per-device 10-300 (30); batch send 2-60 (5); heartbeat 5-15 (15, because offline is 45 s without a heartbeat); top processes 5-60 (5); full inventory 10-300 (30); `top_n` 5-50 (20).
 - **E2 delivery:** one branch (`feature/SMD-9-database-supabase`), one commit per story, one pull request. The 100-agent load test in SMD-21 is skipped for now, so SMD-21 is not completed.
 
@@ -112,7 +112,7 @@ Approved from the draft ERD and data dictionary in `docs/database/` (still a pro
 
 ## Still deferred (not approved; do not assume)
 
-- Database details still open (see `docs/database/erd.md`): the Express database access path (RPC per batch vs a direct Postgres connection, which would add a `DATABASE_URL` secret); which story implements the purge jobs for closed alerts (45 days) and the audit log (12 months), since SMD-20 must not delete them.
+- Database details still open (see `docs/database/erd.md`): the Express database access path (RPC per batch vs a direct Postgres connection, which would add a `DATABASE_URL` secret); how the audit log (approved at 12 months) is purged, since it is append-only for every role and a purge needs a controlled exception; recommendations that are not linked to an alert have no retention yet. (The closed-alert purge, 45 days, is SMD-172: done.)
 
 - Tuning of the J threshold values and the 100-agent load target after measurement.
 - IPv6 support.

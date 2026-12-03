@@ -48,6 +48,14 @@ const MUTATIONS = [
     name: 'append-only audit log (trigger removed)',
     sql: 'drop trigger audit_log_block_update_delete on app.audit_log;',
   },
+  {
+    name: 'closed-alert retention range (check removed)',
+    sql: 'alter table app.retention_settings drop constraint retention_settings_closed_alert_days_range;',
+  },
+  {
+    name: 'closed-alert purge schedule (job unscheduled)',
+    sql: "select cron.unschedule('smd-purge-closed-alerts');",
+  },
 ];
 
 function pnpm(args) {
