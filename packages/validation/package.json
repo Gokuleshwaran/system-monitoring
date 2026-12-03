@@ -20,6 +20,7 @@
     "dist"
   ],
   "dependencies": {
+    "@smd/shared-types": "workspace:*",
     "zod": "^4.6.7"
   },
   "scripts": {
