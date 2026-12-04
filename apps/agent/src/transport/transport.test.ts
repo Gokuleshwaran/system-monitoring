@@ -204,7 +204,7 @@ tlsDescribe('TLS (AC: certificate validation always on)', () => {
   it('rejects a certificate that does not match the host name', async () => {
     const wrong = createSelfSignedCertificate({
       dnsNames: ['elsewhere.example'],
-      ipAddresses: ['203.0.113.9'],
+      ipAddresses: [[203, 0, 113, 9]],
     });
     await new Promise<void>((resolve) => server.close(() => resolve()));
     server = https.createServer(

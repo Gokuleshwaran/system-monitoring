@@ -37,7 +37,7 @@ function integer(value: number): Bytes {
 }
 
 function oid(dotted: string): Bytes {
-  const parts = dotted.split('.').map(Number);
+  const parts = dotted.split('.').map((part) => Number.parseInt(part, 10));
   const bytes: number[] = [(parts[0] as number) * 40 + (parts[1] as number)];
   for (const part of parts.slice(2)) {
     const chunk: number[] = [part & 0x7f];
@@ -65,8 +65,10 @@ export interface SelfSignedOptions {
   readonly commonName?: string;
   /** DNS names for the subject alternative name. */
   readonly dnsNames?: readonly string[];
-  /** IPv4 addresses for the subject alternative name. */
-  readonly ipAddresses?: readonly string[];
+  /** IPv4 addresses for the subject alternative name, as octets (no address parsing in the agent). */
+  readonly ipAddresses?: ReadonlyArray<
+    readonly [number, number, number, number]
+  >;
   /** Days from now; negative makes an already expired certificate. */
   readonly validDays?: number;
 }
@@ -87,8 +89,8 @@ export function createSelfSignedCertificate(
     ...(options.dnsNames ?? ['localhost']).map((dns) =>
       tlv(0x82, Buffer.from(dns, 'ascii')),
     ),
-    ...(options.ipAddresses ?? ['127.0.0.1']).map((ip) =>
-      tlv(0x87, Buffer.from(ip.split('.').map(Number))),
+    ...(options.ipAddresses ?? [[127, 0, 0, 1]]).map((octets) =>
+      tlv(0x87, Buffer.from(octets)),
     ),
   ];
   const days = options.validDays ?? 30;
