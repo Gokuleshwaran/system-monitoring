@@ -43,6 +43,16 @@ export type Behavior =
       readonly retryAfterSeconds?: number;
     };
 
+export type RawAnswer =
+  | { readonly kind: 'drop' }
+  | { readonly kind: 'hang' }
+  | {
+      readonly kind: 'response';
+      readonly status: number;
+      readonly text: string;
+      readonly retryAfter: string | undefined;
+    };
+
 export interface SeenRequest {
   readonly path: string;
   readonly requestId: string;
@@ -105,25 +115,46 @@ export class FakeApi implements Poster {
   ): Promise<TransportOutcome<T>> {
     this.sequence += 1;
     const requestId = options.requestId ?? `fake-${this.sequence}`;
+    const answer = this.respondRaw(path, bodyText, requestId);
+    switch (answer.kind) {
+      case 'drop':
+        return { kind: 'retry', reason: 'network', requestId };
+      case 'hang':
+        return { kind: 'retry', reason: 'timeout', requestId };
+      case 'response':
+        return interpretResponse(
+          {
+            status: answer.status,
+            text: answer.text,
+            retryAfter: answer.retryAfter,
+          },
+          schema,
+          requestId,
+        );
+    }
+  }
+
+  /**
+   * One request as raw HTTP: what the server would put on the wire. `post` turns it into an outcome through
+   * `interpretResponse`; the HTTPS test server in `fake-api-server.ts` writes it to a real socket.
+   */
+  respondRaw(path: string, bodyText: string, requestId: string): RawAnswer {
     const behavior = this.script.shift() ?? this.default;
     const body = JSON.parse(bodyText) as Record<string, unknown>;
     this.requests.push({ path, requestId, body, behavior: behavior.kind });
 
     switch (behavior.kind) {
       case 'drop':
-        return { kind: 'retry', reason: 'network', requestId };
+        return { kind: 'drop' };
       case 'timeout':
-        return { kind: 'retry', reason: 'timeout', requestId };
+        return { kind: 'hang' };
       case 'status':
-        return interpretResponse(
-          {
-            status: behavior.status,
-            text: behavior.text,
-            retryAfter: behavior.retryAfter,
-          },
-          schema,
-          requestId,
-        );
+        return {
+          kind: 'response',
+          status: behavior.status,
+          text: behavior.text,
+          retryAfter: behavior.retryAfter,
+        };
       case 'problem': {
         const response = problemResponse(
           createProblem({
@@ -135,27 +166,25 @@ export class FakeApi implements Poster {
               : { retryAfterSeconds: behavior.retryAfterSeconds }),
           }),
         );
-        return interpretResponse(
-          {
-            status: response.status,
-            text: JSON.stringify(response.body),
-            retryAfter: response.headers['Retry-After'],
-          },
-          schema,
-          requestId,
-        );
+        return {
+          kind: 'response',
+          status: response.status,
+          text: JSON.stringify(response.body),
+          retryAfter: response.headers['Retry-After'],
+        };
       }
       case 'ok':
       case 'accept_then_drop': {
         const answer = this.handle(path, body, requestId);
         if (behavior.kind === 'accept_then_drop' && answer.status === 200) {
-          return { kind: 'retry', reason: 'network', requestId };
+          return { kind: 'drop' };
         }
-        return interpretResponse(
-          { status: answer.status, text: JSON.stringify(answer.body) },
-          schema,
-          requestId,
-        );
+        return {
+          kind: 'response',
+          status: answer.status,
+          text: JSON.stringify(answer.body),
+          retryAfter: undefined,
+        };
       }
     }
   }

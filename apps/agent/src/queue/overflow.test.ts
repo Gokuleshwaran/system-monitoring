@@ -144,24 +144,43 @@ describe('the size limit (AC1)', () => {
     ).toEqual([]);
   });
 
-  it('never drops a batch in flight and drops an unsent frozen batch only after the pending samples', () => {
+  it('never drops a batch in flight, even when everything else has gone', () => {
     store.appendSamples(batch(500, NOW - 2 * HOUR));
     const builder = new BatchBuilder(store);
     const inFlight = builder.next('metrics', IP);
     store.beginAttempt(inFlight?.batchId ?? '');
     store.appendSamples(batch(500, NOW - HOUR));
-    const tiny = 50_000;
     const dropped = store.enforceLimits({
-      maxBytes: tiny,
+      maxBytes: 50_000,
       maxAgeMs: MAX_AGE_MS,
       now: NOW,
     });
     expect(dropped[0]?.reason).toBe('size');
-    // The in-flight batch survived whole; all pending samples went first.
     expect(store.stats().pendingSamples).toBe(0);
     expect(store.stats().batchCount).toBe(1);
+    store.releaseBatch(inFlight?.batchId ?? '');
     expect(builder.next('metrics', IP)?.batchId).toBe(inFlight?.batchId);
     expect(builder.next('metrics', IP)?.items).toHaveLength(500);
+  });
+
+  it('drops a frozen batch that is not in flight before newer pending samples: oldest first', () => {
+    store.appendSamples(batch(500, NOW - 3 * HOUR));
+    const builder = new BatchBuilder(store);
+    const frozen = builder.next('metrics', IP); // ready: it failed to send, nothing is in flight
+    store.appendSamples(batch(1500, NOW - HOUR));
+    const dropped = store.enforceLimits({
+      maxBytes: 1_200_000,
+      maxAgeMs: MAX_AGE_MS,
+      now: NOW,
+    });
+    expect(dropped[0]).toMatchObject({
+      reason: 'size',
+      firstSampleTime: NOW - 3 * HOUR,
+    });
+    expect(store.stats().batchCount).toBe(0);
+    expect(frozen?.items).toHaveLength(500);
+    // The newest samples are what is left.
+    expect(times().at(-1)).toBe(NOW - HOUR + 1499 * 1000);
   });
 
   it('keeps the queue bounded through a long outage, however many ticks pass', () => {

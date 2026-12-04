@@ -334,50 +334,66 @@ export class SqliteQueueStore implements QueueStore {
     return range.result();
   }
 
-  /** Deletes the oldest pending samples, then the oldest `ready` batches, until 90% of the limit is used. */
+  /**
+   * Deletes the oldest data first until 90% of the limit is used: pending samples and batches that are not in
+   * flight compete by age (a batch that failed a few times is older than everything queued after it). A batch
+   * in flight is never touched.
+   */
   private dropToSize(maxBytes: number): DroppedRange | null {
     if (this.usedBytes() <= maxBytes) return null;
     const target = Math.floor(maxBytes * 0.9);
     const range = new RangeTally('size');
-    for (let pass = 0; pass < 200; pass += 1) {
+    for (let pass = 0; pass < 400; pass += 1) {
       const used = this.usedBytes();
       if (used <= target) break;
       const need = used - target;
       let removed = 0;
       this.transaction(() => {
+        const pendingFirst = (
+          this.db
+            .prepare('SELECT MIN(seq) AS s FROM samples WHERE batch_id IS NULL')
+            .get() as unknown as { s: number | null }
+        ).s;
+        const readyFirst = this.db
+          .prepare(
+            `SELECT b.batch_id AS batch_id,
+                    (SELECT MIN(seq) FROM samples WHERE batch_id = b.batch_id) AS first_seq
+               FROM batches b
+              WHERE b.stream = 'metrics' AND b.state = 'ready'
+              ORDER BY first_seq LIMIT 1`,
+          )
+          .get() as unknown as
+          { batch_id: string; first_seq: number | null } | undefined;
+        const readyIsOlder =
+          readyFirst !== undefined &&
+          (pendingFirst === null ||
+            (readyFirst.first_seq ?? Number.POSITIVE_INFINITY) < pendingFirst);
+        if (readyIsOlder && readyFirst !== undefined) {
+          this.dropBatchRows(range, readyFirst.batch_id);
+          removed = 1;
+          return;
+        }
+        if (pendingFirst === null) return;
         const average = (
           this.db
             .prepare(
               'SELECT AVG(bytes) AS a FROM samples WHERE batch_id IS NULL',
             )
-            .get() as unknown as { a: number | null }
+            .get() as unknown as { a: number }
         ).a;
-        if (average !== null) {
-          // Take half of the rows the need suggests, so the estimate's error cannot overshoot the target;
-          // the next pass measures again. The need halves each pass, so this ends in a few passes.
-          const rows = Math.max(
-            1,
-            Math.floor(Math.ceil(need / (average + ROW_OVERHEAD_BYTES)) / 2),
-          );
-          const chosen = this.db
-            .prepare(
-              'SELECT seq, bytes, sample_time FROM samples WHERE batch_id IS NULL ORDER BY seq LIMIT ?',
-            )
-            .all(rows) as unknown as PendingRow[];
-          this.deleteRows(range, chosen);
-          removed = chosen.length;
-          return;
-        }
-        // No pending samples left: drop the oldest batch that is not in flight.
-        const oldest = this.db
+        // Take half of the rows the need suggests, so the estimate's error cannot overshoot the target;
+        // the next pass measures again. The need halves each pass, so this ends in a few passes.
+        const rows = Math.max(
+          1,
+          Math.floor(Math.ceil(need / (average + ROW_OVERHEAD_BYTES)) / 2),
+        );
+        const chosen = this.db
           .prepare(
-            "SELECT batch_id FROM batches WHERE stream = 'metrics' AND state = 'ready' ORDER BY seq LIMIT 1",
+            'SELECT seq, bytes, sample_time FROM samples WHERE batch_id IS NULL ORDER BY seq LIMIT ?',
           )
-          .get() as unknown as { batch_id: string } | undefined;
-        if (oldest !== undefined) {
-          this.dropBatchRows(range, oldest.batch_id);
-          removed = 1;
-        }
+          .all(rows) as unknown as PendingRow[];
+        this.deleteRows(range, chosen);
+        removed = chosen.length;
       });
       if (removed === 0) break; // nothing droppable (only batches in flight remain)
     }
