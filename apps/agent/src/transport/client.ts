@@ -207,8 +207,9 @@ export class TransportClient {
           res.on('data', (chunk: Buffer) => {
             size += chunk.length;
             if (size > MAX_RESPONSE_BYTES) {
-              res.destroy();
+              // Settle first: destroying the response also emits 'aborted', which must not win.
               finish(() => reject(new TransportFailure('bad_response')));
+              res.destroy();
               return;
             }
             chunks.push(chunk);
