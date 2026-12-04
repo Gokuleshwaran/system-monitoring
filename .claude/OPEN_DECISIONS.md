@@ -121,6 +121,13 @@ Details, options and the field-to-column map are in `docs/api/contracts.md` (SMD
 - **Release 1 includes admin settings contracts** (machine and default agent configuration, alert rule tuning). User/profile management endpoints and retention-setting endpoints are not part of E3.
 - **Rotation:** issuing a new credential invalidates the old one immediately; automatic delivery with a grace period is decided in E6-1.
 
+### O. Agent collector approach (approved 2026-12-04, Option 1; details in `docs/agent/collector-approach.md`)
+- Linux: `/proc` and `/sys` through `node:fs`; no dependency, no child process.
+- Windows: hybrid. `node:os` for CPU and RAM; fixed native executables for network totals and GPU; one lean persistent PowerShell host for processes, disk I/O, per-interface counters and the default route.
+- GPU: `nvidia-smi` in loop mode with the fixed query; restart if silent for 15 s. No NVML binding.
+- Windows overhead budget raised to **3% of one core and 160 MB** (measured 3.0%, about 196 MB total before the planned reductions); Linux keeps 2% and 100 MB, to be confirmed by measurement.
+- External command allow-list as in section 6 of the document (absolute paths, no shell, fixed arguments, timeouts). No new dependencies. Options 2 (native binding) and 3 (compiled helper) rejected for release 1.
+
 ### Repository and tooling
 - Layout as in CLAUDE.md section 11. Node 22 LTS, pnpm workspaces, Zod for runtime validation, Vitest, Playwright, ESLint + Prettier, Husky hooks.
 - Trunk-based development with short-lived feature branches and pull-request review.

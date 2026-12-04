@@ -1,6 +1,6 @@
 # Collector implementation approach (E4-1, Jira SMD-35, decision G)
 
-> **Status: proposal, waiting for approval.** Until the product owner approves it, no collector implementation (E4-9 to E4-15) is merged. On approval, `.claude/OPEN_DECISIONS.md` gets a section recording the chosen options and E4-9 to E4-15 are unblocked. This document follows the format in CLAUDE.md section 13.
+> **Status: approved 2026-12-04 (Option 1, hybrid).** Budget on Windows is 3% of one core and 160 MB; Linux keeps 2% and 100 MB (to be confirmed by the CI smoke measurement). The allow-list in section 6 is approved as written. Recorded in `.claude/OPEN_DECISIONS.md`, section O. This document follows the format in CLAUDE.md section 13.
 
 ## 1. Agreed baseline
 
