@@ -1,0 +1,8 @@
+sysfs /sys sysfs rw,nosuid,nodev,noexec,relatime 0 0
+proc /proc proc rw,nosuid,nodev,noexec,relatime 0 0
+/dev/sda1 / ext4 rw,relatime 0 0
+tmpfs /run tmpfs rw,nosuid,nodev,size=1638400k 0 0
+/dev/nvme0n1p2 /data xfs rw,relatime 0 0
+/dev/sda1 /var/lib/bind ext4 rw,relatime 0 0
+overlay /var/lib/containers/example overlay rw,relatime 0 0
+//192.0.2.50/share /mnt/share cifs rw,relatime 0 0
