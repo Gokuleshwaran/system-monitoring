@@ -6,6 +6,8 @@ import { buildDiagnostics } from './diagnostics.js';
 import { installShutdownHandlers } from './lifecycle/signals.js';
 import { startAgent } from './lifecycle/start.js';
 import { createAgentLogger } from './logging/index.js';
+import { createCollectorTasks } from './scheduler/collector-tasks.js';
+import { Scheduler } from './scheduler/scheduler.js';
 
 const USAGE = 'usage: agent [diagnostics]';
 
@@ -68,7 +70,25 @@ export async function main(
     logCapBytes: capBytes,
   });
 
-  // Keeps the process alive until the scheduler (E4-5) owns the timers; it is stopped on shutdown.
+  // One timer per collector on its group's interval. Results go to the normalizer (E4-7) and then the queue
+  // (E5); until then they are only counted in the debug log.
+  const scheduler = new Scheduler({ logger });
+  for (const task of createCollectorTasks(
+    agent,
+    () => config,
+    (result) =>
+      logger.log('debug', 'collector', 'Sample collected', {
+        collector: result.collectorId,
+        sample_time: result.sampleTime.toISOString(),
+        status: result.result.status,
+      }),
+  )) {
+    scheduler.add(task);
+  }
+  scheduler.start();
+  agent.onStop(() => scheduler.stop());
+
+  // Keeps the process alive when no collector is registered yet; the heartbeat loop (E5) replaces it.
   const keepAlive = setInterval(() => undefined, 60_000);
   agent.onStop(() => clearInterval(keepAlive));
   agent.onStop(() => logger.close());
