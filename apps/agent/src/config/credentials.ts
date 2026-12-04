@@ -1,14 +1,7 @@
 // Detects credential-like content in a parsed config file (E4-3, AC4). Only the PATHS of offending fields are
 // returned, never their values, so a message built from the result cannot leak a secret. Credentials are
 // stored with OS facilities in E6, never in the config file.
-
-const CREDENTIAL_KEY =
-  /token|credential|secret|passw(or)?d|api[_-]?key|authorization|bearer|private[_-]?key/i;
-const CREDENTIAL_VALUE = [
-  /^bearer\s+\S+/i,
-  /^eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]*$/, // a JWT
-  /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
-];
+import { CREDENTIAL_KEY, CREDENTIAL_VALUE } from '../security/secrets.js';
 
 /** Paths (like `queue.api_key` or `servers[0].token`) of fields that look like a credential or token. */
 export function findCredentialFields(value: unknown, prefix = ''): string[] {
