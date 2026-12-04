@@ -4,12 +4,16 @@
 // classification the real client uses. No network, so these tests also run on machines whose security
 // software intercepts TLS.
 import {
+  DEFAULT_AGENT_CONFIG,
   createProblem,
+  heartbeatContract,
+  heartbeatRequestSchema,
   parseMetricsBatch,
   parseProcessInventory,
   parseTopProcesses,
   problemResponse,
 } from '@smd/api-contracts';
+import type { AgentConfig } from '@smd/api-contracts';
 import type { ErrorCode } from '@smd/shared-types';
 import type { z } from 'zod';
 import { STREAM_PATHS } from '../batching/index.js';
@@ -62,6 +66,18 @@ export class FakeApi implements Poster {
   >();
   /** Every accepted sample time, in the order the server stored them. */
   readonly stored: string[] = [];
+  /**
+   * The IP the server has associated with the agent (decision C). `undefined` until the first heartbeat. Data
+   * requests that claim another IP get `409 agent_ip_mismatch`; a heartbeat re-associates.
+   */
+  associatedIp: string | undefined;
+  /** The configuration the heartbeat serves, and its version. */
+  serverConfig: { version: number; config: AgentConfig } = {
+    version: 1,
+    config: DEFAULT_AGENT_CONFIG,
+  };
+  requiredAction: 'none' | 're_enroll' = 'none';
+  readonly heartbeats: Array<Record<string, unknown>> = [];
   readonly script: Behavior[] = [];
   default: Behavior = { kind: 'ok' };
   private sequence = 0;
@@ -150,8 +166,17 @@ export class FakeApi implements Poster {
     body: Record<string, unknown>,
     requestId: string,
   ): { status: number; body: unknown } {
-    const batchId = String(body['batch_id']);
     const serverTime = this.now().toISOString();
+    if (path === heartbeatContract.path)
+      return this.heartbeat(path, body, requestId, serverTime);
+
+    if (
+      this.associatedIp !== undefined &&
+      body['reported_ip'] !== this.associatedIp
+    ) {
+      return this.invalid(path, requestId, 'agent_ip_mismatch');
+    }
+    const batchId = String(body['batch_id']);
 
     const existing = this.ledger.get(batchId);
     if (existing !== undefined) {
@@ -210,6 +235,37 @@ export class FakeApi implements Poster {
     this.ledger.set(batchId, { path, sampleTimes: times, response });
     this.stored.push(...times);
     return { status: 200, body: response };
+  }
+
+  private heartbeat(
+    path: string,
+    body: Record<string, unknown>,
+    requestId: string,
+    serverTime: string,
+  ): { status: number; body: unknown } {
+    const parsed = heartbeatRequestSchema.safeParse(body);
+    if (!parsed.success)
+      return this.invalid(path, requestId, 'validation_failed');
+    this.heartbeats.push(body);
+    const request = parsed.data;
+    const ipChanged =
+      this.associatedIp !== undefined &&
+      this.associatedIp !== request.reported_ip;
+    this.associatedIp = request.reported_ip;
+    const current = this.serverConfig;
+    return {
+      status: 200,
+      body: {
+        server_time: serverTime,
+        machine_ip: this.associatedIp,
+        ip_changed: ipChanged,
+        config_version: current.version,
+        ...(request.config_version !== current.version
+          ? { config: current.config }
+          : {}),
+        required_action: this.requiredAction,
+      },
+    };
   }
 
   private invalid(
