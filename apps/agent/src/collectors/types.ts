@@ -47,4 +47,6 @@ export interface PlatformAdapter {
   readonly collectors: readonly Collector[];
   /** Windows only: the shared persistent PowerShell host (also used for the default-route query). */
   readonly powershell?: PowerShellHost;
+  /** Stops what the collectors started (the PowerShell host, the nvidia-smi process). Called once at shutdown. */
+  readonly close?: () => void;
 }

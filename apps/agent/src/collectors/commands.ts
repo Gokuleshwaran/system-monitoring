@@ -23,9 +23,14 @@ export const POWERSHELL_ARGS = [
   '-',
 ] as const;
 
-export const NVIDIA_SMI_QUERY_ARGS = [
-  '--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu,power.draw,driver_version',
+/** Loop mode: one long-lived process that prints a table every 5 seconds (measured 0.10% of a core). */
+export const NVIDIA_SMI_LOOP_SECONDS = 5;
+
+export const NVIDIA_SMI_ARGS = [
+  '--query-gpu=index,name,utilization.gpu,memory.used,memory.total,temperature.gpu,power.draw,driver_version',
   '--format=csv,noheader,nounits',
+  '-l',
+  String(NVIDIA_SMI_LOOP_SECONDS),
 ] as const;
 
 export function powershellCommand(): AllowedCommand {

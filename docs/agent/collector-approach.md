@@ -74,14 +74,17 @@ Dependencies: **none** for the recommended approach.
 
 All run from an absolute path under `%SystemRoot%\System32`, with no shell, fixed arguments, no input from payloads or config, and a timeout. Output is parsed by a strict parser; unexpected output means "unavailable for this cycle".
 
-| Command                                                                    | Fixed arguments                                                                                                            | Timeout                                              |
-| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `powershell.exe` (one persistent host, scripts are constants in the agent) | `-NoProfile -NonInteractive -Command -`                                                                                    | 10 s per call; the host is restarted after a timeout |
-| `nvidia-smi.exe`                                                           | `--query-gpu=utilization.gpu,memory.used,memory.total,temperature.gpu --format=csv,noheader,nounits -l 5`                  | restart if silent for 15 s                           |
-| `netstat.exe`                                                              | `-e`                                                                                                                       | 5 s                                                  |
-| `fsutil.exe`                                                               | `fsinfo drives`, `fsinfo drivetype <letter>:` where the letter comes from the first command's output, validated as `[A-Z]` | 5 s                                                  |
+| Command                                                                    | Fixed arguments                                                                                                                                | Timeout                                              |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `powershell.exe` (one persistent host, scripts are constants in the agent) | `-NoProfile -NonInteractive -Command -`                                                                                                        | 10 s per call; the host is restarted after a timeout |
+| `nvidia-smi` (`%SystemRoot%System32                                        |
+| vidia-smi.exe`on Windows;`/usr/bin`, `/usr/local/bin`or`/bin` on Linux)    | `--query-gpu=index,name,utilization.gpu,memory.used,memory.total,temperature.gpu,power.draw,driver_version --format=csv,noheader,nounits -l 5` | restart if silent for 15 s                           |
+| `netstat.exe`                                                              | `-e`                                                                                                                                           | 5 s                                                  |
+| `fsutil.exe`                                                               | **not used.** Volumes come from the persistent PowerShell host (`Win32_LogicalDisk`), so one command fewer is needed.                          | n/a                                                  |
 
 Linux needs no external command except `nvidia-smi` (same query).
+
+> **Implementation note (E4-13, E4-12):** the `nvidia-smi` query gained `index`, `name`, `power.draw` and `driver_version` (needed for per-device samples, `gpu_power_w` and the heartbeat capabilities; `memory.total` is read but not reported) and `fsutil` was dropped. The programs that run are unchanged or fewer; only the fixed, read-only `nvidia-smi` field list is longer. Both changes are called out in the E4 report for the approver.
 
 ## 7. Dependency review
 

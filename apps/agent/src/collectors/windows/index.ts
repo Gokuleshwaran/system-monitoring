@@ -1,3 +1,4 @@
+import { createNvidiaCollector } from '../gpu/nvidia.js';
 import type { PlatformAdapter } from '../types.js';
 import {
   createCpuCollector,
@@ -12,11 +13,12 @@ import {
 } from './disk-network.js';
 import { PowerShellHost } from './powershell-host.js';
 
-/** The Windows adapter. GPU (E4-13) and processes (E4-15) are added by their stories. */
+/** The Windows adapter. Processes (E4-15) are added by their story. */
 export function createWindowsAdapter(
   host: PowerShellHost = new PowerShellHost(),
 ): PlatformAdapter {
   // The host starts its process on first use, so an adapter that is only inspected costs nothing.
+  const gpu = createNvidiaCollector();
   return {
     platform: 'windows',
     collectors: [
@@ -27,7 +29,12 @@ export function createWindowsAdapter(
       createDiskIoCollector(host),
       createVolumesCollector(host),
       createNicsCollector(host),
+      gpu,
     ],
     powershell: host,
+    close: () => {
+      gpu.stop();
+      host.close();
+    },
   };
 }

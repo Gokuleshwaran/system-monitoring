@@ -1,3 +1,4 @@
+import { createNvidiaCollector } from '../gpu/nvidia.js';
 import type { PlatformAdapter } from '../types.js';
 import {
   createCpuCollector,
@@ -11,8 +12,9 @@ import {
   createVolumesCollector,
 } from './disk-network.js';
 
-/** The Linux adapter. GPU (E4-13) and processes (E4-14) are added by their stories. */
+/** The Linux adapter. Processes (E4-14) are added by their story. */
 export function createLinuxAdapter(): PlatformAdapter {
+  const gpu = createNvidiaCollector();
   return {
     platform: 'linux',
     collectors: [
@@ -23,6 +25,8 @@ export function createLinuxAdapter(): PlatformAdapter {
       createDiskIoCollector(),
       createVolumesCollector(),
       createNicsCollector(),
+      gpu,
     ],
+    close: () => gpu.stop(),
   };
 }
