@@ -39,7 +39,7 @@ const hostMetadataShape = {
 };
 export { hostMetadataShape };
 
-const userRefSchema = z.strictObject({
+export const userRefSchema = z.strictObject({
   user_id: z.uuid(),
   display_name: z.string().max(MAX_DISPLAY_NAME_LENGTH).nullable(),
 });
