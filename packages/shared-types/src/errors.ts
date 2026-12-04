@@ -199,6 +199,7 @@ export const ERROR_CATALOG = {
     retryable: false,
     title: 'Enrollment token already used',
     detail: 'The token was already redeemed.',
+    fixedDetail: true,
   },
   ip_already_claimed: {
     status: 409,
@@ -226,6 +227,7 @@ export const ERROR_CATALOG = {
     retryable: false,
     title: 'Enrollment token expired',
     detail: 'The token has expired.',
+    fixedDetail: true,
   },
   payload_too_large: {
     status: 413,
