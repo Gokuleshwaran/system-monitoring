@@ -29,6 +29,30 @@ export default tseslint.config(
     },
   },
   {
+    // Collection is kept apart from transport and queue code (E4-2, AC4).
+    files: ['apps/agent/src/collectors/**/*.ts'],
+    ignores: ['**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '**/transport',
+                '**/transport/*',
+                '**/queue',
+                '**/queue/*',
+              ],
+              message:
+                'Collector code must not import transport or queue modules.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // Browser-safe packages: no Node.js modules, no environment access, no server-only helpers (SMD-24, AC3).
     files: [
       'packages/api-contracts/src/**/*.ts',
