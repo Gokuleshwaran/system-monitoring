@@ -1,0 +1,5 @@
+[
+  { "Name": "Ethernet", "ReceivedBytes": 91000000, "SentBytes": 42000000 },
+  { "Name": "Wi-Fi", "ReceivedBytes": 1200000, "SentBytes": 800000 },
+  { "Name": "vEthernet (Default Switch)", "ReceivedBytes": 0, "SentBytes": 0 }
+]

@@ -1,0 +1,10 @@
+Interface Statistics
+
+                           Received            Sent
+
+Bytes                      91000000        42000000
+Unicast packets              120000           90000
+Non-unicast packets             100              50
+Discards                          0               0
+Errors                            0               0
+Unknown protocols                 0

@@ -1,0 +1,5 @@
+[
+  { "Id": 4, "Name": "System", "CpuSeconds": 120.5, "WorkingSet": 147456 },
+  { "Id": 1234, "Name": "example-service", "CpuSeconds": 35.25, "WorkingSet": 104857600 },
+  { "Id": 5678, "Name": "example app", "CpuSeconds": 2.5, "WorkingSet": 52428800 }
+]
