@@ -1,6 +1,8 @@
 # API contracts: design document
 
-> **Status: design for review (Jira SMD-23, story E3-1, epic SMD-22).** Nothing here is implemented. The product owner approved the recommendations in this document on 2026-12-03 ("go with all recommendations"); the document as a whole counts as approved when its pull request is merged. Until then, stories E3-6 to E3-10 do not start and no route is added to `apps/api`. Section 11 lists the details I chose without an explicit recommendation, so they can be confirmed or changed in review.
+> **Implementation status:** the shared conventions (E3-2 to E3-5) and the metric batch contract A3 (E3-6, `packages/api-contracts/src/metrics.ts`) are implemented as schemas; no route exists in `apps/api` yet.
+>
+> **Status: design for review (Jira SMD-23, story E3-1, epic SMD-22).** Nothing else here is implemented. The product owner approved the recommendations in this document on 2026-12-03 ("go with all recommendations"); the document as a whole counts as approved when its pull request is merged. Until then, stories E3-6 to E3-10 do not start and no route is added to `apps/api`. Section 11 lists the details I chose without an explicit recommendation, so they can be confirmed or changed in review.
 
 Sources: `CLAUDE.md`, `.claude/OPEN_DECISIONS.md` (decisions B, C, D, E, F, G, I, J, L, M), [the data dictionary](../database/data-dictionary.md) and the implemented migrations in `supabase/migrations/`.
 

@@ -43,3 +43,20 @@ export const TIME_RANGE_ERROR_CODES = [
   'window_too_large',
 ] as const;
 export type TimeRangeErrorCode = (typeof TIME_RANGE_ERROR_CODES)[number];
+
+// Metric batch limits (story E3-6, docs/api/contracts.md sections 2.9 and 2.10).
+
+/** Request body size limit for ingestion requests (1 MiB). The HTTP layer enforces it: `payload_too_large`. */
+export const MAX_REQUEST_BODY_BYTES = 1024 * 1024;
+
+/** Samples in one metrics batch, all three arrays together. */
+export const MAX_BATCH_SAMPLES = 500;
+
+/** A sample time may be at most this far after server time (clock skew), otherwise `sample_in_future`. */
+export const MAX_SAMPLE_FUTURE_SKEW_SECONDS = 5 * 60;
+
+/** A sample time may be at most this old, otherwise `sample_too_old` (the retention window). */
+export const MAX_SAMPLE_AGE_SECONDS = 30 * DAY_SECONDS;
+
+/** Length limit of a device name (volume, interface or GPU index). */
+export const MAX_DEVICE_NAME_LENGTH = 128;
