@@ -13,6 +13,7 @@ import {
   utcTimestampSchema,
 } from '@smd/validation';
 import { z } from 'zod';
+import { agentConfigSchema } from './config.js';
 import { defineEndpoint } from './endpoint.js';
 
 /** Agent calls send `Authorization: Bearer <credential>` and this header (docs/api/contracts.md 2.3). */
@@ -59,12 +60,6 @@ export const enrollRequestSchema = z.strictObject({
 export type EnrollRequest = z.infer<typeof enrollRequestSchema>;
 
 /**
- * The agent's initial configuration. The full shape (seven intervals, top_n, queue limits, interface
- * override, with floors and ceilings) is defined by E3-9 (heartbeat); until then it is an opaque object.
- */
-export const initialAgentConfigSchema = z.record(z.string(), z.unknown());
-
-/**
  * `201`. `credential` is returned exactly once and is non-recoverable: the server stores only a hash, so a
  * lost credential means an admin revokes the agent and issues a new enrollment token. `agent_id` identifies
  * the installation for authentication and audit; it is not a machine key.
@@ -76,7 +71,8 @@ export const enrollResponseSchema = z.strictObject({
   machine_ip: ipAddressSchema,
   server_time: utcTimestampSchema,
   config_version: z.number().int().min(0),
-  config: initialAgentConfigSchema,
+  /** The agent's initial configuration (same shape as the heartbeat's). */
+  config: agentConfigSchema,
 });
 export type EnrollResponse = z.infer<typeof enrollResponseSchema>;
 

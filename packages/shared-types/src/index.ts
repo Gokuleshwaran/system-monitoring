@@ -3,6 +3,7 @@
 // `pnpm check:bundle`). Limits, defaults and the error-code catalog are added by the stories that define
 // them (docs/api/contracts.md).
 
+export * from './agent-config-limits.js';
 export * from './errors.js';
 export * from './limits.js';
 export * from './process-limits.js';

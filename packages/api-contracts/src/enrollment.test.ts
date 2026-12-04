@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   AGENT_ID_HEADER,
+  DEFAULT_AGENT_CONFIG,
   ENROLL_OUTCOMES,
   IP_CHANGE_POLICY,
   REVOKED_CREDENTIAL_OUTCOME,
@@ -94,7 +95,7 @@ describe('A1 enroll', () => {
       machine_ip: '10.0.0.11',
       server_time: NOW,
       config_version: 1,
-      config: {},
+      config: DEFAULT_AGENT_CONFIG,
     });
     expect(ok.success).toBe(true);
     // The credential is issued only here (A1) and in M6; no listing shape has a credential field.
