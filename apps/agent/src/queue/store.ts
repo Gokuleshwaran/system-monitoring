@@ -71,10 +71,28 @@ export interface NextBatchOptions {
   readonly now: number;
 }
 
+export interface LimitOptions {
+  /** The queue size limit in bytes (`queue.max_bytes`). */
+  readonly maxBytes: number;
+  /** The age limit in milliseconds (`queue.max_age_hours`). */
+  readonly maxAgeMs: number;
+  /** Epoch ms, injected for tests. */
+  readonly now: number;
+}
+
+/** What one enforcement pass dropped for one reason. */
+export interface DroppedRange {
+  readonly reason: 'size' | 'age';
+  readonly samples: number;
+  readonly bytes: number;
+  readonly firstSampleTime: number;
+  readonly lastSampleTime: number;
+}
+
 export interface QueueStats {
   readonly pendingSamples: number;
   readonly batchCount: number;
-  /** Used database pages plus the WAL, the figure the size limit is checked against. */
+  /** Used database pages times the page size: the figure the size limit is checked against. */
   readonly sizeBytes: number;
   /** Epoch ms of the oldest sample still queued, or null when it is empty. */
   readonly oldestSampleTime: number | null;
@@ -125,6 +143,12 @@ export interface QueueStore {
   releaseBatch(batchId: string, notBefore?: number | null): boolean;
   /** Deletes a batch the API rejected for good (a recognized 400), and counts it in `rejected_batches_total`. */
   rejectBatch(batchId: string): boolean;
+  /**
+   * Keeps the queue within its size and age limits: drops the oldest raw samples first (never a batch in
+   * flight), records a counted gap with the dropped time range and adds to `dropped_samples_total`. Returns
+   * what was dropped, empty when nothing was.
+   */
+  enforceLimits(options: LimitOptions): DroppedRange[];
   stats(): QueueStats;
   getMeta(key: string): string | null;
   setMeta(key: string, value: string): void;

@@ -12,4 +12,9 @@ export type {
   RequestRejected,
 } from './batch-builder.js';
 export { createQueueSink } from './queue-sink.js';
-export type { QueueSinkOptions, SinkOutcome } from './queue-sink.js';
+export type {
+  QueueSink,
+  QueueSinkOptions,
+  SinkOutcome,
+  SinkStats,
+} from './queue-sink.js';

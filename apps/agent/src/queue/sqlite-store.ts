@@ -1,11 +1,12 @@
 // The `node:sqlite` implementation of the queue store (E5-2, decision P). Only this file and open.ts import
 // `node:sqlite`. Synchronous calls are fine here: a write is about 0.06 ms and one process owns the file.
-import { statSync } from 'node:fs';
 import type { DatabaseSync } from 'node:sqlite';
 import type {
   BatchStream,
+  DroppedRange,
   GapReason,
   GapRecord,
+  LimitOptions,
   NewSample,
   NewSnapshot,
   NextBatchOptions,
@@ -41,6 +42,39 @@ interface PendingRow {
   sample_time: number;
 }
 
+/** Per-row cost beyond the body: the row header, its index entries and page slack (measured, rounded up). */
+const ROW_OVERHEAD_BYTES = 64;
+/** Drops of the same reason within this window extend one gap record instead of adding thousands. */
+const GAP_MERGE_WINDOW_MS = 60_000;
+
+class RangeTally {
+  samples = 0;
+  bytes = 0;
+  first = Number.POSITIVE_INFINITY;
+  last = Number.NEGATIVE_INFINITY;
+
+  constructor(private readonly reason: 'size' | 'age') {}
+
+  add(samples: number, bytes: number, time: number): void {
+    this.samples += samples;
+    this.bytes += bytes;
+    this.first = Math.min(this.first, time);
+    this.last = Math.max(this.last, time);
+  }
+
+  result(): DroppedRange | null {
+    return this.samples === 0
+      ? null
+      : {
+          reason: this.reason,
+          samples: this.samples,
+          bytes: this.bytes,
+          firstSampleTime: this.first,
+          lastSampleTime: this.last,
+        };
+  }
+}
+
 /** Streams read from `samples` (metrics) or `snapshots` (top, inventory, filtered by kind). */
 function source(stream: BatchStream): { table: string; kind: string | null } {
   return stream === 'metrics'
@@ -53,7 +87,8 @@ export class SqliteQueueStore implements QueueStore {
 
   constructor(
     private readonly db: DatabaseSync,
-    private readonly path: string,
+    // Kept for diagnostics and future use; the file is addressed through the open handle.
+    readonly path: string,
     readonly report: QueueOpenReport,
   ) {}
 
@@ -178,6 +213,29 @@ export class SqliteQueueStore implements QueueStore {
     return true;
   }
 
+  enforceLimits(options: LimitOptions): DroppedRange[] {
+    this.assertOpen();
+    const dropped: DroppedRange[] = [];
+    const age = this.dropOlderThan(options.now - options.maxAgeMs);
+    if (age !== null) dropped.push(age);
+    const size = this.dropToSize(options.maxBytes);
+    if (size !== null) dropped.push(size);
+    if (dropped.length > 0) {
+      this.transaction(() => {
+        for (const range of dropped) this.recordGap(range, options.now);
+        const samples = dropped.reduce((sum, range) => sum + range.samples, 0);
+        this.setMeta(
+          META_DROPPED_SAMPLES,
+          String(this.counter(META_DROPPED_SAMPLES) + samples),
+        );
+      });
+      // Give the freed pages back to the file system, and the WAL back to its limit.
+      this.db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+      this.db.exec('PRAGMA incremental_vacuum');
+    }
+    return dropped;
+  }
+
   stats(): QueueStats {
     this.assertOpen();
     const count = (sql: string): number =>
@@ -249,6 +307,161 @@ export class SqliteQueueStore implements QueueStore {
     if (this.closed) return;
     this.closed = true;
     this.db.close();
+  }
+
+  /** Deletes samples and whole `ready` batches whose newest sample is older than the cutoff. */
+  private dropOlderThan(cutoff: number): DroppedRange | null {
+    const range = new RangeTally('age');
+    this.transaction(() => {
+      this.tallyAndDelete(
+        range,
+        'SELECT seq, bytes, sample_time FROM samples WHERE batch_id IS NULL AND sample_time < ? ORDER BY seq',
+        [cutoff],
+      );
+      const stale = this.db
+        .prepare(
+          "SELECT batch_id FROM batches WHERE stream = 'metrics' AND state = 'ready' AND last_sample_time < ?",
+        )
+        .all(cutoff) as unknown as Array<{ batch_id: string }>;
+      for (const { batch_id: id } of stale) this.dropBatchRows(range, id);
+      // Stale unsent snapshots are not a gap in the history; they are just replaced or aged out.
+      this.db
+        .prepare(
+          'DELETE FROM snapshots WHERE batch_id IS NULL AND sample_time < ?',
+        )
+        .run(cutoff);
+    });
+    return range.result();
+  }
+
+  /** Deletes the oldest pending samples, then the oldest `ready` batches, until 90% of the limit is used. */
+  private dropToSize(maxBytes: number): DroppedRange | null {
+    if (this.usedBytes() <= maxBytes) return null;
+    const target = Math.floor(maxBytes * 0.9);
+    const range = new RangeTally('size');
+    for (let pass = 0; pass < 200; pass += 1) {
+      const used = this.usedBytes();
+      if (used <= target) break;
+      const need = used - target;
+      let removed = 0;
+      this.transaction(() => {
+        const average = (
+          this.db
+            .prepare(
+              'SELECT AVG(bytes) AS a FROM samples WHERE batch_id IS NULL',
+            )
+            .get() as unknown as { a: number | null }
+        ).a;
+        if (average !== null) {
+          // Take half of the rows the need suggests, so the estimate's error cannot overshoot the target;
+          // the next pass measures again. The need halves each pass, so this ends in a few passes.
+          const rows = Math.max(
+            1,
+            Math.floor(Math.ceil(need / (average + ROW_OVERHEAD_BYTES)) / 2),
+          );
+          const chosen = this.db
+            .prepare(
+              'SELECT seq, bytes, sample_time FROM samples WHERE batch_id IS NULL ORDER BY seq LIMIT ?',
+            )
+            .all(rows) as unknown as PendingRow[];
+          this.deleteRows(range, chosen);
+          removed = chosen.length;
+          return;
+        }
+        // No pending samples left: drop the oldest batch that is not in flight.
+        const oldest = this.db
+          .prepare(
+            "SELECT batch_id FROM batches WHERE stream = 'metrics' AND state = 'ready' ORDER BY seq LIMIT 1",
+          )
+          .get() as unknown as { batch_id: string } | undefined;
+        if (oldest !== undefined) {
+          this.dropBatchRows(range, oldest.batch_id);
+          removed = 1;
+        }
+      });
+      if (removed === 0) break; // nothing droppable (only batches in flight remain)
+    }
+    return range.result();
+  }
+
+  private tallyAndDelete(
+    range: RangeTally,
+    sql: string,
+    params: Array<number | string>,
+  ): void {
+    const rows = this.db.prepare(sql).all(...params) as unknown as PendingRow[];
+    if (rows.length > 0) this.deleteRows(range, rows);
+  }
+
+  private deleteRows(range: RangeTally, rows: readonly PendingRow[]): void {
+    const remove = this.db.prepare('DELETE FROM samples WHERE seq = ?');
+    for (const row of rows) {
+      remove.run(row.seq);
+      range.add(1, row.bytes, row.sample_time);
+    }
+  }
+
+  private dropBatchRows(range: RangeTally, batchId: string): void {
+    const rows = this.db
+      .prepare('SELECT seq, bytes, sample_time FROM samples WHERE batch_id = ?')
+      .all(batchId) as unknown as PendingRow[];
+    this.deleteRows(range, rows);
+    this.db.prepare('DELETE FROM batches WHERE batch_id = ?').run(batchId);
+  }
+
+  /** Extends the last gap when it has the same reason and is recent, so a long outage is one record. */
+  private recordGap(range: DroppedRange, now: number): void {
+    const last = this.db
+      .prepare('SELECT * FROM gaps ORDER BY id DESC LIMIT 1')
+      .get() as unknown as
+      | {
+          id: number;
+          first_sample_time: number | null;
+          last_sample_time: number | null;
+          dropped_samples: number | null;
+          dropped_bytes: number | null;
+          reason: GapReason;
+          recorded_at: number;
+        }
+      | undefined;
+    if (
+      last !== undefined &&
+      last.reason === range.reason &&
+      last.dropped_samples !== null &&
+      now - last.recorded_at <= GAP_MERGE_WINDOW_MS
+    ) {
+      this.db
+        .prepare(
+          'UPDATE gaps SET first_sample_time = ?, last_sample_time = ?, dropped_samples = ?, dropped_bytes = ?, recorded_at = ? WHERE id = ?',
+        )
+        .run(
+          Math.min(
+            last.first_sample_time ?? range.firstSampleTime,
+            range.firstSampleTime,
+          ),
+          Math.max(
+            last.last_sample_time ?? range.lastSampleTime,
+            range.lastSampleTime,
+          ),
+          last.dropped_samples + range.samples,
+          (last.dropped_bytes ?? 0) + range.bytes,
+          now,
+          last.id,
+        );
+      return;
+    }
+    this.db
+      .prepare(
+        'INSERT INTO gaps (first_sample_time, last_sample_time, dropped_samples, dropped_bytes, reason, recorded_at) VALUES (?, ?, ?, ?, ?, ?)',
+      )
+      .run(
+        range.firstSampleTime,
+        range.lastSampleTime,
+        range.samples,
+        range.bytes,
+        range.reason,
+        now,
+      );
   }
 
   private buildBatch(
@@ -348,20 +561,19 @@ export class SqliteQueueStore implements QueueStore {
     return Number.isInteger(parsed) && parsed >= 0 ? parsed : 0;
   }
 
-  /** Used pages (not the file size, which only shrinks on vacuum) plus the WAL. */
+  /**
+   * The logical size: used pages (page count minus free pages) times the page size. Not the file size, which
+   * only shrinks on vacuum, and not the WAL, whose pages are already part of the page count and which SQLite
+   * keeps near `journal_size_limit` (a few MB) by checkpointing.
+   */
   private usedBytes(): number {
     const pragma = (name: string): number =>
       Object.values(
         this.db.prepare(`PRAGMA ${name}`).get() as Record<string, number>,
       )[0] as number;
-    const pages = pragma('page_count') - pragma('freelist_count');
-    let wal = 0;
-    try {
-      wal = statSync(`${this.path}-wal`).size;
-    } catch {
-      // No WAL file yet.
-    }
-    return pages * pragma('page_size') + wal;
+    return (
+      (pragma('page_count') - pragma('freelist_count')) * pragma('page_size')
+    );
   }
 
   private transaction(work: () => void): void {
