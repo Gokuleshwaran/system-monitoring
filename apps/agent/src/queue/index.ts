@@ -9,11 +9,18 @@ export {
 export type { OpenQueueOptions } from './open.js';
 export { LATEST_SCHEMA_VERSION, MIGRATIONS } from './schema.js';
 export type {
+  BatchItem,
+  BatchLimits,
+  BatchStream,
   GapReason,
   GapRecord,
   NewSample,
+  NewSnapshot,
+  NextBatchOptions,
   QueueOpenReport,
   QueueStats,
   QueueStore,
   SampleKind,
+  SnapshotKind,
+  StoredBatch,
 } from './store.js';

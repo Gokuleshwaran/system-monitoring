@@ -150,6 +150,8 @@ Options:
 4. **Clock skew (E5-9) stays a later story**, with this stance: the agent never changes `sample_time`; the heartbeat's `server_time` and `sent_at` give a measured offset; an offset beyond the server's window (5 minutes ahead, 30 days behind) is logged and reported, and batches the server rejects for it are dropped and counted under rule 2.10. The alternative (correct timestamps by the measured offset) contradicts the epic rule.
 5. **Queue directory** is configuration (`AGENT_QUEUE_DIR`) with platform defaults decided in E10.
 6. **Heartbeat does not share the delivery backoff** (section 5).
+7. **Batch sequence (E5-3).** The ticket asks for a per-agent increasing sequence, but contract decision 9 dropped it from the wire (`batch_id` gives idempotency). The agent keeps a persisted local sequence (`batches.seq`, survives deletes and restarts) only to order its own batches; it is not sent.
+8. **Batches are built when the delivery loop asks for the next one** (`nextBatch`), not on a timer that fills the queue with batch rows; the 5-second cadence belongs to the loop (E5-5). A frozen batch is returned again until it is acknowledged.
 
 ## 11. Approval requested
 

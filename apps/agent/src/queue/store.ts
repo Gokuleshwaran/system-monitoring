@@ -15,6 +15,62 @@ export interface NewSample {
   readonly body: unknown;
 }
 
+/** The three independent delivery streams, each with its own endpoint and ledger rows. */
+export type BatchStream = 'metrics' | 'top' | 'inventory';
+export type SnapshotKind = 'top' | 'inventory';
+
+/** A top-process snapshot or a process inventory. Replace-latest: only the newest unsent one is kept. */
+export interface NewSnapshot {
+  readonly kind: SnapshotKind;
+  /** Epoch ms UTC: the snapshot's `sample_time` (top) or `captured_at` (inventory). */
+  readonly sampleTime: number;
+  readonly ip: string;
+  readonly body: unknown;
+}
+
+export interface BatchLimits {
+  /** At most this many rows in one batch (500 samples, 100 top snapshots, 1 inventory). */
+  readonly maxItems: number;
+  /** Stored sample bytes (plus one comma each) allowed in one batch, below the request body limit. */
+  readonly maxBodyBytes: number;
+}
+
+export interface BatchItem {
+  readonly kind: SampleKind | SnapshotKind;
+  readonly sampleTime: number;
+  /** The contract object, parsed from the stored JSON. */
+  readonly body: unknown;
+}
+
+/** A frozen batch. Its `batchId` and `items` never change, however often it is retried. */
+export interface StoredBatch {
+  readonly batchId: string;
+  readonly stream: BatchStream;
+  /** The collection-time IP of every item (batches never mix IPs). */
+  readonly ip: string;
+  readonly state: 'ready' | 'in_flight';
+  readonly attempts: number;
+  readonly firstSampleTime: number;
+  readonly lastSampleTime: number;
+  /** Epoch ms the batch was frozen. */
+  readonly createdAt: number;
+  /** Local, persisted, increasing order of batch creation. Not sent to the API. */
+  readonly seq: number;
+  readonly items: readonly BatchItem[];
+}
+
+export interface NextBatchOptions {
+  /**
+   * The IP the agent is currently associated with. Only batches of this IP are returned or built; rows of any
+   * other IP are held (docs/agent/queue-transport-design.md section 6).
+   */
+  readonly ip: string;
+  readonly limits: BatchLimits;
+  readonly newId: () => string;
+  /** Epoch ms, injected for tests. */
+  readonly now: number;
+}
+
 export interface QueueStats {
   readonly pendingSamples: number;
   readonly batchCount: number;
@@ -52,6 +108,15 @@ export interface QueueStore {
   readonly report: QueueOpenReport;
   /** Writes the samples of one collection tick in a single transaction. Returns the number written. */
   appendSamples(samples: readonly NewSample[]): number;
+  /** Keeps only the newest unsent snapshot of its kind (replace-latest). */
+  enqueueSnapshot(snapshot: NewSnapshot): void;
+  /**
+   * The oldest frozen batch of the stream for this IP, or, when there is none, a new batch built from the
+   * oldest pending rows of that IP (same count and size limits, one transaction), or null when nothing is pending.
+   */
+  nextBatch(stream: BatchStream, options: NextBatchOptions): StoredBatch | null;
+  /** Deletes an acknowledged batch and its rows. Returns false when the batch is unknown. */
+  acknowledgeBatch(batchId: string): boolean;
   stats(): QueueStats;
   getMeta(key: string): string | null;
   setMeta(key: string, value: string): void;

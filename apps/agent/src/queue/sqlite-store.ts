@@ -3,12 +3,16 @@
 import { statSync } from 'node:fs';
 import type { DatabaseSync } from 'node:sqlite';
 import type {
+  BatchStream,
   GapReason,
   GapRecord,
   NewSample,
+  NewSnapshot,
+  NextBatchOptions,
   QueueOpenReport,
   QueueStats,
   QueueStore,
+  StoredBatch,
 } from './store.js';
 
 export const META_DROPPED_SAMPLES = 'dropped_samples_total';
@@ -16,6 +20,32 @@ export const META_REJECTED_BATCHES = 'rejected_batches_total';
 
 interface CountRow {
   c: number;
+}
+
+interface BatchRow {
+  seq: number;
+  batch_id: string;
+  stream: BatchStream;
+  ip: string;
+  state: 'ready' | 'in_flight';
+  item_count: number;
+  first_sample_time: number;
+  last_sample_time: number;
+  attempts: number;
+  created_at: number;
+}
+
+interface PendingRow {
+  seq: number;
+  bytes: number;
+  sample_time: number;
+}
+
+/** Streams read from `samples` (metrics) or `snapshots` (top, inventory, filtered by kind). */
+function source(stream: BatchStream): { table: string; kind: string | null } {
+  return stream === 'metrics'
+    ? { table: 'samples', kind: null }
+    : { table: 'snapshots', kind: stream };
 }
 
 export class SqliteQueueStore implements QueueStore {
@@ -50,6 +80,63 @@ export class SqliteQueueStore implements QueueStore {
       }
     });
     return rows.length;
+  }
+
+  enqueueSnapshot(snapshot: NewSnapshot): void {
+    this.assertOpen();
+    const body = JSON.stringify(snapshot.body);
+    if (typeof body !== 'string') {
+      throw new TypeError('A queued snapshot must be JSON serializable');
+    }
+    if (!Number.isFinite(snapshot.sampleTime)) {
+      throw new RangeError('sampleTime must be a finite epoch milliseconds');
+    }
+    this.transaction(() => {
+      // Replace-latest: unsent snapshots of this kind are superseded. A frozen batch is never touched.
+      this.db
+        .prepare('DELETE FROM snapshots WHERE kind = ? AND batch_id IS NULL')
+        .run(snapshot.kind);
+      this.db
+        .prepare(
+          'INSERT INTO snapshots (kind, sample_time, ip, body, bytes) VALUES (?, ?, ?, ?, ?)',
+        )
+        .run(
+          snapshot.kind,
+          snapshot.sampleTime,
+          snapshot.ip,
+          body,
+          Buffer.byteLength(body),
+        );
+    });
+  }
+
+  nextBatch(
+    stream: BatchStream,
+    options: NextBatchOptions,
+  ): StoredBatch | null {
+    this.assertOpen();
+    const existing = this.db
+      .prepare(
+        'SELECT * FROM batches WHERE stream = ? AND ip = ? ORDER BY seq LIMIT 1',
+      )
+      .get(stream, options.ip) as unknown as BatchRow | undefined;
+    if (existing !== undefined) return this.loadBatch(existing);
+    return this.buildBatch(stream, options);
+  }
+
+  acknowledgeBatch(batchId: string): boolean {
+    this.assertOpen();
+    const row = this.db
+      .prepare('SELECT stream FROM batches WHERE batch_id = ?')
+      .get(batchId) as unknown as { stream: BatchStream } | undefined;
+    if (row === undefined) return false;
+    this.transaction(() => {
+      this.db
+        .prepare(`DELETE FROM ${source(row.stream).table} WHERE batch_id = ?`)
+        .run(batchId);
+      this.db.prepare('DELETE FROM batches WHERE batch_id = ?').run(batchId);
+    });
+    return true;
   }
 
   stats(): QueueStats {
@@ -123,6 +210,97 @@ export class SqliteQueueStore implements QueueStore {
     if (this.closed) return;
     this.closed = true;
     this.db.close();
+  }
+
+  private buildBatch(
+    stream: BatchStream,
+    options: NextBatchOptions,
+  ): StoredBatch | null {
+    const { table, kind } = source(stream);
+    const candidates = this.db
+      .prepare(
+        `SELECT seq, bytes, sample_time FROM ${table} WHERE batch_id IS NULL AND ip = ?${
+          kind === null ? '' : ' AND kind = ?'
+        } ORDER BY seq LIMIT ?`,
+      )
+      .all(
+        ...[
+          options.ip,
+          ...(kind === null ? [] : [kind]),
+          options.limits.maxItems,
+        ],
+      ) as unknown as PendingRow[];
+    // Split by size: stop before the body budget is exceeded, but always take the first row so that an
+    // unusually large single row still leaves the queue (the API answers it with a non-retryable 400).
+    const chosen: PendingRow[] = [];
+    let total = 0;
+    for (const row of candidates) {
+      const cost = row.bytes + 1;
+      if (chosen.length > 0 && total + cost > options.limits.maxBodyBytes)
+        break;
+      chosen.push(row);
+      total += cost;
+    }
+    if (chosen.length === 0) return null;
+
+    const batchId = options.newId();
+    const times = chosen.map((row) => row.sample_time);
+    let created: BatchRow | undefined;
+    this.transaction(() => {
+      this.db
+        .prepare(
+          `INSERT INTO batches (batch_id, stream, ip, state, item_count, first_sample_time, last_sample_time, created_at)
+           VALUES (?, ?, ?, 'ready', ?, ?, ?, ?)`,
+        )
+        .run(
+          batchId,
+          stream,
+          options.ip,
+          chosen.length,
+          Math.min(...times),
+          Math.max(...times),
+          options.now,
+        );
+      const marks = chosen.map(() => '?').join(', ');
+      this.db
+        .prepare(`UPDATE ${table} SET batch_id = ? WHERE seq IN (${marks})`)
+        .run(batchId, ...chosen.map((row) => row.seq));
+      created = this.db
+        .prepare('SELECT * FROM batches WHERE batch_id = ?')
+        .get(batchId) as unknown as BatchRow;
+    });
+    return this.loadBatch(created as BatchRow);
+  }
+
+  private loadBatch(row: BatchRow): StoredBatch {
+    const { table } = source(row.stream);
+    const items = (
+      this.db
+        .prepare(
+          `SELECT kind, sample_time, body FROM ${table} WHERE batch_id = ? ORDER BY seq`,
+        )
+        .all(row.batch_id) as unknown as Array<{
+        kind: 'fast' | 'slow' | 'devices' | 'top' | 'inventory';
+        sample_time: number;
+        body: string;
+      }>
+    ).map((item) => ({
+      kind: item.kind,
+      sampleTime: item.sample_time,
+      body: JSON.parse(item.body) as unknown,
+    }));
+    return {
+      batchId: row.batch_id,
+      stream: row.stream,
+      ip: row.ip,
+      state: row.state,
+      attempts: row.attempts,
+      firstSampleTime: row.first_sample_time,
+      lastSampleTime: row.last_sample_time,
+      createdAt: row.created_at,
+      seq: row.seq,
+      items,
+    };
   }
 
   private counter(key: string): number {

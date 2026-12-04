@@ -42,19 +42,22 @@ CREATE TABLE snapshots (
 );
 CREATE INDEX snapshots_pending ON snapshots (batch_id, seq);
 
--- A frozen batch: its rows carry batch_id, so a retry, restart or crash resends the same contents.
+-- A frozen batch: its rows carry batch_id, so a retry, restart or crash resends the same contents. seq is the
+-- agent's local, persisted, increasing batch order (AUTOINCREMENT survives deletes); it is not sent to the API.
 CREATE TABLE batches (
-  batch_id          TEXT    PRIMARY KEY,
-  kind              TEXT    NOT NULL CHECK (kind IN ('metrics', 'top', 'inventory')),
+  seq               INTEGER PRIMARY KEY AUTOINCREMENT,
+  batch_id          TEXT    NOT NULL UNIQUE,
+  stream            TEXT    NOT NULL CHECK (stream IN ('metrics', 'top', 'inventory')),
   ip                TEXT    NOT NULL,
   state             TEXT    NOT NULL CHECK (state IN ('ready', 'in_flight')),
-  sample_count      INTEGER NOT NULL CHECK (sample_count > 0),
+  item_count        INTEGER NOT NULL CHECK (item_count > 0),
   first_sample_time INTEGER NOT NULL,
   last_sample_time  INTEGER NOT NULL,
   attempts          INTEGER NOT NULL DEFAULT 0,
   next_attempt_at   INTEGER,
   created_at        INTEGER NOT NULL
-) WITHOUT ROWID;
+);
+CREATE INDEX batches_stream ON batches (stream, ip, seq);
 
 -- Counted gaps. A corruption reset has unknown counts, so those columns are nullable.
 CREATE TABLE gaps (
