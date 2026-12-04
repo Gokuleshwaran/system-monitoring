@@ -1,1 +1,1 @@
-{ "DiskReadBytesPerSec": 0, "DiskWriteBytesPerSec": 0, "BytesRead": 8000000000, "BytesWritten": 5000000000 }
+{ "ReadBytes": 8000000000, "WriteBytes": 5000000000 }

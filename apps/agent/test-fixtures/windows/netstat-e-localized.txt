@@ -1,0 +1,6 @@
+Schnittstellenstatistik
+
+                           Empfangen        Gesendet
+
+Bytes                    3679800819       372171398
+Unicastpakete              13412963         1767050

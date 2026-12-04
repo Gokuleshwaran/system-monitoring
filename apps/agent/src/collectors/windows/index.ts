@@ -4,9 +4,15 @@ import {
   createMemoryCollector,
   createSystemCollector,
 } from './cpu-memory.js';
+import {
+  createDiskIoCollector,
+  createNetTotalsCollector,
+  createNicsCollector,
+  createVolumesCollector,
+} from './disk-network.js';
 import { PowerShellHost } from './powershell-host.js';
 
-/** The Windows adapter. Disk and network (E4-12), GPU (E4-13) and processes (E4-15) are added by their stories. */
+/** The Windows adapter. GPU (E4-13) and processes (E4-15) are added by their stories. */
 export function createWindowsAdapter(
   host: PowerShellHost = new PowerShellHost(),
 ): PlatformAdapter {
@@ -17,6 +23,10 @@ export function createWindowsAdapter(
       createCpuCollector(),
       createMemoryCollector(),
       createSystemCollector(),
+      createNetTotalsCollector(),
+      createDiskIoCollector(host),
+      createVolumesCollector(host),
+      createNicsCollector(host),
     ],
     powershell: host,
   };
