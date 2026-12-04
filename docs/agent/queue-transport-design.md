@@ -1,6 +1,6 @@
 # Agent queue and transport design (E5-1, Jira SMD-51, decisions G, C, E)
 
-> **Status: proposed, waiting for approval.** Nothing in this document is implemented. No dependency is installed. It follows the format in CLAUDE.md section 13: baseline, open decisions, options, recommendation, approval requested (section 11). When approved, the decisions are copied to `.claude/OPEN_DECISIONS.md` (section P) and E5-2 starts.
+> **Status: approved 2026-12-04 (all recommendations, "go with all recommendations").** Recorded in `.claude/OPEN_DECISIONS.md`, section P. It follows the format in CLAUDE.md section 13: baseline, open decisions, options, recommendation, approval (section 11).
 
 ## 1. Agreed baseline
 
