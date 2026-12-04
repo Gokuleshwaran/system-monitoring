@@ -5,5 +5,6 @@ export * from './endpoint.js';
 export * from './enrollment.js';
 export * from './health.js';
 export * from './heartbeat.js';
+export * from './metrics.js';
 export * from './problem.js';
 export * from './processes.js';
