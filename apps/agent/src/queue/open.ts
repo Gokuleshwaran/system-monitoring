@@ -77,6 +77,7 @@ function prepare(path: string): {
   db: DatabaseSync;
   migratedFrom: number;
   schemaVersion: number;
+  recoveredInFlight: number;
 } {
   const db = new DatabaseSync(path);
   try {
@@ -116,7 +117,17 @@ function prepare(path: string): {
         throw error;
       }
     }
-    return { db, migratedFrom: from, schemaVersion: LATEST_SCHEMA_VERSION };
+    // A batch that was in flight when the process stopped (clean or not) is simply sent again, with the
+    // same batch id; the API answers a repeat with `already_accepted`.
+    const recovered = db
+      .prepare("UPDATE batches SET state = 'ready' WHERE state = 'in_flight'")
+      .run();
+    return {
+      db,
+      migratedFrom: from,
+      schemaVersion: LATEST_SCHEMA_VERSION,
+      recoveredInFlight: Number(recovered.changes),
+    };
   } catch (error) {
     db.close();
     throw error;
@@ -190,6 +201,7 @@ export function openQueue(options: OpenQueueOptions): SqliteQueueStore {
     schemaVersion: opened.schemaVersion,
     migratedFrom: opened.migratedFrom,
     recoveredFromCorruption: corruptFileName !== null,
+    recoveredInFlightBatches: opened.recoveredInFlight,
     corruptFileName,
     permissions,
   });

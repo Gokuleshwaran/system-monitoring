@@ -1,7 +1,11 @@
 // The transport of the agent (E5-4): HTTPS client, TLS trust, response classification and the credential
 // interface. Collector code must never import this module.
-export { TransportClient, MAX_RESPONSE_BYTES } from './client.js';
-export type { PostOptions, TransportClientOptions } from './client.js';
+export {
+  MAX_RESPONSE_BYTES,
+  TransportClient,
+  interpretResponse,
+} from './client.js';
+export type { PostOptions, Poster, TransportClientOptions } from './client.js';
 export { classifyFailure, parseProblem } from './classify.js';
 export type {
   PauseReason,

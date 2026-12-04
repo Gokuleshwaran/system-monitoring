@@ -100,6 +100,8 @@ export interface QueueOpenReport {
   readonly recoveredFromCorruption: boolean;
   /** The name (not the path) of the moved-aside file, when there was one. */
   readonly corruptFileName: string | null;
+  /** Batches that were in flight when the previous process stopped; they are `ready` again with the same id. */
+  readonly recoveredInFlightBatches: number;
   /** Whether the file mode could be restricted to the owner (POSIX). Windows relies on the directory ACL. */
   readonly permissions: 'restricted' | 'inherited-from-directory';
 }
@@ -117,6 +119,12 @@ export interface QueueStore {
   nextBatch(stream: BatchStream, options: NextBatchOptions): StoredBatch | null;
   /** Deletes an acknowledged batch and its rows. Returns false when the batch is unknown. */
   acknowledgeBatch(batchId: string): boolean;
+  /** Marks a batch in flight and counts the attempt. The rows stay until the API acknowledges them. */
+  beginAttempt(batchId: string): boolean;
+  /** Returns a batch to `ready` after a failed attempt, optionally not before `notBefore` (epoch ms). */
+  releaseBatch(batchId: string, notBefore?: number | null): boolean;
+  /** Deletes a batch the API rejected for good (a recognized 400), and counts it in `rejected_batches_total`. */
+  rejectBatch(batchId: string): boolean;
   stats(): QueueStats;
   getMeta(key: string): string | null;
   setMeta(key: string, value: string): void;

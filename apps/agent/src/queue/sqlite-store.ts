@@ -139,6 +139,45 @@ export class SqliteQueueStore implements QueueStore {
     return true;
   }
 
+  beginAttempt(batchId: string): boolean {
+    this.assertOpen();
+    const result = this.db
+      .prepare(
+        "UPDATE batches SET state = 'in_flight', attempts = attempts + 1, next_attempt_at = NULL WHERE batch_id = ?",
+      )
+      .run(batchId);
+    return Number(result.changes) > 0;
+  }
+
+  releaseBatch(batchId: string, notBefore: number | null = null): boolean {
+    this.assertOpen();
+    const result = this.db
+      .prepare(
+        "UPDATE batches SET state = 'ready', next_attempt_at = ? WHERE batch_id = ?",
+      )
+      .run(notBefore, batchId);
+    return Number(result.changes) > 0;
+  }
+
+  rejectBatch(batchId: string): boolean {
+    this.assertOpen();
+    const row = this.db
+      .prepare('SELECT stream FROM batches WHERE batch_id = ?')
+      .get(batchId) as unknown as { stream: BatchStream } | undefined;
+    if (row === undefined) return false;
+    this.transaction(() => {
+      this.db
+        .prepare(`DELETE FROM ${source(row.stream).table} WHERE batch_id = ?`)
+        .run(batchId);
+      this.db.prepare('DELETE FROM batches WHERE batch_id = ?').run(batchId);
+      this.setMeta(
+        META_REJECTED_BATCHES,
+        String(this.counter(META_REJECTED_BATCHES) + 1),
+      );
+    });
+    return true;
+  }
+
   stats(): QueueStats {
     this.assertOpen();
     const count = (sql: string): number =>

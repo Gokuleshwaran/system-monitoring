@@ -42,6 +42,54 @@ interface RawResponse {
   readonly text: string;
 }
 
+/** What the delivery code needs from a transport; `TransportClient` and the test fakes both provide it. */
+export interface Poster {
+  post<T>(
+    path: string,
+    bodyText: string,
+    schema: z.ZodType<T>,
+    options?: PostOptions,
+  ): Promise<TransportOutcome<T>>;
+}
+
+/**
+ * Turns a raw HTTP answer into an outcome. Shared by the real client and the in-process fakes of the tests, so
+ * both classify identically. A 2xx is a success only when its body matches `schema`.
+ */
+export function interpretResponse<T>(
+  raw: {
+    readonly status: number;
+    readonly retryAfter?: string | undefined;
+    readonly text: string;
+  },
+  schema: z.ZodType<T>,
+  requestId: string,
+): TransportOutcome<T> {
+  let json: unknown;
+  try {
+    json = raw.text === '' ? undefined : (JSON.parse(raw.text) as unknown);
+  } catch {
+    json = undefined;
+  }
+  if (raw.status >= 200 && raw.status < 300) {
+    const parsed = schema.safeParse(json);
+    return parsed.success
+      ? { kind: 'success', status: raw.status, data: parsed.data, requestId }
+      : {
+          kind: 'retry',
+          reason: 'bad_response',
+          requestId,
+          status: raw.status,
+        };
+  }
+  return classifyFailure({
+    status: raw.status,
+    retryAfterHeader: raw.retryAfter,
+    json,
+    requestId,
+  });
+}
+
 class TransportFailure extends Error {
   constructor(readonly reason: RetryReason) {
     super(reason);
@@ -73,7 +121,7 @@ function failureReason(error: unknown): RetryReason {
   return 'network';
 }
 
-export class TransportClient {
+export class TransportClient implements Poster {
   private readonly base: URL;
   private readonly agent: https.Agent;
   private readonly connectTimeoutMs: number;
@@ -131,38 +179,15 @@ export class TransportClient {
       return { kind: 'retry', reason: failureReason(error), requestId };
     }
 
-    let json: unknown;
-    try {
-      json =
-        response.text === ''
-          ? undefined
-          : (JSON.parse(response.text) as unknown);
-    } catch {
-      json = undefined;
-    }
-
-    if (response.status >= 200 && response.status < 300) {
-      const parsed = schema.safeParse(json);
-      return parsed.success
-        ? {
-            kind: 'success',
-            status: response.status,
-            data: parsed.data,
-            requestId,
-          }
-        : {
-            kind: 'retry',
-            reason: 'bad_response',
-            requestId,
-            status: response.status,
-          };
-    }
-    return classifyFailure({
-      status: response.status,
-      retryAfterHeader: response.retryAfter,
-      json,
+    return interpretResponse(
+      {
+        status: response.status,
+        retryAfter: response.retryAfter,
+        text: response.text,
+      },
+      schema,
       requestId,
-    });
+    );
   }
 
   private send(
