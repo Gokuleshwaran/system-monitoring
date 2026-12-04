@@ -2,4 +2,5 @@
 // package must not import Node.js modules, read the environment or import `@smd/validation/env`.
 export * from './endpoint.js';
 export * from './health.js';
+export * from './metrics.js';
 export * from './problem.js';
