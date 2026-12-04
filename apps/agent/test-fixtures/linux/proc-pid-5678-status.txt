@@ -1,0 +1,4 @@
+Name:	a b) c
+State:	R (running)
+Pid:	5678
+VmRSS:	    2048 kB

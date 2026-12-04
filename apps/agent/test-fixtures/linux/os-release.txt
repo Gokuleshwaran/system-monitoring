@@ -1,0 +1,6 @@
+NAME="Example Linux"
+VERSION="24.04 LTS (Noble)"
+ID=example
+PRETTY_NAME="Example Linux 24.04 LTS"
+VERSION_ID="24.04"
+HOME_URL="https://www.example.com/"

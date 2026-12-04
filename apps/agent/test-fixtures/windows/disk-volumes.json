@@ -1,0 +1,5 @@
+[
+  { "DeviceID": "C:", "Size": 500000000000, "FreeSpace": 120000000000 },
+  { "DeviceID": "D:", "Size": 1000000000000, "FreeSpace": 900000000000 },
+  { "DeviceID": "E:", "Size": null, "FreeSpace": null }
+]

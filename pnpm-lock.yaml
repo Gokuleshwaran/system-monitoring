@@ -205,6 +205,9 @@ importers:
       '@smd/api-contracts':
         specifier: workspace:*
         version: link:../../packages/api-contracts
+      '@smd/shared-types':
+        specifier: workspace:*
+        version: link:../../packages/shared-types
       '@smd/validation':
         specifier: workspace:*
         version: link:../../packages/validation

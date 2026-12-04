@@ -5,11 +5,13 @@
   "type": "module",
   "dependencies": {
     "@smd/api-contracts": "workspace:*",
+    "@smd/shared-types": "workspace:*",
     "@smd/validation": "workspace:*",
     "zod": "^4.6.7"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "smoke": "tsc -p tsconfig.json --outDir dist --declaration false && node dist/index.js smoke 60",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage"
   }

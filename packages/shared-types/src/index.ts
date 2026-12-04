@@ -3,8 +3,10 @@
 // `pnpm check:bundle`). Limits, defaults and the error-code catalog are added by the stories that define
 // them (docs/api/contracts.md).
 
+export * from './agent-config-limits.js';
 export * from './errors.js';
 export * from './limits.js';
+export * from './process-limits.js';
 
 /** Base path of every route. A future incompatible version would use `/api/v2`. */
 export const API_BASE_PATH = '/api/v1';

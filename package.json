@@ -12,6 +12,8 @@
     "check:strict": "node infrastructure/scripts/check-strict.mjs",
     "check:service-role": "node infrastructure/scripts/check-service-role-key.mjs",
     "check:bundle": "node infrastructure/scripts/check-browser-bundle.mjs",
+    "check:contracts": "node infrastructure/scripts/check-contract-schemas.mjs",
+    "contracts:update": "node infrastructure/scripts/check-contract-schemas.mjs --update",
     "build:packages": "pnpm --filter \"./packages/*\" build",
     "db:test": "supabase test db",
     "db:mutation-check": "node infrastructure/scripts/db-mutation-check.mjs",

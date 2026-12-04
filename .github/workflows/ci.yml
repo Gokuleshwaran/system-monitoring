@@ -72,6 +72,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
+      # Fails when a contract change would break existing clients (removed or renamed field, changed type,
+      # newly required request field, removed endpoint, lost role) unless the API version path changed.
+      - run: pnpm build:packages
+      - run: pnpm check:contracts
 
   build:
     name: build
@@ -88,6 +92,31 @@ jobs:
       - run: pnpm build
       # Server-only code and secrets must not reach the browser (built packages and the web bundle).
       - run: pnpm check:bundle
+
+  # Runs the real collectors for 60 s on real Linux and Windows machines and fails on any collector error,
+  # rejected value or missing kind of output. The runners have no NVIDIA GPU, so the GPU must report
+  # "unsupported" (not a failure). Nothing is sent anywhere.
+  agent-smoke:
+    name: agent-smoke (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:packages
+      - run: pnpm --filter @smd/agent smoke
 
   database:
     name: database

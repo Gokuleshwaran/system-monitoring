@@ -1,0 +1,4 @@
+[
+  { "InterfaceAlias": "Ethernet", "NextHop": "192.0.2.1", "RouteMetric": 0, "InterfaceMetric": 25 },
+  { "InterfaceAlias": "Wi-Fi", "NextHop": "198.51.100.1", "RouteMetric": 0, "InterfaceMetric": 50 }
+]
