@@ -99,3 +99,19 @@ Approver for any dependency: the product owner (the user).
 ## 8. Recommendation and the approval requested
 
 Approve Option 1 (hybrid, Windows budget 3% of a core and 160 MB, GPU through `nvidia-smi` loop mode, no dependencies) and the allow-list in section 6. On approval I will record it in `.claude/OPEN_DECISIONS.md` and start E4-6 and E4-9 to E4-15 with the measurements above as the acceptance baseline.
+
+## 9. Measured with the implementation (Windows, 2026-12-04)
+
+The real agent (`agent smoke 160`, default intervals, this host: 12 logical CPUs, about 330 processes, one NVIDIA GPU) was measured between 61 s and 151 s, so the one-time start-up cost is excluded.
+
+| Part                                              | CPU, share of one core | Memory (working set)                             |
+| ------------------------------------------------- | ---------------------- | ------------------------------------------------ |
+| Agent (Node.js)                                   | 0.35%                  | 45 to 57 MB                                      |
+| PowerShell host (processes, disk I/O, interfaces) | 2.8%                   | 99 to 125 MB                                     |
+| `nvidia-smi` loop process                         | 0.05%                  | 12 to 32 MB                                      |
+| **Total**                                         | **3.2%**               | **about 156 MB steady, 214 MB peak at start-up** |
+
+- The first minute costs more: the PowerShell host loads its modules once (5.3 s of CPU in the first 61 s).
+- The first implementation returned process objects and cost 7.4% of a core in total. Building a text table instead cut the process query from 184 ms to 62 ms of CPU per call (119 ms with start times) and is what brought the total to 3.2%.
+- **Against the approved Windows budget (3% of a core, 160 MB): CPU is 0.2 points over and memory peaks above the limit during start-up (steady state is inside it).** This is reported as a finding, not hidden. Options if it matters: raise the Windows budget to 3.5% and 220 MB; or lengthen the Windows top-process interval to 10 s (about 0.6 points less); or recycle the host sooner. Nothing was changed without approval.
+- Linux has not been measured on real hardware; the CI smoke job (`agent-smoke`) runs the same collectors on `ubuntu-latest` and `windows-latest` but does not record overhead.

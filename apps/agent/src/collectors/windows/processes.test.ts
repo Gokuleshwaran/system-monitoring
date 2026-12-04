@@ -6,33 +6,32 @@ import {
 import { noopLogger } from '../../logging/types.js';
 import { ProcessNormalizer } from '../../normalize/processes.js';
 import { expectCollectorContract } from '../../testing/collector-contract.js';
-import { loadJsonFixture } from '../../testing/fixtures.js';
+import { loadFixture } from '../../testing/fixtures.js';
 import type { HostRunner } from './disk-network.js';
 import { PowerShellHost } from './powershell-host.js';
 import type { HostResult } from './powershell-host.js';
 import {
-  PROCESS_LIST_SCRIPT,
+  PROCESS_INVENTORY_SCRIPT,
+  PROCESS_TOP_SCRIPT,
   createProcessInventoryCollector,
   createTopProcessesCollector,
-  parseProcessList,
+  parseProcessTable,
 } from './processes.js';
 
 const host = (result: HostResult): HostRunner => ({ run: async () => result });
-const healthy = host({
-  ok: true,
-  json: loadJsonFixture('windows/process-list.json'),
-});
+const table = loadFixture('windows/process-table.tsv');
+const healthy = host({ ok: true, json: table });
 const denied = host({ ok: false, reason: 'permission_denied' });
 const wrongShape = host({
   ok: true,
-  json: loadJsonFixture('windows/process-list-wrong-shape.json'),
+  json: loadFixture('windows/process-table-malformed.txt'),
 });
 const missing = host({ ok: false, reason: 'unsupported' });
 
-describe('parseProcessList', () => {
-  it('reads the list, keeping unknown CPU and start time as null', () => {
-    const list = parseProcessList(loadJsonFixture('windows/process-list.json'));
-    expect(list).toHaveLength(4);
+describe('parseProcessTable', () => {
+  it('reads the table, skipping the idle process and keeping unknown values as null', () => {
+    const list = parseProcessTable(table);
+    expect(list?.map((p) => p.pid)).toEqual([4, 1234, 5678, 9012]);
     expect(list?.find((p) => p.pid === 1234)).toEqual({
       pid: 1234,
       name: 'example-service',
@@ -44,45 +43,40 @@ describe('parseProcessList', () => {
       cpuSeconds: null,
       startedAtMs: null,
     });
+    expect(list?.find((p) => p.pid === 5678)?.name).toBe('example app');
   });
-  it('accepts a single object and an empty result', () => {
-    expect(
-      parseProcessList(loadJsonFixture('windows/process-list-single.json')),
-    ).toHaveLength(1);
-    expect(parseProcessList(null)).toEqual([]);
-    expect(parseProcessList([])).toEqual([]);
+  it('accepts an empty table', () => {
+    expect(parseProcessTable('')).toEqual([]);
   });
-  it('rejects output that is not a process list', () => {
+  it('rejects output that is not a process table', () => {
     expect(
-      parseProcessList(
-        loadJsonFixture('windows/process-list-wrong-shape.json'),
-      ),
+      parseProcessTable(loadFixture('windows/process-table-malformed.txt')),
     ).toBeNull();
-    expect(parseProcessList('text')).toBeNull();
-    expect(parseProcessList([{ Id: 'x', Name: null, Cpu: -1 }])).toBeNull();
+    expect(parseProcessTable({ unexpected: true })).toBeNull();
+    expect(parseProcessTable(null)).toBeNull();
   });
   it('skips single bad rows without losing the rest', () => {
-    const list = parseProcessList([
-      { Id: 0, Name: 'Idle' },
-      { Id: 7, Name: '' },
-      { Id: 8, Name: 'ok', Cpu: -3, WorkingSet: 'x' },
-    ]);
+    const list = parseProcessTable('8\tok\t-3\t100\t\n9\t\t1\t1\t\nx\ty\n');
     expect(list).toEqual([
       {
         pid: 8,
         name: 'ok',
         cpuSeconds: null,
-        memBytes: null,
+        memBytes: 100,
         startedAtMs: null,
       },
     ]);
   });
   it('queries only pid, name, CPU, working set and start time', () => {
-    expect(PROCESS_LIST_SCRIPT.body).not.toMatch(/[\r\n]/);
-    expect(PROCESS_LIST_SCRIPT.body).toMatch(/^Get-Process/);
-    expect(PROCESS_LIST_SCRIPT.body).not.toMatch(
-      /CommandLine|Path|UserName|Environment|MainModule|Modules|Owner/i,
-    );
+    for (const script of [PROCESS_TOP_SCRIPT, PROCESS_INVENTORY_SCRIPT]) {
+      expect(script.body).not.toMatch(/[\r\n]/);
+      expect(script.body).toMatch(/GetProcesses/);
+      expect(script.body).not.toMatch(
+        /CommandLine|\.Path|UserName|Environment|MainModule|Modules|Owner|FileName/i,
+      );
+    }
+    expect(PROCESS_TOP_SCRIPT.body).not.toMatch(/StartTime/);
+    expect(PROCESS_INVENTORY_SCRIPT.body).toMatch(/StartTime/);
   });
 });
 
@@ -112,21 +106,12 @@ describe('through the process normalizer', () => {
     const live: HostRunner = {
       run: async () => ({
         ok: true,
-        json: [
-          {
-            Id: 1,
-            Name: 'busy',
-            Cpu: 10 + extra,
-            WorkingSet: 100,
-            Start: '2026-12-04T08:00:00.0000000Z',
-          },
-          { Id: 2, Name: 'idle', Cpu: 5, WorkingSet: 900, Start: null },
-        ],
+        json: `1\tbusy\t${10 + extra}\t100\t2026-12-04T08:00:00.0000000Z\n2\tidle\t5\t900\t\n`,
       }),
     };
     const collector = createTopProcessesCollector(live);
     const at = (s: number) => new Date(Date.UTC(2026, 11, 4, 10, 0, s));
-    await normalizer.top(at(0), await collector.collect(), 20);
+    normalizer.top(at(0), await collector.collect(), 20);
     extra = 2.5;
     const snapshot = normalizer.top(at(5), await collector.collect(), 20);
     expect(snapshot?.by_cpu[0]).toMatchObject({ pid: 1, cpu_pct: 50 });
@@ -162,16 +147,20 @@ describe('through the process normalizer', () => {
 });
 
 describe.skipIf(process.platform !== 'win32')('real Windows host', () => {
-  it('lists real processes with names only', async () => {
+  it('lists real processes with names only, with and without start times', async () => {
     const real = new PowerShellHost();
     try {
-      const result = await createProcessInventoryCollector(real).collect();
-      expect(result.status).toBe('ok');
-      if (result.status !== 'ok') return;
-      expect(result.value.length).toBeGreaterThan(10);
-      const withStart = result.value.filter((p) => p.startedAtMs !== null);
-      expect(withStart.length).toBeGreaterThan(0);
-      for (const process of result.value) {
+      const inventory = await createProcessInventoryCollector(real).collect();
+      const top = await createTopProcessesCollector(real).collect();
+      expect(inventory.status).toBe('ok');
+      expect(top.status).toBe('ok');
+      if (inventory.status !== 'ok' || top.status !== 'ok') return;
+      expect(inventory.value.length).toBeGreaterThan(10);
+      expect(
+        inventory.value.filter((p) => p.startedAtMs !== null).length,
+      ).toBeGreaterThan(0);
+      expect(top.value.every((p) => p.startedAtMs === null)).toBe(true);
+      for (const process of inventory.value) {
         expect(Object.keys(process).sort()).toEqual([
           'cpuSeconds',
           'memBytes',

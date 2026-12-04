@@ -11,6 +11,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "smoke": "tsc -p tsconfig.json --outDir dist --declaration false && node dist/index.js smoke 60",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage"
   }

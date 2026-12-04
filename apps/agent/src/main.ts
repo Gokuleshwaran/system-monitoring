@@ -8,28 +8,40 @@ import { startAgent } from './lifecycle/start.js';
 import { createAgentLogger } from './logging/index.js';
 import { PrimaryIpWatcher, detectPrimaryIp } from './network/primary-ip.js';
 import { createPrimaryIpSources } from './network/sources.js';
-import { createCollectorTasks } from './scheduler/collector-tasks.js';
-import { Scheduler } from './scheduler/scheduler.js';
+import { startCollection } from './collection.js';
+import { runSmoke } from './smoke.js';
 
-const USAGE = 'usage: agent [diagnostics]';
+const USAGE = 'usage: agent [diagnostics | smoke [seconds]]';
+const DEFAULT_SMOKE_SECONDS = 60;
 
 /**
- * Starts the agent, or prints the read-only diagnostics report with `diagnostics`. Exits with code 1 and a
- * clear message on an unsupported Node.js version, platform or configuration.
+ * Starts the agent, prints the read-only diagnostics report with `diagnostics`, or runs the collectors for a
+ * fixed time and checks them with `smoke`. Exits with code 1 and a clear message on an unsupported Node.js
+ * version, platform or configuration (and, for `smoke`, on a failed check).
  */
 export async function main(
   argv: readonly string[] = process.argv.slice(2),
 ): Promise<void> {
   const command = argv[0];
-  if (command !== undefined && command !== 'diagnostics') {
+  const seconds =
+    command === 'smoke' && argv[1] !== undefined
+      ? Number(argv[1])
+      : DEFAULT_SMOKE_SECONDS;
+  const knownCommand =
+    command === undefined || command === 'diagnostics' || command === 'smoke';
+  if (
+    !knownCommand ||
+    (command === 'smoke' &&
+      !(Number.isInteger(seconds) && seconds >= 5 && seconds <= 600))
+  ) {
     process.stderr.write(`${USAGE}\n`);
     process.exit(2);
   }
   const diagnosticsOnly = command === 'diagnostics';
 
-  // `diagnostics` never writes a log file and needs no API URL.
+  // `diagnostics` and `smoke` never write a log file and need no API URL.
   const { logger, capBytes } = createAgentLogger(loadLogEnv(), {
-    fileLogging: !diagnosticsOnly,
+    fileLogging: command === undefined,
   });
 
   let agent;
@@ -77,6 +89,23 @@ export async function main(
     return;
   }
 
+  if (command === 'smoke') {
+    // Address detection is reported as a status only (the address itself is not printed).
+    const detected = await detectPrimaryIp(primaryIpSources);
+    const report = await runSmoke({ agent, logger, config, seconds });
+    process.stdout.write(
+      `${JSON.stringify(
+        {
+          ...report,
+          primary_ipv4: detected.ok ? 'detected' : detected.reason,
+        },
+        null,
+        2,
+      )}\n`,
+    );
+    process.exit(report.passed ? 0 : 1);
+  }
+
   // Fails fast (exit code 1) if the environment is invalid.
   const env = loadEnv();
   logger.log('info', 'config', 'Agent configuration ready', {
@@ -87,23 +116,17 @@ export async function main(
     logCapBytes: capBytes,
   });
 
-  // One timer per collector on its group's interval. Results go to the normalizer (E4-7) and then the queue
-  // (E5); until then they are only counted in the debug log.
-  const scheduler = new Scheduler({ logger });
-  for (const task of createCollectorTasks(
+  // One task per collector group; finished samples go to the queue in E5. Until then they are only counted
+  // in the debug log.
+  startCollection({
     agent,
-    () => config,
-    (result) =>
-      logger.log('debug', 'collector', 'Sample collected', {
-        collector: result.collectorId,
-        sample_time: result.sampleTime.toISOString(),
-        status: result.result.status,
+    logger,
+    getConfig: () => config,
+    emit: (output) =>
+      logger.log('debug', 'collector', 'Sample assembled', {
+        kind: output.kind,
       }),
-  )) {
-    scheduler.add(task);
-  }
-  scheduler.start();
-  agent.onStop(() => scheduler.stop());
+  });
 
   // Re-checks the primary IPv4 every heartbeat interval and keeps the process alive; the heartbeat loop (E5)
   // takes over both. A change is logged here; the API-side handling of a new address is E5/E6.

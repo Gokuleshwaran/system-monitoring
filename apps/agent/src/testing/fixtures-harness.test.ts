@@ -56,7 +56,7 @@ describe('fixtures', () => {
       'windows/net-adapter-statistics.json',
       'windows/net-route.json',
       'windows/disk-volumes.json',
-      'windows/process-list.json',
+      'windows/process-table.tsv',
       'windows/netstat-e.txt',
       'nvidia/two-gpus.csv',
       'nvidia/driver-missing.txt',
@@ -80,9 +80,9 @@ describe('fixtures', () => {
     expect(total(loadFixture('linux/proc-stat-after-reset.txt'))).toBeLessThan(
       total(loadFixture('linux/proc-stat.txt')),
     );
-    expect(() =>
-      loadJsonFixture('windows/process-list-malformed.json'),
-    ).toThrow();
+    expect(loadFixture('windows/process-table-malformed.txt')).not.toContain(
+      '\t',
+    );
     expect(
       Number.isNaN(
         Number(loadFixture('linux/proc-stat-malformed.txt').split(/\s+/)[1]),

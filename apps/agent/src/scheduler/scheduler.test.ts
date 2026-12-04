@@ -8,7 +8,7 @@ import type { LogFields, LogLevel, Logger } from '../logging/types.js';
 import {
   createCollectorTasks,
   intervalSecondsFor,
-  type CollectionResult,
+  type GroupResult,
 } from './collector-tasks.js';
 import { Scheduler } from './scheduler.js';
 import type {
@@ -443,6 +443,10 @@ describe('collector tasks', () => {
     group,
     collect: () => Promise.resolve(ok(value)),
   });
+  const timers = (clock: FakeClock) => ({
+    setTimer: (cb: () => void, ms: number) => clock.setTimer(cb, ms),
+    clearTimer: (handle: unknown) => clock.clearTimer(handle),
+  });
 
   it('maps every group to its configured interval', () => {
     const intervals = DEFAULT_AGENT_CONFIG.intervals_s;
@@ -454,7 +458,7 @@ describe('collector tasks', () => {
     expect(intervalSecondsFor('system', intervals)).toBeNull();
   });
 
-  it('delivers results with the sample time, and picks up a replaced configuration', async () => {
+  it('runs a group together with one sample time, and picks up a replaced configuration', async () => {
     const clock = new FakeClock();
     const { logger } = recordingLogger();
     const agent = new Agent(
@@ -462,38 +466,82 @@ describe('collector tasks', () => {
         platform: 'linux',
         collectors: [
           collector('linux.cpu', 'fast', 1),
+          collector('linux.memory', 'fast', 3),
           collector('linux.system', 'system', 2),
         ],
       },
       logger,
     );
     let config: AgentConfig = DEFAULT_AGENT_CONFIG;
-    const results: CollectionResult[] = [];
+    const results: GroupResult[] = [];
     const scheduler = new Scheduler({ logger, clock });
     for (const task of createCollectorTasks(
       agent,
       () => config,
       (result) => results.push(result),
+      timers(clock),
     )) {
       scheduler.add(task);
     }
     scheduler.start();
     await clock.advance(4000);
-    expect(results.filter((r) => r.collectorId === 'linux.cpu')).toHaveLength(
-      3,
-    );
-    expect(
-      results.filter((r) => r.collectorId === 'linux.system'),
-    ).toHaveLength(1);
-    expect(results[0]?.sampleTime.toISOString()).toBe(
-      '2026-12-04T10:00:00.000Z',
-    );
+    const fast = results.filter((r) => r.group === 'fast');
+    expect(fast).toHaveLength(3);
+    expect([...(fast[0]?.results.keys() ?? [])]).toEqual([
+      'linux.cpu',
+      'linux.memory',
+    ]);
+    expect(results.filter((r) => r.group === 'system')).toHaveLength(1);
+    expect(fast[0]?.sampleTime.toISOString()).toBe('2026-12-04T10:00:00.000Z');
     config = { ...config, intervals_s: { ...config.intervals_s, cpu_mem: 10 } };
     scheduler.refreshIntervals();
     await clock.advance(60_000);
     expect(
-      results.filter((r) => r.collectorId === 'linux.cpu').length,
+      results.filter((r) => r.group === 'fast').length,
     ).toBeLessThanOrEqual(10);
+  });
+
+  it('times out a stuck collector without delaying the others, and does not start it again', async () => {
+    const clock = new FakeClock();
+    const { logger } = recordingLogger();
+    let starts = 0;
+    const stuck: Collector = {
+      id: 'nvidia.gpu',
+      group: 'slow',
+      collect: () => {
+        starts += 1;
+        return new Promise(() => undefined);
+      },
+    };
+    const agent = new Agent(
+      {
+        platform: 'linux',
+        collectors: [collector('linux.net', 'slow', 1), stuck],
+      },
+      logger,
+    );
+    const results: GroupResult[] = [];
+    const scheduler = new Scheduler({ logger, clock });
+    for (const task of createCollectorTasks(
+      agent,
+      () => DEFAULT_AGENT_CONFIG,
+      (r) => results.push(r),
+      timers(clock),
+    )) {
+      scheduler.add(task);
+    }
+    scheduler.start();
+    await clock.advance(30_000);
+    expect(results.length).toBeGreaterThanOrEqual(3);
+    for (const result of results) {
+      expect(result.results.get('linux.net')).toEqual(ok(1));
+      expect(result.results.get('nvidia.gpu')).toMatchObject({
+        status: 'unavailable',
+        reason: 'error',
+      });
+    }
+    expect(starts).toBe(1);
+    scheduler.stop();
   });
 
   it('delivers nothing after shutdown', async () => {
@@ -506,12 +554,13 @@ describe('collector tasks', () => {
       collect: () => new Promise((resolve) => (release = () => resolve(ok(1)))),
     };
     const agent = new Agent({ platform: 'linux', collectors: [slow] }, logger);
-    const results: CollectionResult[] = [];
+    const results: GroupResult[] = [];
     const scheduler = new Scheduler({ logger, clock });
     for (const task of createCollectorTasks(
       agent,
       () => DEFAULT_AGENT_CONFIG,
       (r) => results.push(r),
+      timers(clock),
     )) {
       scheduler.add(task);
     }
