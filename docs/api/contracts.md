@@ -1,8 +1,8 @@
 # API contracts: design document
 
-> **Implementation status:** the shared conventions (E3-2 to E3-5) and the metric batch contract A3 (E3-6, `packages/api-contracts/src/metrics.ts`) are implemented as schemas; no route exists in `apps/api` yet.
+> **Implementation status:** all contracts of release 1 are implemented as schemas in `packages/api-contracts` (H1, A1 to A5, D1 to D13, S1 to S5, M1 to M6; E3-2 to E3-11), with mock data for the web app and shared valid/invalid fixtures (`@smd/api-contracts/fixtures`) replayed by the API and agent tests. CI runs `pnpm check:contracts`, which compares every contract's request and response fields with `packages/api-contracts/contract-baseline.json` and fails on a breaking change unless the version path is bumped (`pnpm contracts:update` records an intended change). No route exists in `apps/api` yet.
 >
-> **Status: design for review (Jira SMD-23, story E3-1, epic SMD-22).** Nothing else here is implemented. The product owner approved the recommendations in this document on 2026-12-03 ("go with all recommendations"); the document as a whole counts as approved when its pull request is merged. Until then, stories E3-6 to E3-10 do not start and no route is added to `apps/api`. Section 11 lists the details I chose without an explicit recommendation, so they can be confirmed or changed in review.
+> **Status: design for review (Jira SMD-23, story E3-1, epic SMD-22).** The product owner approved the recommendations in this document on 2026-12-03 ("go with all recommendations"); the document as a whole counts as approved when its pull request is merged. No route is added to `apps/api` by the contract stories. Section 11 lists the details I chose without an explicit recommendation, so they can be confirmed or changed in review.
 
 Sources: `CLAUDE.md`, `.claude/OPEN_DECISIONS.md` (decisions B, C, D, E, F, G, I, J, L, M), [the data dictionary](../database/data-dictionary.md) and the implemented migrations in `supabase/migrations/`.
 

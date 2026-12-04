@@ -1,0 +1,2869 @@
+{
+  "api_base_path": "/api/v1",
+  "contracts": [
+    {
+      "id": "H1",
+      "method": "GET",
+      "path": "/api/v1/health",
+      "auth": "none",
+      "roles": [],
+      "response": {
+        "status": {
+          "type": "const:\"ok\"",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "A1",
+      "method": "POST",
+      "path": "/api/v1/agent/enroll",
+      "auth": "enrollment_token",
+      "roles": [],
+      "request": {
+        "enrollment_token": {
+          "type": "string",
+          "required": true
+        },
+        "reported_ip": {
+          "type": "string",
+          "required": true
+        },
+        "agent_version": {
+          "type": "string",
+          "required": true
+        },
+        "os_family": {
+          "type": "enum:linux|windows",
+          "required": true
+        },
+        "hostname": {
+          "type": "string",
+          "required": false
+        },
+        "os_version": {
+          "type": "string",
+          "required": false
+        },
+        "arch": {
+          "type": "string",
+          "required": false
+        },
+        "cpu_model": {
+          "type": "string",
+          "required": false
+        },
+        "cpu_logical_cores": {
+          "type": "integer",
+          "required": false
+        },
+        "ram_total_bytes": {
+          "type": "integer",
+          "required": false
+        },
+        "is_vm": {
+          "type": "boolean",
+          "required": false
+        }
+      },
+      "response": {
+        "agent_id": {
+          "type": "string",
+          "required": true
+        },
+        "credential": {
+          "type": "string",
+          "required": true
+        },
+        "machine_ip": {
+          "type": "string",
+          "required": true
+        },
+        "server_time": {
+          "type": "string",
+          "required": true
+        },
+        "config_version": {
+          "type": "integer",
+          "required": true
+        },
+        "config": {
+          "type": "object",
+          "required": true
+        },
+        "config.intervals_s": {
+          "type": "object",
+          "required": true
+        },
+        "config.intervals_s.cpu_mem": {
+          "type": "integer",
+          "required": true
+        },
+        "config.intervals_s.slow": {
+          "type": "integer",
+          "required": true
+        },
+        "config.intervals_s.device": {
+          "type": "integer",
+          "required": true
+        },
+        "config.intervals_s.batch": {
+          "type": "integer",
+          "required": true
+        },
+        "config.intervals_s.heartbeat": {
+          "type": "integer",
+          "required": true
+        },
+        "config.intervals_s.top_process": {
+          "type": "integer",
+          "required": true
+        },
+        "config.intervals_s.inventory": {
+          "type": "integer",
+          "required": true
+        },
+        "config.top_n": {
+          "type": "integer",
+          "required": true
+        },
+        "config.queue": {
+          "type": "object",
+          "required": true
+        },
+        "config.queue.max_bytes": {
+          "type": "integer",
+          "required": true
+        },
+        "config.queue.max_age_hours": {
+          "type": "integer",
+          "required": true
+        },
+        "config.network_interface_override": {
+          "type": "null|string",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "A2",
+      "method": "POST",
+      "path": "/api/v1/agent/heartbeat",
+      "auth": "agent",
+      "roles": [],
+      "request": {
+        "reported_ip": {
+          "type": "string",
+          "required": true
+        },
+        "agent_version": {
+          "type": "string",
+          "required": true
+        },
+        "uptime_seconds": {
+          "type": "integer",
+          "required": true
+        },
+        "sent_at": {
+          "type": "string",
+          "required": true
+        },
+        "config_version": {
+          "type": "integer",
+          "required": true
+        },
+        "queue": {
+          "type": "object",
+          "required": true
+        },
+        "queue.depth_batches": {
+          "type": "integer",
+          "required": true
+        },
+        "queue.size_bytes": {
+          "type": "integer",
+          "required": true
+        },
+        "queue.oldest_sample_at": {
+          "type": "null|string",
+          "required": true
+        },
+        "queue.dropped_samples_total": {
+          "type": "integer",
+          "required": true
+        },
+        "capabilities": {
+          "type": "object",
+          "required": true
+        },
+        "capabilities.gpu_status": {
+          "type": "enum:permission_denied|supported|unsupported",
+          "required": true
+        },
+        "capabilities.gpu_vendor": {
+          "type": "null|string",
+          "required": true
+        },
+        "capabilities.gpu_count": {
+          "type": "integer|null",
+          "required": true
+        },
+        "capabilities.gpu_driver_version": {
+          "type": "null|string",
+          "required": true
+        },
+        "capabilities.has_load_average": {
+          "type": "boolean",
+          "required": true
+        },
+        "system": {
+          "type": "object",
+          "required": false
+        },
+        "system.hostname": {
+          "type": "string",
+          "required": false
+        },
+        "system.os_version": {
+          "type": "string",
+          "required": false
+        },
+        "system.arch": {
+          "type": "string",
+          "required": false
+        },
+        "system.cpu_model": {
+          "type": "string",
+          "required": false
+        },
+        "system.cpu_logical_cores": {
+          "type": "integer",
+          "required": false
+        },
+        "system.ram_total_bytes": {
+          "type": "integer",
+          "required": false
+        },
+        "system.is_vm": {
+          "type": "boolean",
+          "required": false
+        }
+      },
+      "response": {
+        "server_time": {
+          "type": "string",
+          "required": true
+        },
+        "machine_ip": {
+          "type": "string",
+          "required": true
+        },
+        "ip_changed": {
+          "type": "boolean",
+          "required": true
+        },
+        "config_version": {
+          "type": "integer",
+          "required": true
+        },
+        "config": {
+          "type": "object",
+          "required": false
+        },
+        "config.intervals_s": {
+          "type": "object",
+          "required": false
+        },
+        "config.intervals_s.cpu_mem": {
+          "type": "integer",
+          "required": false
+        },
+        "config.intervals_s.slow": {
+          "type": "integer",
+          "required": false
+        },
+        "config.intervals_s.device": {
+          "type": "integer",
+          "required": false
+        },
+        "config.intervals_s.batch": {
+          "type": "integer",
+          "required": false
+        },
+        "config.intervals_s.heartbeat": {
+          "type": "integer",
+          "required": false
+        },
+        "config.intervals_s.top_process": {
+          "type": "integer",
+          "required": false
+        },
+        "config.intervals_s.inventory": {
+          "type": "integer",
+          "required": false
+        },
+        "config.top_n": {
+          "type": "integer",
+          "required": false
+        },
+        "config.queue": {
+          "type": "object",
+          "required": false
+        },
+        "config.queue.max_bytes": {
+          "type": "integer",
+          "required": false
+        },
+        "config.queue.max_age_hours": {
+          "type": "integer",
+          "required": false
+        },
+        "config.network_interface_override": {
+          "type": "null|string",
+          "required": false
+        },
+        "required_action": {
+          "type": "enum:none|re_enroll",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "A3",
+      "method": "POST",
+      "path": "/api/v1/agent/metrics",
+      "auth": "agent",
+      "roles": [],
+      "request": {
+        "batch_id": {
+          "type": "string",
+          "required": true
+        },
+        "sent_at": {
+          "type": "string",
+          "required": true
+        },
+        "reported_ip": {
+          "type": "string",
+          "required": true
+        },
+        "fast": {
+          "type": "array",
+          "required": false
+        },
+        "fast[]": {
+          "type": "object",
+          "required": false
+        },
+        "fast[].sample_time": {
+          "type": "string",
+          "required": false
+        },
+        "fast[].cpu_pct": {
+          "type": "null|number",
+          "required": false
+        },
+        "fast[].cpu_user_pct": {
+          "type": "null|number",
+          "required": false
+        },
+        "fast[].cpu_system_pct": {
+          "type": "null|number",
+          "required": false
+        },
+        "fast[].load_avg_1": {
+          "type": "null|number",
+          "required": false
+        },
+        "fast[].mem_used_bytes": {
+          "type": "integer|null",
+          "required": false
+        },
+        "fast[].mem_total_bytes": {
+          "type": "integer|null",
+          "required": false
+        },
+        "fast[].swap_used_bytes": {
+          "type": "integer|null",
+          "required": false
+        },
+        "slow": {
+          "type": "array",
+          "required": false
+        },
+        "slow[]": {
+          "type": "object",
+          "required": false
+        },
+        "slow[].sample_time": {
+          "type": "string",
+          "required": false
+        },
+        "slow[].gpu_util_pct": {
+          "type": "null|number",
+          "required": false
+        },
+        "slow[].gpu_mem_used_bytes": {
+          "type": "integer|null",
+          "required": false
+        },
+        "slow[].gpu_temp_c": {
+          "type": "null|number",
+          "required": false
+        },
+        "slow[].gpu_power_w": {
+          "type": "null|number",
+          "required": false
+        },
+        "slow[].disk_read_bps": {
+          "type": "integer|null",
+          "required": false
+        },
+        "slow[].disk_write_bps": {
+          "type": "integer|null",
+          "required": false
+        },
+        "slow[].disk_used_pct_max": {
+          "type": "null|number",
+          "required": false
+        },
+        "slow[].net_rx_bps": {
+          "type": "integer|null",
+          "required": false
+        },
+        "slow[].net_tx_bps": {
+          "type": "integer|null",
+          "required": false
+        },
+        "devices": {
+          "type": "array",
+          "required": false
+        },
+        "devices[]": {
+          "type": "object",
+          "required": false
+        },
+        "devices[].sample_time": {
+          "type": "string",
+          "required": false
+        },
+        "devices[].kind": {
+          "type": "const:\"disk\"|const:\"gpu\"|const:\"nic\"",
+          "required": false
+        },
+        "devices[].device": {
+          "type": "string",
+          "required": false
+        },
+        "devices[].used_bytes": {
+          "type": "integer|null",
+          "required": false
+        },
+        "devices[].total_bytes": {
+          "type": "integer|null",
+          "required": false
+        },
+        "devices[].read_bps": {
+          "type": "integer|null",
+          "required": false
+        },
+        "devices[].write_bps": {
+          "type": "integer|null",
+          "required": false
+        },
+        "devices[].rx_bps": {
+          "type": "integer|null",
+          "required": false
+        },
+        "devices[].tx_bps": {
+          "type": "integer|null",
+          "required": false
+        },
+        "devices[].util_pct": {
+          "type": "null|number",
+          "required": false
+        },
+        "devices[].mem_used_bytes": {
+          "type": "integer|null",
+          "required": false
+        },
+        "devices[].temp_c": {
+          "type": "null|number",
+          "required": false
+        }
+      },
+      "response": {
+        "batch_id": {
+          "type": "string",
+          "required": true
+        },
+        "already_accepted": {
+          "type": "boolean",
+          "required": true
+        },
+        "accepted": {
+          "type": "object",
+          "required": true
+        },
+        "accepted.fast": {
+          "type": "integer",
+          "required": true
+        },
+        "accepted.slow": {
+          "type": "integer",
+          "required": true
+        },
+        "accepted.devices": {
+          "type": "integer",
+          "required": true
+        },
+        "duplicate_samples": {
+          "type": "integer",
+          "required": true
+        },
+        "server_time": {
+          "type": "string",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "A4",
+      "method": "POST",
+      "path": "/api/v1/agent/processes/top",
+      "auth": "agent",
+      "roles": [],
+      "request": {
+        "batch_id": {
+          "type": "string",
+          "required": true
+        },
+        "sent_at": {
+          "type": "string",
+          "required": true
+        },
+        "reported_ip": {
+          "type": "string",
+          "required": true
+        },
+        "snapshots": {
+          "type": "array",
+          "required": true
+        },
+        "snapshots[]": {
+          "type": "object",
+          "required": true
+        },
+        "snapshots[].sample_time": {
+          "type": "string",
+          "required": true
+        },
+        "snapshots[].by_cpu": {
+          "type": "array",
+          "required": true
+        },
+        "snapshots[].by_cpu[]": {
+          "type": "object",
+          "required": true
+        },
+        "snapshots[].by_cpu[].pid": {
+          "type": "integer",
+          "required": true
+        },
+        "snapshots[].by_cpu[].name": {
+          "type": "string",
+          "required": true
+        },
+        "snapshots[].by_cpu[].cpu_pct": {
+          "type": "null|number",
+          "required": false
+        },
+        "snapshots[].by_cpu[].mem_bytes": {
+          "type": "integer|null",
+          "required": false
+        },
+        "snapshots[].by_memory": {
+          "type": "array",
+          "required": true
+        },
+        "snapshots[].by_memory[]": {
+          "type": "object",
+          "required": true
+        },
+        "snapshots[].by_memory[].pid": {
+          "type": "integer",
+          "required": true
+        },
+        "snapshots[].by_memory[].name": {
+          "type": "string",
+          "required": true
+        },
+        "snapshots[].by_memory[].cpu_pct": {
+          "type": "null|number",
+          "required": false
+        },
+        "snapshots[].by_memory[].mem_bytes": {
+          "type": "integer|null",
+          "required": false
+        }
+      },
+      "response": {
+        "batch_id": {
+          "type": "string",
+          "required": true
+        },
+        "already_accepted": {
+          "type": "boolean",
+          "required": true
+        },
+        "accepted": {
+          "type": "integer",
+          "required": true
+        },
+        "duplicate_samples": {
+          "type": "integer",
+          "required": true
+        },
+        "server_time": {
+          "type": "string",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "A5",
+      "method": "POST",
+      "path": "/api/v1/agent/processes/inventory",
+      "auth": "agent",
+      "roles": [],
+      "request": {
+        "batch_id": {
+          "type": "string",
+          "required": true
+        },
+        "sent_at": {
+          "type": "string",
+          "required": true
+        },
+        "reported_ip": {
+          "type": "string",
+          "required": true
+        },
+        "captured_at": {
+          "type": "string",
+          "required": true
+        },
+        "processes": {
+          "type": "array",
+          "required": true
+        },
+        "processes[]": {
+          "type": "object",
+          "required": true
+        },
+        "processes[].pid": {
+          "type": "integer",
+          "required": true
+        },
+        "processes[].name": {
+          "type": "string",
+          "required": true
+        },
+        "processes[].cpu_pct": {
+          "type": "null|number",
+          "required": false
+        },
+        "processes[].mem_bytes": {
+          "type": "integer|null",
+          "required": false
+        },
+        "processes[].started_at": {
+          "type": "null|string",
+          "required": false
+        }
+      },
+      "response": {
+        "batch_id": {
+          "type": "string",
+          "required": true
+        },
+        "already_accepted": {
+          "type": "boolean",
+          "required": true
+        },
+        "process_count": {
+          "type": "integer",
+          "required": true
+        },
+        "server_time": {
+          "type": "string",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "D1",
+      "method": "GET",
+      "path": "/api/v1/machines",
+      "auth": "session",
+      "roles": [
+        "admin",
+        "viewer"
+      ],
+      "request": {
+        "status": {
+          "type": "enum:offline|online|stale",
+          "required": false
+        },
+        "os_family": {
+          "type": "enum:linux|windows",
+          "required": false
+        },
+        "q": {
+          "type": "string",
+          "required": false
+        },
+        "sort": {
+          "type": "enum:hostname|ip|last_heartbeat_at",
+          "required": false
+        },
+        "order": {
+          "type": "enum:asc|desc",
+          "required": false
+        },
+        "limit": {
+          "type": "integer",
+          "required": false
+        },
+        "cursor": {
+          "type": "string",
+          "required": false
+        }
+      },
+      "response": {
+        "items": {
+          "type": "array",
+          "required": true
+        },
+        "items[]": {
+          "type": "object",
+          "required": true
+        },
+        "items[].ip": {
+          "type": "string",
+          "required": true
+        },
+        "items[].hostname": {
+          "type": "null|string",
+          "required": true
+        },
+        "items[].os_family": {
+          "type": "enum:linux|windows",
+          "required": true
+        },
+        "items[].status": {
+          "type": "enum:offline|online|stale",
+          "required": true
+        },
+        "items[].first_seen_at": {
+          "type": "string",
+          "required": true
+        },
+        "items[].last_heartbeat_at": {
+          "type": "null|string",
+          "required": true
+        },
+        "items[].last_sample_at": {
+          "type": "null|string",
+          "required": true
+        },
+        "items[].summary": {
+          "type": "object",
+          "required": true
+        },
+        "items[].summary.cpu_pct": {
+          "type": "null|number",
+          "required": true
+        },
+        "items[].summary.mem_used_pct": {
+          "type": "null|number",
+          "required": true
+        },
+        "items[].summary.disk_used_pct_max": {
+          "type": "null|number",
+          "required": true
+        },
+        "items[].summary.gpu_util_pct": {
+          "type": "null|number",
+          "required": true
+        },
+        "items[].summary.open_alerts": {
+          "type": "integer",
+          "required": true
+        },
+        "next_cursor": {
+          "type": "null|string",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "D2",
+      "method": "GET",
+      "path": "/api/v1/machines/{ip}",
+      "auth": "session",
+      "roles": [
+        "admin",
+        "viewer"
+      ],
+      "request": {
+        "ip": {
+          "type": "string",
+          "required": true
+        }
+      },
+      "response": {
+        "ip": {
+          "type": "string",
+          "required": true
+        },
+        "hostname": {
+          "type": "null|string",
+          "required": true
+        },
+        "os_family": {
+          "type": "enum:linux|windows",
+          "required": true
+        },
+        "status": {
+          "type": "enum:offline|online|stale",
+          "required": true
+        },
+        "first_seen_at": {
+          "type": "string",
+          "required": true
+        },
+        "last_heartbeat_at": {
+          "type": "null|string",
+          "required": true
+        },
+        "last_sample_at": {
+          "type": "null|string",
+          "required": true
+        },
+        "summary": {
+          "type": "object",
+          "required": true
+        },
+        "summary.cpu_pct": {
+          "type": "null|number",
+          "required": true
+        },
+        "summary.mem_used_pct": {
+          "type": "null|number",
+          "required": true
+        },
+        "summary.disk_used_pct_max": {
+          "type": "null|number",
+          "required": true
+        },
+        "summary.gpu_util_pct": {
+          "type": "null|number",
+          "required": true
+        },
+        "summary.open_alerts": {
+          "type": "integer",
+          "required": true
+        },
+        "os_version": {
+          "type": "null|string",
+          "required": true
+        },
+        "arch": {
+          "type": "null|string",
+          "required": true
+        },
+        "cpu_model": {
+          "type": "null|string",
+          "required": true
+        },
+        "cpu_logical_cores": {
+          "type": "integer|null",
+          "required": true
+        },
+        "ram_total_bytes": {
+          "type": "integer|null",
+          "required": true
+        },
+        "is_vm": {
+          "type": "boolean|null",
+          "required": true
+        },
+        "capabilities": {
+          "type": "object",
+          "required": true
+        },
+        "capabilities.gpu_status": {
+          "type": "enum:permission_denied|supported|unsupported",
+          "required": true
+        },
+        "capabilities.gpu_vendor": {
+          "type": "null|string",
+          "required": true
+        },
+        "capabilities.gpu_count": {
+          "type": "integer|null",
+          "required": true
+        },
+        "capabilities.gpu_driver_version": {
+          "type": "null|string",
+          "required": true
+        },
+        "capabilities.has_load_average": {
+          "type": "boolean",
+          "required": true
+        },
+        "capabilities.detected_at": {
+          "type": "null|string",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "D3",
+      "method": "GET",
+      "path": "/api/v1/machines/{ip}/metrics/latest",
+      "auth": "session",
+      "roles": [
+        "admin",
+        "viewer"
+      ],
+      "request": {
+        "ip": {
+          "type": "string",
+          "required": true
+        }
+      },
+      "response": {
+        "machine_ip": {
+          "type": "string",
+          "required": true
+        },
+        "cpu": {
+          "type": "object",
+          "required": true
+        },
+        "cpu.available": {
+          "type": "boolean",
+          "required": true
+        },
+        "cpu.sampled_at": {
+          "type": "null|string",
+          "required": true
+        },
+        "cpu.cpu_pct": {
+          "type": "null|number",
+          "required": true
+        },
+        "cpu.cpu_user_pct": {
+          "type": "null|number",
+          "required": true
+        },
+        "cpu.cpu_system_pct": {
+          "type": "null|number",
+          "required": true
+        },
+        "cpu.load_avg_1": {
+          "type": "null|number",
+          "required": true
+        },
+        "memory": {
+          "type": "object",
+          "required": true
+        },
+        "memory.available": {
+          "type": "boolean",
+          "required": true
+        },
+        "memory.sampled_at": {
+          "type": "null|string",
+          "required": true
+        },
+        "memory.used_bytes": {
+          "type": "integer|null",
+          "required": true
+        },
+        "memory.total_bytes": {
+          "type": "integer|null",
+          "required": true
+        },
+        "memory.used_pct": {
+          "type": "null|number",
+          "required": true
+        },
+        "memory.swap_used_bytes": {
+          "type": "integer|null",
+          "required": true
+        },
+        "gpu": {
+          "type": "object",
+          "required": true
+        },
+        "gpu.available": {
+          "type": "boolean",
+          "required": true
+        },
+        "gpu.sampled_at": {
+          "type": "null|string",
+          "required": true
+        },
+        "gpu.util_pct": {
+          "type": "null|number",
+          "required": true
+        },
+        "gpu.mem_used_bytes": {
+          "type": "integer|null",
+          "required": true
+        },
+        "gpu.temp_c": {
+          "type": "null|number",
+          "required": true
+        },
+        "gpu.power_w": {
+          "type": "null|number",
+          "required": true
+        },
+        "disk": {
+          "type": "object",
+          "required": true
+        },
+        "disk.available": {
+          "type": "boolean",
+          "required": true
+        },
+        "disk.sampled_at": {
+          "type": "null|string",
+          "required": true
+        },
+        "disk.read_bps": {
+          "type": "integer|null",
+          "required": true
+        },
+        "disk.write_bps": {
+          "type": "integer|null",
+          "required": true
+        },
+        "disk.used_pct_max": {
+          "type": "null|number",
+          "required": true
+        },
+        "disk.volumes": {
+          "type": "array",
+          "required": true
+        },
+        "disk.volumes[]": {
+          "type": "object",
+          "required": true
+        },
+        "disk.volumes[].device": {
+          "type": "string",
+          "required": true
+        },
+        "disk.volumes[].used_bytes": {
+          "type": "integer|null",
+          "required": true
+        },
+        "disk.volumes[].total_bytes": {
+          "type": "integer|null",
+          "required": true
+        },
+        "disk.volumes[].read_bps": {
+          "type": "integer|null",
+          "required": true
+        },
+        "disk.volumes[].write_bps": {
+          "type": "integer|null",
+          "required": true
+        },
+        "network": {
+          "type": "object",
+          "required": true
+        },
+        "network.available": {
+          "type": "boolean",
+          "required": true
+        },
+        "network.sampled_at": {
+          "type": "null|string",
+          "required": true
+        },
+        "network.rx_bps": {
+          "type": "integer|null",
+          "required": true
+        },
+        "network.tx_bps": {
+          "type": "integer|null",
+          "required": true
+        },
+        "network.interfaces": {
+          "type": "array",
+          "required": true
+        },
+        "network.interfaces[]": {
+          "type": "object",
+          "required": true
+        },
+        "network.interfaces[].device": {
+          "type": "string",
+          "required": true
+        },
+        "network.interfaces[].rx_bps": {
+          "type": "integer|null",
+          "required": true
+        },
+        "network.interfaces[].tx_bps": {
+          "type": "integer|null",
+          "required": true
+        },
+        "gpus": {
+          "type": "array",
+          "required": true
+        },
+        "gpus[]": {
+          "type": "object",
+          "required": true
+        },
+        "gpus[].device": {
+          "type": "string",
+          "required": true
+        },
+        "gpus[].util_pct": {
+          "type": "null|number",
+          "required": true
+        },
+        "gpus[].mem_used_bytes": {
+          "type": "integer|null",
+          "required": true
+        },
+        "gpus[].temp_c": {
+          "type": "null|number",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "D4",
+      "method": "GET",
+      "path": "/api/v1/machines/{ip}/metrics/history",
+      "auth": "session",
+      "roles": [
+        "admin",
+        "viewer"
+      ],
+      "request": {
+        "range": {
+          "type": "enum:15m|1h|24h|30d|6h|7d",
+          "required": false
+        },
+        "from": {
+          "type": "string",
+          "required": false
+        },
+        "to": {
+          "type": "string",
+          "required": false
+        },
+        "groups": {
+          "type": "string",
+          "required": false
+        }
+      },
+      "response": {
+        "machine_ip": {
+          "type": "string",
+          "required": true
+        },
+        "from": {
+          "type": "string",
+          "required": true
+        },
+        "to": {
+          "type": "string",
+          "required": true
+        },
+        "bucket_seconds": {
+          "type": "integer",
+          "required": true
+        },
+        "source": {
+          "type": "enum:raw|rollup",
+          "required": true
+        },
+        "points": {
+          "type": "array",
+          "required": true
+        },
+        "points[]": {
+          "type": "object",
+          "required": true
+        },
+        "points[].t": {
+          "type": "string",
+          "required": true
+        },
+        "points[].cpu_pct": {
+          "type": "object",
+          "required": false
+        },
+        "points[].cpu_pct.avg": {
+          "type": "null|number",
+          "required": false
+        },
+        "points[].cpu_pct.min": {
+          "type": "null|number",
+          "required": false
+        },
+        "points[].cpu_pct.max": {
+          "type": "null|number",
+          "required": false
+        },
+        "points[].mem_used_pct": {
+          "type": "object",
+          "required": false
+        },
+        "points[].mem_used_pct.avg": {
+          "type": "null|number",
+          "required": false
+        },
+        "points[].mem_used_pct.min": {
+          "type": "null|number",
+          "required": false
+        },
+        "points[].mem_used_pct.max": {
+          "type": "null|number",
+          "required": false
+        },
+        "points[].gpu_util_pct": {
+          "type": "object",
+          "required": false
+        },
+        "points[].gpu_util_pct.avg": {
+          "type": "null|number",
+          "required": false
+        },
+        "points[].gpu_util_pct.min": {
+          "type": "null|number",
+          "required": false
+        },
+        "points[].gpu_util_pct.max": {
+          "type": "null|number",
+          "required": false
+        },
+        "points[].disk_used_pct_max": {
+          "type": "null|number",
+          "required": false
+        },
+        "points[].disk_read_bps": {
+          "type": "null|number",
+          "required": false
+        },
+        "points[].disk_write_bps": {
+          "type": "null|number",
+          "required": false
+        },
+        "points[].net_rx_bps": {
+          "type": "null|number",
+          "required": false
+        },
+        "points[].net_tx_bps": {
+          "type": "null|number",
+          "required": false
+        }
+      }
+    },
+    {
+      "id": "D5",
+      "method": "GET",
+      "path": "/api/v1/machines/{ip}/processes/top",
+      "auth": "session",
+      "roles": [
+        "admin",
+        "viewer"
+      ],
+      "request": {
+        "at": {
+          "type": "string",
+          "required": false
+        }
+      },
+      "response": {
+        "machine_ip": {
+          "type": "string",
+          "required": true
+        },
+        "sampled_at": {
+          "type": "string",
+          "required": true
+        },
+        "by_cpu": {
+          "type": "array",
+          "required": true
+        },
+        "by_cpu[]": {
+          "type": "object",
+          "required": true
+        },
+        "by_cpu[].rank": {
+          "type": "integer",
+          "required": true
+        },
+        "by_cpu[].pid": {
+          "type": "integer",
+          "required": true
+        },
+        "by_cpu[].name": {
+          "type": "string",
+          "required": true
+        },
+        "by_cpu[].cpu_pct": {
+          "type": "null|number",
+          "required": true
+        },
+        "by_cpu[].mem_bytes": {
+          "type": "integer|null",
+          "required": true
+        },
+        "by_memory": {
+          "type": "array",
+          "required": true
+        },
+        "by_memory[]": {
+          "type": "object",
+          "required": true
+        },
+        "by_memory[].rank": {
+          "type": "integer",
+          "required": true
+        },
+        "by_memory[].pid": {
+          "type": "integer",
+          "required": true
+        },
+        "by_memory[].name": {
+          "type": "string",
+          "required": true
+        },
+        "by_memory[].cpu_pct": {
+          "type": "null|number",
+          "required": true
+        },
+        "by_memory[].mem_bytes": {
+          "type": "integer|null",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "D6",
+      "method": "GET",
+      "path": "/api/v1/machines/{ip}/processes/inventory",
+      "auth": "session",
+      "roles": [
+        "admin",
+        "viewer"
+      ],
+      "request": {
+        "sort": {
+          "type": "enum:cpu_pct|mem_bytes|name|pid",
+          "required": false
+        },
+        "order": {
+          "type": "enum:asc|desc",
+          "required": false
+        },
+        "limit": {
+          "type": "integer",
+          "required": false
+        },
+        "cursor": {
+          "type": "string",
+          "required": false
+        }
+      },
+      "response": {
+        "machine_ip": {
+          "type": "string",
+          "required": true
+        },
+        "captured_at": {
+          "type": "string",
+          "required": true
+        },
+        "process_count": {
+          "type": "integer",
+          "required": true
+        },
+        "items": {
+          "type": "array",
+          "required": true
+        },
+        "items[]": {
+          "type": "object",
+          "required": true
+        },
+        "items[].pid": {
+          "type": "integer",
+          "required": true
+        },
+        "items[].name": {
+          "type": "string",
+          "required": true
+        },
+        "items[].cpu_pct": {
+          "type": "null|number",
+          "required": true
+        },
+        "items[].mem_bytes": {
+          "type": "integer|null",
+          "required": true
+        },
+        "items[].started_at": {
+          "type": "null|string",
+          "required": true
+        },
+        "next_cursor": {
+          "type": "null|string",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "D7",
+      "method": "GET",
+      "path": "/api/v1/alerts",
+      "auth": "session",
+      "roles": [
+        "admin",
+        "viewer"
+      ],
+      "request": {
+        "status": {
+          "type": "enum:acknowledged|active|cleared|open",
+          "required": false
+        },
+        "severity": {
+          "type": "enum:critical|warning",
+          "required": false
+        },
+        "rule_key": {
+          "type": "string",
+          "required": false
+        },
+        "limit": {
+          "type": "integer",
+          "required": false
+        },
+        "cursor": {
+          "type": "string",
+          "required": false
+        },
+        "machine_ip": {
+          "type": "string",
+          "required": false
+        }
+      },
+      "response": {
+        "items": {
+          "type": "array",
+          "required": true
+        },
+        "items[]": {
+          "type": "object",
+          "required": true
+        },
+        "items[].id": {
+          "type": "integer",
+          "required": true
+        },
+        "items[].machine_ip": {
+          "type": "string",
+          "required": true
+        },
+        "items[].rule_key": {
+          "type": "string",
+          "required": true
+        },
+        "items[].severity": {
+          "type": "enum:critical|warning",
+          "required": true
+        },
+        "items[].status": {
+          "type": "enum:acknowledged|cleared|open",
+          "required": true
+        },
+        "items[].opened_at": {
+          "type": "string",
+          "required": true
+        },
+        "items[].acknowledged_at": {
+          "type": "null|string",
+          "required": true
+        },
+        "items[].acknowledged_by": {
+          "type": "null|object",
+          "required": true
+        },
+        "items[].acknowledged_by.user_id": {
+          "type": "string",
+          "required": false
+        },
+        "items[].acknowledged_by.display_name": {
+          "type": "null|string",
+          "required": false
+        },
+        "items[].cleared_at": {
+          "type": "null|string",
+          "required": true
+        },
+        "items[].evidence": {
+          "type": "object",
+          "required": true
+        },
+        "next_cursor": {
+          "type": "null|string",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "D8",
+      "method": "GET",
+      "path": "/api/v1/machines/{ip}/alerts",
+      "auth": "session",
+      "roles": [
+        "admin",
+        "viewer"
+      ],
+      "request": {
+        "status": {
+          "type": "enum:acknowledged|active|cleared|open",
+          "required": false
+        },
+        "severity": {
+          "type": "enum:critical|warning",
+          "required": false
+        },
+        "rule_key": {
+          "type": "string",
+          "required": false
+        },
+        "limit": {
+          "type": "integer",
+          "required": false
+        },
+        "cursor": {
+          "type": "string",
+          "required": false
+        }
+      },
+      "response": {
+        "items": {
+          "type": "array",
+          "required": true
+        },
+        "items[]": {
+          "type": "object",
+          "required": true
+        },
+        "items[].id": {
+          "type": "integer",
+          "required": true
+        },
+        "items[].machine_ip": {
+          "type": "string",
+          "required": true
+        },
+        "items[].rule_key": {
+          "type": "string",
+          "required": true
+        },
+        "items[].severity": {
+          "type": "enum:critical|warning",
+          "required": true
+        },
+        "items[].status": {
+          "type": "enum:acknowledged|cleared|open",
+          "required": true
+        },
+        "items[].opened_at": {
+          "type": "string",
+          "required": true
+        },
+        "items[].acknowledged_at": {
+          "type": "null|string",
+          "required": true
+        },
+        "items[].acknowledged_by": {
+          "type": "null|object",
+          "required": true
+        },
+        "items[].acknowledged_by.user_id": {
+          "type": "string",
+          "required": false
+        },
+        "items[].acknowledged_by.display_name": {
+          "type": "null|string",
+          "required": false
+        },
+        "items[].cleared_at": {
+          "type": "null|string",
+          "required": true
+        },
+        "items[].evidence": {
+          "type": "object",
+          "required": true
+        },
+        "next_cursor": {
+          "type": "null|string",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "D9",
+      "method": "POST",
+      "path": "/api/v1/machines/{ip}/alerts/{alert_id}/acknowledge",
+      "auth": "session",
+      "roles": [
+        "admin"
+      ],
+      "request": {
+        "ip": {
+          "type": "string",
+          "required": true
+        },
+        "alert_id": {
+          "type": "integer",
+          "required": true
+        }
+      },
+      "response": {
+        "id": {
+          "type": "integer",
+          "required": true
+        },
+        "machine_ip": {
+          "type": "string",
+          "required": true
+        },
+        "rule_key": {
+          "type": "string",
+          "required": true
+        },
+        "severity": {
+          "type": "enum:critical|warning",
+          "required": true
+        },
+        "status": {
+          "type": "enum:acknowledged|cleared|open",
+          "required": true
+        },
+        "opened_at": {
+          "type": "string",
+          "required": true
+        },
+        "acknowledged_at": {
+          "type": "null|string",
+          "required": true
+        },
+        "acknowledged_by": {
+          "type": "null|object",
+          "required": true
+        },
+        "acknowledged_by.user_id": {
+          "type": "string",
+          "required": false
+        },
+        "acknowledged_by.display_name": {
+          "type": "null|string",
+          "required": false
+        },
+        "cleared_at": {
+          "type": "null|string",
+          "required": true
+        },
+        "evidence": {
+          "type": "object",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "D10",
+      "method": "GET",
+      "path": "/api/v1/recommendations",
+      "auth": "session",
+      "roles": [
+        "admin",
+        "viewer"
+      ],
+      "request": {
+        "alert_id": {
+          "type": "integer",
+          "required": false
+        },
+        "resolved": {
+          "type": "enum:false|true",
+          "required": false
+        },
+        "limit": {
+          "type": "integer",
+          "required": false
+        },
+        "cursor": {
+          "type": "string",
+          "required": false
+        },
+        "machine_ip": {
+          "type": "string",
+          "required": false
+        }
+      },
+      "response": {
+        "items": {
+          "type": "array",
+          "required": true
+        },
+        "items[]": {
+          "type": "object",
+          "required": true
+        },
+        "items[].id": {
+          "type": "integer",
+          "required": true
+        },
+        "items[].machine_ip": {
+          "type": "string",
+          "required": true
+        },
+        "items[].alert_id": {
+          "type": "integer|null",
+          "required": true
+        },
+        "items[].rule_key": {
+          "type": "string",
+          "required": true
+        },
+        "items[].title": {
+          "type": "string",
+          "required": true
+        },
+        "items[].detail": {
+          "type": "null|string",
+          "required": true
+        },
+        "items[].evidence": {
+          "type": "object",
+          "required": true
+        },
+        "items[].created_at": {
+          "type": "string",
+          "required": true
+        },
+        "items[].resolved_at": {
+          "type": "null|string",
+          "required": true
+        },
+        "next_cursor": {
+          "type": "null|string",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "D11",
+      "method": "GET",
+      "path": "/api/v1/machines/{ip}/recommendations",
+      "auth": "session",
+      "roles": [
+        "admin",
+        "viewer"
+      ],
+      "request": {
+        "alert_id": {
+          "type": "integer",
+          "required": false
+        },
+        "resolved": {
+          "type": "enum:false|true",
+          "required": false
+        },
+        "limit": {
+          "type": "integer",
+          "required": false
+        },
+        "cursor": {
+          "type": "string",
+          "required": false
+        }
+      },
+      "response": {
+        "items": {
+          "type": "array",
+          "required": true
+        },
+        "items[]": {
+          "type": "object",
+          "required": true
+        },
+        "items[].id": {
+          "type": "integer",
+          "required": true
+        },
+        "items[].machine_ip": {
+          "type": "string",
+          "required": true
+        },
+        "items[].alert_id": {
+          "type": "integer|null",
+          "required": true
+        },
+        "items[].rule_key": {
+          "type": "string",
+          "required": true
+        },
+        "items[].title": {
+          "type": "string",
+          "required": true
+        },
+        "items[].detail": {
+          "type": "null|string",
+          "required": true
+        },
+        "items[].evidence": {
+          "type": "object",
+          "required": true
+        },
+        "items[].created_at": {
+          "type": "string",
+          "required": true
+        },
+        "items[].resolved_at": {
+          "type": "null|string",
+          "required": true
+        },
+        "next_cursor": {
+          "type": "null|string",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "D12",
+      "method": "GET",
+      "path": "/api/v1/alert-rules",
+      "auth": "session",
+      "roles": [
+        "admin",
+        "viewer"
+      ],
+      "response": {
+        "items": {
+          "type": "array",
+          "required": true
+        },
+        "items[]": {
+          "type": "object",
+          "required": true
+        },
+        "items[].rule_key": {
+          "type": "string",
+          "required": true
+        },
+        "items[].metric": {
+          "type": "string",
+          "required": true
+        },
+        "items[].warning_threshold": {
+          "type": "null|number",
+          "required": true
+        },
+        "items[].critical_threshold": {
+          "type": "null|number",
+          "required": true
+        },
+        "items[].window_seconds": {
+          "type": "integer",
+          "required": true
+        },
+        "items[].clear_points": {
+          "type": "integer",
+          "required": true
+        },
+        "items[].cooldown_seconds": {
+          "type": "integer",
+          "required": true
+        },
+        "items[].enabled": {
+          "type": "boolean",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "D13",
+      "method": "GET",
+      "path": "/api/v1/me",
+      "auth": "session",
+      "roles": [
+        "admin",
+        "viewer"
+      ],
+      "response": {
+        "user_id": {
+          "type": "string",
+          "required": true
+        },
+        "role": {
+          "type": "enum:admin|viewer",
+          "required": true
+        },
+        "display_name": {
+          "type": "null|string",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "S1",
+      "method": "GET",
+      "path": "/api/v1/machines/{ip}/config",
+      "auth": "session",
+      "roles": [
+        "admin"
+      ],
+      "request": {
+        "ip": {
+          "type": "string",
+          "required": true
+        }
+      },
+      "response": {
+        "machine_ip": {
+          "type": "string",
+          "required": true
+        },
+        "overrides": {
+          "type": "object",
+          "required": true
+        },
+        "overrides.intervals_s": {
+          "type": "object",
+          "required": false
+        },
+        "overrides.intervals_s.cpu_mem": {
+          "type": "integer|null",
+          "required": false
+        },
+        "overrides.intervals_s.slow": {
+          "type": "integer|null",
+          "required": false
+        },
+        "overrides.intervals_s.device": {
+          "type": "integer|null",
+          "required": false
+        },
+        "overrides.intervals_s.batch": {
+          "type": "integer|null",
+          "required": false
+        },
+        "overrides.intervals_s.heartbeat": {
+          "type": "integer|null",
+          "required": false
+        },
+        "overrides.intervals_s.top_process": {
+          "type": "integer|null",
+          "required": false
+        },
+        "overrides.intervals_s.inventory": {
+          "type": "integer|null",
+          "required": false
+        },
+        "overrides.top_n": {
+          "type": "integer|null",
+          "required": false
+        },
+        "overrides.queue": {
+          "type": "object",
+          "required": false
+        },
+        "overrides.queue.max_bytes": {
+          "type": "integer|null",
+          "required": false
+        },
+        "overrides.queue.max_age_hours": {
+          "type": "integer|null",
+          "required": false
+        },
+        "overrides.network_interface_override": {
+          "type": "null|string",
+          "required": false
+        },
+        "effective": {
+          "type": "object",
+          "required": true
+        },
+        "effective.intervals_s": {
+          "type": "object",
+          "required": true
+        },
+        "effective.intervals_s.cpu_mem": {
+          "type": "integer",
+          "required": true
+        },
+        "effective.intervals_s.slow": {
+          "type": "integer",
+          "required": true
+        },
+        "effective.intervals_s.device": {
+          "type": "integer",
+          "required": true
+        },
+        "effective.intervals_s.batch": {
+          "type": "integer",
+          "required": true
+        },
+        "effective.intervals_s.heartbeat": {
+          "type": "integer",
+          "required": true
+        },
+        "effective.intervals_s.top_process": {
+          "type": "integer",
+          "required": true
+        },
+        "effective.intervals_s.inventory": {
+          "type": "integer",
+          "required": true
+        },
+        "effective.top_n": {
+          "type": "integer",
+          "required": true
+        },
+        "effective.queue": {
+          "type": "object",
+          "required": true
+        },
+        "effective.queue.max_bytes": {
+          "type": "integer",
+          "required": true
+        },
+        "effective.queue.max_age_hours": {
+          "type": "integer",
+          "required": true
+        },
+        "effective.network_interface_override": {
+          "type": "null|string",
+          "required": true
+        },
+        "effective_version": {
+          "type": "integer",
+          "required": true
+        },
+        "updated_at": {
+          "type": "null|string",
+          "required": true
+        },
+        "updated_by": {
+          "type": "null|object",
+          "required": true
+        },
+        "updated_by.user_id": {
+          "type": "string",
+          "required": false
+        },
+        "updated_by.display_name": {
+          "type": "null|string",
+          "required": false
+        }
+      }
+    },
+    {
+      "id": "S2",
+      "method": "PUT",
+      "path": "/api/v1/machines/{ip}/config",
+      "auth": "session",
+      "roles": [
+        "admin"
+      ],
+      "request": {
+        "intervals_s": {
+          "type": "object",
+          "required": false
+        },
+        "intervals_s.cpu_mem": {
+          "type": "integer|null",
+          "required": false
+        },
+        "intervals_s.slow": {
+          "type": "integer|null",
+          "required": false
+        },
+        "intervals_s.device": {
+          "type": "integer|null",
+          "required": false
+        },
+        "intervals_s.batch": {
+          "type": "integer|null",
+          "required": false
+        },
+        "intervals_s.heartbeat": {
+          "type": "integer|null",
+          "required": false
+        },
+        "intervals_s.top_process": {
+          "type": "integer|null",
+          "required": false
+        },
+        "intervals_s.inventory": {
+          "type": "integer|null",
+          "required": false
+        },
+        "top_n": {
+          "type": "integer|null",
+          "required": false
+        },
+        "queue": {
+          "type": "object",
+          "required": false
+        },
+        "queue.max_bytes": {
+          "type": "integer|null",
+          "required": false
+        },
+        "queue.max_age_hours": {
+          "type": "integer|null",
+          "required": false
+        },
+        "network_interface_override": {
+          "type": "null|string",
+          "required": false
+        }
+      },
+      "response": {
+        "machine_ip": {
+          "type": "string",
+          "required": true
+        },
+        "overrides": {
+          "type": "object",
+          "required": true
+        },
+        "overrides.intervals_s": {
+          "type": "object",
+          "required": false
+        },
+        "overrides.intervals_s.cpu_mem": {
+          "type": "integer|null",
+          "required": false
+        },
+        "overrides.intervals_s.slow": {
+          "type": "integer|null",
+          "required": false
+        },
+        "overrides.intervals_s.device": {
+          "type": "integer|null",
+          "required": false
+        },
+        "overrides.intervals_s.batch": {
+          "type": "integer|null",
+          "required": false
+        },
+        "overrides.intervals_s.heartbeat": {
+          "type": "integer|null",
+          "required": false
+        },
+        "overrides.intervals_s.top_process": {
+          "type": "integer|null",
+          "required": false
+        },
+        "overrides.intervals_s.inventory": {
+          "type": "integer|null",
+          "required": false
+        },
+        "overrides.top_n": {
+          "type": "integer|null",
+          "required": false
+        },
+        "overrides.queue": {
+          "type": "object",
+          "required": false
+        },
+        "overrides.queue.max_bytes": {
+          "type": "integer|null",
+          "required": false
+        },
+        "overrides.queue.max_age_hours": {
+          "type": "integer|null",
+          "required": false
+        },
+        "overrides.network_interface_override": {
+          "type": "null|string",
+          "required": false
+        },
+        "effective": {
+          "type": "object",
+          "required": true
+        },
+        "effective.intervals_s": {
+          "type": "object",
+          "required": true
+        },
+        "effective.intervals_s.cpu_mem": {
+          "type": "integer",
+          "required": true
+        },
+        "effective.intervals_s.slow": {
+          "type": "integer",
+          "required": true
+        },
+        "effective.intervals_s.device": {
+          "type": "integer",
+          "required": true
+        },
+        "effective.intervals_s.batch": {
+          "type": "integer",
+          "required": true
+        },
+        "effective.intervals_s.heartbeat": {
+          "type": "integer",
+          "required": true
+        },
+        "effective.intervals_s.top_process": {
+          "type": "integer",
+          "required": true
+        },
+        "effective.intervals_s.inventory": {
+          "type": "integer",
+          "required": true
+        },
+        "effective.top_n": {
+          "type": "integer",
+          "required": true
+        },
+        "effective.queue": {
+          "type": "object",
+          "required": true
+        },
+        "effective.queue.max_bytes": {
+          "type": "integer",
+          "required": true
+        },
+        "effective.queue.max_age_hours": {
+          "type": "integer",
+          "required": true
+        },
+        "effective.network_interface_override": {
+          "type": "null|string",
+          "required": true
+        },
+        "effective_version": {
+          "type": "integer",
+          "required": true
+        },
+        "updated_at": {
+          "type": "null|string",
+          "required": true
+        },
+        "updated_by": {
+          "type": "null|object",
+          "required": true
+        },
+        "updated_by.user_id": {
+          "type": "string",
+          "required": false
+        },
+        "updated_by.display_name": {
+          "type": "null|string",
+          "required": false
+        }
+      }
+    },
+    {
+      "id": "S3",
+      "method": "GET",
+      "path": "/api/v1/admin/config/defaults",
+      "auth": "session",
+      "roles": [
+        "admin"
+      ],
+      "response": {
+        "config": {
+          "type": "object",
+          "required": true
+        },
+        "config.intervals_s": {
+          "type": "object",
+          "required": true
+        },
+        "config.intervals_s.cpu_mem": {
+          "type": "integer",
+          "required": true
+        },
+        "config.intervals_s.slow": {
+          "type": "integer",
+          "required": true
+        },
+        "config.intervals_s.device": {
+          "type": "integer",
+          "required": true
+        },
+        "config.intervals_s.batch": {
+          "type": "integer",
+          "required": true
+        },
+        "config.intervals_s.heartbeat": {
+          "type": "integer",
+          "required": true
+        },
+        "config.intervals_s.top_process": {
+          "type": "integer",
+          "required": true
+        },
+        "config.intervals_s.inventory": {
+          "type": "integer",
+          "required": true
+        },
+        "config.top_n": {
+          "type": "integer",
+          "required": true
+        },
+        "config.queue": {
+          "type": "object",
+          "required": true
+        },
+        "config.queue.max_bytes": {
+          "type": "integer",
+          "required": true
+        },
+        "config.queue.max_age_hours": {
+          "type": "integer",
+          "required": true
+        },
+        "config.network_interface_override": {
+          "type": "null|string",
+          "required": true
+        },
+        "config_version": {
+          "type": "integer",
+          "required": true
+        },
+        "updated_at": {
+          "type": "null|string",
+          "required": true
+        },
+        "updated_by": {
+          "type": "null|object",
+          "required": true
+        },
+        "updated_by.user_id": {
+          "type": "string",
+          "required": false
+        },
+        "updated_by.display_name": {
+          "type": "null|string",
+          "required": false
+        }
+      }
+    },
+    {
+      "id": "S4",
+      "method": "PUT",
+      "path": "/api/v1/admin/config/defaults",
+      "auth": "session",
+      "roles": [
+        "admin"
+      ],
+      "request": {
+        "intervals_s": {
+          "type": "object",
+          "required": true
+        },
+        "intervals_s.cpu_mem": {
+          "type": "integer",
+          "required": true
+        },
+        "intervals_s.slow": {
+          "type": "integer",
+          "required": true
+        },
+        "intervals_s.device": {
+          "type": "integer",
+          "required": true
+        },
+        "intervals_s.batch": {
+          "type": "integer",
+          "required": true
+        },
+        "intervals_s.heartbeat": {
+          "type": "integer",
+          "required": true
+        },
+        "intervals_s.top_process": {
+          "type": "integer",
+          "required": true
+        },
+        "intervals_s.inventory": {
+          "type": "integer",
+          "required": true
+        },
+        "top_n": {
+          "type": "integer",
+          "required": true
+        },
+        "queue": {
+          "type": "object",
+          "required": true
+        },
+        "queue.max_bytes": {
+          "type": "integer",
+          "required": true
+        },
+        "queue.max_age_hours": {
+          "type": "integer",
+          "required": true
+        },
+        "network_interface_override": {
+          "type": "null|string",
+          "required": true
+        }
+      },
+      "response": {
+        "config": {
+          "type": "object",
+          "required": true
+        },
+        "config.intervals_s": {
+          "type": "object",
+          "required": true
+        },
+        "config.intervals_s.cpu_mem": {
+          "type": "integer",
+          "required": true
+        },
+        "config.intervals_s.slow": {
+          "type": "integer",
+          "required": true
+        },
+        "config.intervals_s.device": {
+          "type": "integer",
+          "required": true
+        },
+        "config.intervals_s.batch": {
+          "type": "integer",
+          "required": true
+        },
+        "config.intervals_s.heartbeat": {
+          "type": "integer",
+          "required": true
+        },
+        "config.intervals_s.top_process": {
+          "type": "integer",
+          "required": true
+        },
+        "config.intervals_s.inventory": {
+          "type": "integer",
+          "required": true
+        },
+        "config.top_n": {
+          "type": "integer",
+          "required": true
+        },
+        "config.queue": {
+          "type": "object",
+          "required": true
+        },
+        "config.queue.max_bytes": {
+          "type": "integer",
+          "required": true
+        },
+        "config.queue.max_age_hours": {
+          "type": "integer",
+          "required": true
+        },
+        "config.network_interface_override": {
+          "type": "null|string",
+          "required": true
+        },
+        "config_version": {
+          "type": "integer",
+          "required": true
+        },
+        "updated_at": {
+          "type": "null|string",
+          "required": true
+        },
+        "updated_by": {
+          "type": "null|object",
+          "required": true
+        },
+        "updated_by.user_id": {
+          "type": "string",
+          "required": false
+        },
+        "updated_by.display_name": {
+          "type": "null|string",
+          "required": false
+        }
+      }
+    },
+    {
+      "id": "S5",
+      "method": "PATCH",
+      "path": "/api/v1/alert-rules/{rule_key}",
+      "auth": "session",
+      "roles": [
+        "admin"
+      ],
+      "request": {
+        "warning_threshold": {
+          "type": "null|number",
+          "required": false
+        },
+        "critical_threshold": {
+          "type": "null|number",
+          "required": false
+        },
+        "window_seconds": {
+          "type": "integer",
+          "required": false
+        },
+        "clear_points": {
+          "type": "integer",
+          "required": false
+        },
+        "cooldown_seconds": {
+          "type": "integer",
+          "required": false
+        },
+        "enabled": {
+          "type": "boolean",
+          "required": false
+        }
+      },
+      "response": {
+        "rule_key": {
+          "type": "string",
+          "required": true
+        },
+        "metric": {
+          "type": "string",
+          "required": true
+        },
+        "warning_threshold": {
+          "type": "null|number",
+          "required": true
+        },
+        "critical_threshold": {
+          "type": "null|number",
+          "required": true
+        },
+        "window_seconds": {
+          "type": "integer",
+          "required": true
+        },
+        "clear_points": {
+          "type": "integer",
+          "required": true
+        },
+        "cooldown_seconds": {
+          "type": "integer",
+          "required": true
+        },
+        "enabled": {
+          "type": "boolean",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "M1",
+      "method": "POST",
+      "path": "/api/v1/admin/enrollment-tokens",
+      "auth": "session",
+      "roles": [
+        "admin"
+      ],
+      "request": {
+        "expires_in_hours": {
+          "type": "integer",
+          "required": false
+        },
+        "label": {
+          "type": "string",
+          "required": false
+        }
+      },
+      "response": {
+        "id": {
+          "type": "string",
+          "required": true
+        },
+        "token": {
+          "type": "string",
+          "required": true
+        },
+        "expires_at": {
+          "type": "string",
+          "required": true
+        },
+        "label": {
+          "type": "null|string",
+          "required": true
+        },
+        "created_at": {
+          "type": "string",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "M2",
+      "method": "GET",
+      "path": "/api/v1/admin/enrollment-tokens",
+      "auth": "session",
+      "roles": [
+        "admin"
+      ],
+      "request": {
+        "status": {
+          "type": "enum:expired|used|valid",
+          "required": false
+        },
+        "limit": {
+          "type": "integer",
+          "required": false
+        },
+        "cursor": {
+          "type": "string",
+          "required": false
+        }
+      },
+      "response": {
+        "items": {
+          "type": "array",
+          "required": true
+        },
+        "items[]": {
+          "type": "object",
+          "required": true
+        },
+        "items[].id": {
+          "type": "string",
+          "required": true
+        },
+        "items[].label": {
+          "type": "null|string",
+          "required": true
+        },
+        "items[].created_at": {
+          "type": "string",
+          "required": true
+        },
+        "items[].expires_at": {
+          "type": "string",
+          "required": true
+        },
+        "items[].used_at": {
+          "type": "null|string",
+          "required": true
+        },
+        "items[].used_by_agent_id": {
+          "type": "null|string",
+          "required": true
+        },
+        "items[].status": {
+          "type": "enum:expired|used|valid",
+          "required": true
+        },
+        "items[].created_by": {
+          "type": "object",
+          "required": true
+        },
+        "items[].created_by.user_id": {
+          "type": "string",
+          "required": true
+        },
+        "items[].created_by.display_name": {
+          "type": "null|string",
+          "required": true
+        },
+        "next_cursor": {
+          "type": "null|string",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "M3",
+      "method": "POST",
+      "path": "/api/v1/admin/enrollment-tokens/{id}/revoke",
+      "auth": "session",
+      "roles": [
+        "admin"
+      ],
+      "response": {
+        "id": {
+          "type": "string",
+          "required": true
+        },
+        "label": {
+          "type": "null|string",
+          "required": true
+        },
+        "created_at": {
+          "type": "string",
+          "required": true
+        },
+        "expires_at": {
+          "type": "string",
+          "required": true
+        },
+        "used_at": {
+          "type": "null|string",
+          "required": true
+        },
+        "used_by_agent_id": {
+          "type": "null|string",
+          "required": true
+        },
+        "status": {
+          "type": "enum:expired|used|valid",
+          "required": true
+        },
+        "created_by": {
+          "type": "object",
+          "required": true
+        },
+        "created_by.user_id": {
+          "type": "string",
+          "required": true
+        },
+        "created_by.display_name": {
+          "type": "null|string",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "M4",
+      "method": "GET",
+      "path": "/api/v1/admin/agents",
+      "auth": "session",
+      "roles": [
+        "admin"
+      ],
+      "request": {
+        "limit": {
+          "type": "integer",
+          "required": false
+        },
+        "cursor": {
+          "type": "string",
+          "required": false
+        }
+      },
+      "response": {
+        "items": {
+          "type": "array",
+          "required": true
+        },
+        "items[]": {
+          "type": "object",
+          "required": true
+        },
+        "items[].agent_id": {
+          "type": "string",
+          "required": true
+        },
+        "items[].status": {
+          "type": "enum:active|revoked",
+          "required": true
+        },
+        "items[].enrolled_at": {
+          "type": "string",
+          "required": true
+        },
+        "items[].credential_rotated_at": {
+          "type": "null|string",
+          "required": true
+        },
+        "items[].revoked_at": {
+          "type": "null|string",
+          "required": true
+        },
+        "items[].agent_version": {
+          "type": "null|string",
+          "required": true
+        },
+        "items[].last_seen_at": {
+          "type": "null|string",
+          "required": true
+        },
+        "items[].machine_ip": {
+          "type": "null|string",
+          "required": true
+        },
+        "next_cursor": {
+          "type": "null|string",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "M5",
+      "method": "POST",
+      "path": "/api/v1/machines/{ip}/agent/revoke",
+      "auth": "session",
+      "roles": [
+        "admin"
+      ],
+      "response": {
+        "agent_id": {
+          "type": "string",
+          "required": true
+        },
+        "status": {
+          "type": "const:\"revoked\"",
+          "required": true
+        },
+        "revoked_at": {
+          "type": "string",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "M6",
+      "method": "POST",
+      "path": "/api/v1/machines/{ip}/agent/rotate-credential",
+      "auth": "session",
+      "roles": [
+        "admin"
+      ],
+      "response": {
+        "agent_id": {
+          "type": "string",
+          "required": true
+        },
+        "credential": {
+          "type": "string",
+          "required": true
+        },
+        "credential_rotated_at": {
+          "type": "string",
+          "required": true
+        }
+      }
+    }
+  ]
+}
