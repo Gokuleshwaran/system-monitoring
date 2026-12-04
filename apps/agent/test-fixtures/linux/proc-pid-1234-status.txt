@@ -1,0 +1,8 @@
+Name:	example-service
+Umask:	0022
+State:	S (sleeping)
+Pid:	1234
+Uid:	1000	1000	1000	1000
+VmPeak:	  120000 kB
+VmRSS:	   10240 kB
+Threads:	4

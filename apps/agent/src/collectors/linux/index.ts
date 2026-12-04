@@ -11,8 +11,12 @@ import {
   createNicsCollector,
   createVolumesCollector,
 } from './disk-network.js';
+import {
+  createProcessInventoryCollector,
+  createTopProcessesCollector,
+} from './processes.js';
 
-/** The Linux adapter. Processes (E4-14) are added by their story. */
+/** The Linux adapter. */
 export function createLinuxAdapter(): PlatformAdapter {
   const gpu = createNvidiaCollector();
   return {
@@ -26,6 +30,8 @@ export function createLinuxAdapter(): PlatformAdapter {
       createVolumesCollector(),
       createNicsCollector(),
       gpu,
+      createTopProcessesCollector(),
+      createProcessInventoryCollector(),
     ],
     close: () => gpu.stop(),
   };

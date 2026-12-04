@@ -49,6 +49,18 @@ describe('agent source scan', () => {
     expect(offenders.map(name)).toEqual([]);
   });
 
+  it('never reads process command lines, environments, owners or paths (E4-14, E4-15)', () => {
+    const forbidden =
+      /\/(?:cmdline|environ|cwd|exe|maps|root)\b|\b(?:CommandLine|ExecutablePath|UserName|GetOwner|Environment)\b/;
+    const comment = /^\s*(?:\/\/|\*|\/\*)/;
+    const offenders = files.filter((file) =>
+      readFileSync(file, 'utf8')
+        .split('\n')
+        .some((line) => !comment.test(line) && forbidden.test(line)),
+    );
+    expect(offenders.map(name)).toEqual([]);
+  });
+
   it('never enables a shell and never calls exec or execSync', () => {
     const offenders = files.filter((file) => {
       const text = readFileSync(file, 'utf8');

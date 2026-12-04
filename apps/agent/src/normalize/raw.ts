@@ -60,3 +60,17 @@ export interface RawGpu {
   readonly driverVersion?: string | null;
   readonly devices: readonly RawGpuDevice[];
 }
+
+/**
+ * One process as a collector sees it (E4-14, E4-15). Only these fields exist, so a command line, environment,
+ * user name or path cannot be carried by the type. CPU time is cumulative.
+ */
+export interface RawProcess {
+  readonly pid: number;
+  readonly name: string;
+  /** Cumulative CPU time (user + system) in seconds, or null when the host does not report it. */
+  readonly cpuSeconds: number | null;
+  readonly memBytes: number | null;
+  /** Process start, UTC milliseconds. Together with the pid it identifies the process (pids are reused). */
+  readonly startedAtMs: number | null;
+}
