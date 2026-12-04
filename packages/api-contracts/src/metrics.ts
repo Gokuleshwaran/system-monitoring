@@ -207,6 +207,9 @@ export function sampleTimeErrors(
   batch: Pick<MetricsBatch, 'fast' | 'slow' | 'devices'>,
   now: Date,
 ): SampleTimeError[] {
+  // An invalid clock would make every comparison false and silently accept all samples.
+  if (Number.isNaN(now.getTime()))
+    throw new RangeError('now is not a valid date');
   const latest = now.getTime() + MAX_SAMPLE_FUTURE_SKEW_SECONDS * 1000;
   const earliest = now.getTime() - MAX_SAMPLE_AGE_SECONDS * 1000;
   const errors: SampleTimeError[] = [];

@@ -316,6 +316,34 @@ describe('A3 metrics contract', () => {
     );
   });
 
+  it('rejects an unknown device kind', () => {
+    const result = parseMetricsBatch(
+      batch({
+        fast: [],
+        devices: [
+          { sample_time: fastSample(0).sample_time, kind: 'cpu', device: 'x' },
+        ],
+      }),
+      NOW,
+    );
+    expect(!result.ok && result.code).toBe('validation_failed');
+    expect(!result.ok && result.errors[0]?.path).toBe('devices[0].kind');
+  });
+
+  it('does not echo submitted values in field errors', () => {
+    const result = parseMetricsBatch(
+      batch({ fast: [fastSample(0, { cpu_pct: 987654.321 })] }),
+      NOW,
+    );
+    expect(JSON.stringify(result)).not.toContain('987654');
+  });
+
+  it('throws on an invalid clock instead of accepting every sample', () => {
+    expect(() => parseMetricsBatch(batch(), new Date('nope'))).toThrow(
+      RangeError,
+    );
+  });
+
   it('rejects a non-object body', () => {
     expect(parseMetricsBatch(null, NOW).ok).toBe(false);
     expect(parseMetricsBatch('x', NOW).ok).toBe(false);
