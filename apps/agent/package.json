@@ -5,6 +5,7 @@
   "type": "module",
   "dependencies": {
     "@smd/api-contracts": "workspace:*",
+    "@smd/shared-types": "workspace:*",
     "@smd/validation": "workspace:*",
     "zod": "^4.6.7"
   },

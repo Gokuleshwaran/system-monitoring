@@ -1,4 +1,7 @@
+import { networkInterfaces } from 'node:os';
+import { loadAgentConfigOrExit } from './config/agent-config.js';
 import { loadEnv } from './config/env.js';
+import { resolveInterfaceOverride } from './config/interface-override.js';
 import type { Logger } from './logging/types.js';
 import { installShutdownHandlers } from './lifecycle/signals.js';
 import { startAgent } from './lifecycle/start.js';
@@ -30,6 +33,19 @@ export function main(): void {
   const env = loadEnv();
   stderrLogger.log('info', 'lifecycle', 'Configuration loaded', {
     logLevel: env.LOG_LEVEL,
+  });
+
+  // Defaults, then the optional config file, then the environment; exits non-zero on any invalid value.
+  const { config } = loadAgentConfigOrExit();
+  const interfaceName = resolveInterfaceOverride(
+    config.network_interface_override,
+    networkInterfaces(),
+    (message) => stderrLogger.log('warn', 'config', message),
+  );
+  stderrLogger.log('info', 'config', 'Agent configuration ready', {
+    intervals_s: config.intervals_s,
+    top_n: config.top_n,
+    networkInterfaceOverride: interfaceName,
   });
 
   // Keeps the process alive until the scheduler (E4-5) owns the timers; it is stopped on shutdown.
