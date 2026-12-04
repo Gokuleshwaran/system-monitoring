@@ -1,6 +1,7 @@
 // The collector interface every platform adapter implements (E4-2). A collector returns either a value or an
 // explicit "unavailable" result: it never returns 0 for something it could not read (CLAUDE.md section 7).
 // Collector code must not import transport or queue modules (enforced by a test and by ESLint).
+import type { PowerShellHost } from './windows/powershell-host.js';
 
 /** Why a metric has no value. `null` in the sample plus this reason becomes the capability the API shows. */
 export type UnavailableReason = 'unsupported' | 'permission_denied' | 'error';
@@ -44,4 +45,6 @@ export type SupportedPlatform = 'linux' | 'windows';
 export interface PlatformAdapter {
   readonly platform: SupportedPlatform;
   readonly collectors: readonly Collector[];
+  /** Windows only: the shared persistent PowerShell host (also used for the default-route query). */
+  readonly powershell?: PowerShellHost;
 }

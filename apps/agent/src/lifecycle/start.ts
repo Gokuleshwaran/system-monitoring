@@ -19,6 +19,9 @@ export function startAgent(options: StartOptions): Agent {
   assertNodeVersion(options.nodeVersion);
   const platform = selectPlatform(options.platform);
   const agent = new Agent(loadAdapter(platform), options.logger);
+  // The PowerShell host (Windows) is stopped with the agent.
+  const host = agent.adapter.powershell;
+  if (host) agent.onStop(() => host.close());
   options.logger.log('info', 'lifecycle', 'Agent started', {
     platform,
     collectors: agent.collectors.map((collector) => collector.id),

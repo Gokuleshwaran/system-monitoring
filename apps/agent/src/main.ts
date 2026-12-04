@@ -6,6 +6,8 @@ import { buildDiagnostics } from './diagnostics.js';
 import { installShutdownHandlers } from './lifecycle/signals.js';
 import { startAgent } from './lifecycle/start.js';
 import { createAgentLogger } from './logging/index.js';
+import { PrimaryIpWatcher, detectPrimaryIp } from './network/primary-ip.js';
+import { createPrimaryIpSources } from './network/sources.js';
 import { createCollectorTasks } from './scheduler/collector-tasks.js';
 import { Scheduler } from './scheduler/scheduler.js';
 
@@ -45,23 +47,38 @@ export async function main(
   // Defaults, then the optional config file, then the environment; exits non-zero on any invalid value.
   const { config, fileLoaded } = loadAgentConfigOrExit();
 
-  if (diagnosticsOnly) {
-    const report = await buildDiagnostics({
-      agent,
-      config,
-      configFileLoaded: fileLoaded,
-    });
-    process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
-    return;
-  }
-
-  // Fails fast (exit code 1) if the environment is invalid.
-  const env = loadEnv();
   const interfaceName = resolveInterfaceOverride(
     config.network_interface_override,
     networkInterfaces(),
     (message) => logger.log('warn', 'config', message),
   );
+  const primaryIpSources = createPrimaryIpSources(agent.adapter.platform, {
+    host: agent.adapter.powershell,
+    overrideInterface: interfaceName,
+  });
+
+  if (diagnosticsOnly) {
+    const detected = await detectPrimaryIp(primaryIpSources);
+    const report = await buildDiagnostics({
+      agent,
+      config,
+      configFileLoaded: fileLoaded,
+      primaryIp: detected.ok
+        ? {
+            status: 'detected',
+            ipv4: detected.ipv4,
+            interface: detected.interface,
+          }
+        : { status: 'not_detected', reason: detected.reason },
+    });
+    process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+    // Stops the PowerShell host (Windows), which would otherwise keep the process alive.
+    await agent.stop();
+    return;
+  }
+
+  // Fails fast (exit code 1) if the environment is invalid.
+  const env = loadEnv();
   logger.log('info', 'config', 'Agent configuration ready', {
     intervals_s: config.intervals_s,
     top_n: config.top_n,
@@ -88,8 +105,14 @@ export async function main(
   scheduler.start();
   agent.onStop(() => scheduler.stop());
 
-  // Keeps the process alive when no collector is registered yet; the heartbeat loop (E5) replaces it.
-  const keepAlive = setInterval(() => undefined, 60_000);
+  // Re-checks the primary IPv4 every heartbeat interval and keeps the process alive; the heartbeat loop (E5)
+  // takes over both. A change is logged here; the API-side handling of a new address is E5/E6.
+  const watcher = new PrimaryIpWatcher(primaryIpSources, logger);
+  await watcher.check();
+  const keepAlive = setInterval(
+    () => void watcher.check(),
+    config.intervals_s.heartbeat * 1000,
+  );
   agent.onStop(() => clearInterval(keepAlive));
   agent.onStop(() => logger.close());
   installShutdownHandlers(agent, logger);
