@@ -1,0 +1,253 @@
+// The HTTPS client of the agent (E5-4). Built on `node:https` (no dependency): the global `fetch` cannot take
+// a custom CA without importing `undici`, and decision P approved no new dependency. HTTPS only, certificate
+// and hostname validation always on, TLS 1.2 or newer, redirects never followed (the credential must not
+// follow one), timeouts, a capped response, a request id per call, and every outcome classified for the
+// delivery loop. The credential comes through the `CredentialProvider` interface and is used once per call,
+// only to build the Authorization header; it is never logged or part of any outcome.
+import { randomUUID } from 'node:crypto';
+import https from 'node:https';
+import type { IncomingMessage } from 'node:http';
+import { PROBLEM_CONTENT_TYPE, REQUEST_ID_HEADER } from '@smd/api-contracts';
+import type { z } from 'zod';
+import { classifyFailure } from './classify.js';
+import type { RetryReason, TransportOutcome } from './classify.js';
+import type { CredentialProvider } from './credentials.js';
+import { parseServerUrl } from './server-url.js';
+
+export const DEFAULT_CONNECT_TIMEOUT_MS = 10_000;
+export const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
+/** A response larger than this is not an acknowledgement of ours (they are a few hundred bytes). */
+export const MAX_RESPONSE_BYTES = 1024 * 1024;
+
+export interface TransportClientOptions {
+  readonly serverUrl: string;
+  readonly credentials: CredentialProvider;
+  /** Trust anchors (PEM), from `loadTrustedCertificates`. */
+  readonly ca: readonly string[];
+  readonly agentVersion: string;
+  readonly connectTimeoutMs?: number;
+  readonly requestTimeoutMs?: number;
+  readonly newRequestId?: () => string;
+}
+
+export interface PostOptions {
+  /** Overrides the generated request id (the delivery loop reuses none: every attempt is a new request). */
+  readonly requestId?: string;
+}
+
+interface RawResponse {
+  readonly status: number;
+  readonly retryAfter: string | undefined;
+  readonly contentType: string | undefined;
+  readonly text: string;
+}
+
+class TransportFailure extends Error {
+  constructor(readonly reason: RetryReason) {
+    super(reason);
+  }
+}
+
+const TLS_ERROR_CODES = new Set([
+  'DEPTH_ZERO_SELF_SIGNED_CERT',
+  'SELF_SIGNED_CERT_IN_CHAIN',
+  'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+  'UNABLE_TO_GET_ISSUER_CERT',
+  'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
+  'CERT_HAS_EXPIRED',
+  'CERT_NOT_YET_VALID',
+  'CERT_REVOKED',
+  'ERR_TLS_CERT_ALTNAME_INVALID',
+  'HOSTNAME_MISMATCH',
+  'ERR_SSL_WRONG_VERSION_NUMBER',
+  'ERR_SSL_PROTOCOL_VERSION',
+]);
+
+function failureReason(error: unknown): RetryReason {
+  if (error instanceof TransportFailure) return error.reason;
+  const code = (error as { code?: unknown } | null)?.code;
+  if (typeof code === 'string') {
+    if (TLS_ERROR_CODES.has(code) || code.startsWith('ERR_SSL')) return 'tls';
+    if (code === 'ETIMEDOUT' || code === 'ESOCKETTIMEDOUT') return 'timeout';
+  }
+  return 'network';
+}
+
+export class TransportClient {
+  private readonly base: URL;
+  private readonly agent: https.Agent;
+  private readonly connectTimeoutMs: number;
+  private readonly requestTimeoutMs: number;
+  private readonly newRequestId: () => string;
+
+  constructor(private readonly options: TransportClientOptions) {
+    this.base = parseServerUrl(options.serverUrl);
+    this.connectTimeoutMs =
+      options.connectTimeoutMs ?? DEFAULT_CONNECT_TIMEOUT_MS;
+    this.requestTimeoutMs =
+      options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
+    this.newRequestId = options.newRequestId ?? randomUUID;
+    this.agent = new https.Agent({
+      keepAlive: true,
+      maxSockets: 1,
+      ca: [...options.ca],
+      minVersion: 'TLSv1.2',
+      rejectUnauthorized: true,
+    });
+  }
+
+  /** Closes idle connections. Safe to call twice. */
+  close(): void {
+    this.agent.destroy();
+  }
+
+  /**
+   * POSTs a JSON body and classifies the answer. `schema` validates the success body: a 2xx whose body does
+   * not match is `bad_response` (retried; the API answers a repeated `batch_id` with `already_accepted`),
+   * so a batch is only ever acknowledged on a body the agent understood.
+   */
+  async post<T>(
+    path: string,
+    bodyText: string,
+    schema: z.ZodType<T>,
+    options: PostOptions = {},
+  ): Promise<TransportOutcome<T>> {
+    const requestId = options.requestId ?? this.newRequestId();
+    const credentials = this.options.credentials.get();
+    if (credentials === null) {
+      return { kind: 'paused', reason: 'credential_missing', requestId };
+    }
+
+    let response: RawResponse;
+    try {
+      response = await this.send(
+        path,
+        bodyText,
+        requestId,
+        credentials.agentId,
+        credentials.secret.reveal(),
+      );
+    } catch (error) {
+      return { kind: 'retry', reason: failureReason(error), requestId };
+    }
+
+    let json: unknown;
+    try {
+      json =
+        response.text === ''
+          ? undefined
+          : (JSON.parse(response.text) as unknown);
+    } catch {
+      json = undefined;
+    }
+
+    if (response.status >= 200 && response.status < 300) {
+      const parsed = schema.safeParse(json);
+      return parsed.success
+        ? {
+            kind: 'success',
+            status: response.status,
+            data: parsed.data,
+            requestId,
+          }
+        : {
+            kind: 'retry',
+            reason: 'bad_response',
+            requestId,
+            status: response.status,
+          };
+    }
+    return classifyFailure({
+      status: response.status,
+      retryAfterHeader: response.retryAfter,
+      json,
+      requestId,
+    });
+  }
+
+  private send(
+    path: string,
+    bodyText: string,
+    requestId: string,
+    agentId: string,
+    secret: string,
+  ): Promise<RawResponse> {
+    const body = Buffer.from(bodyText, 'utf8');
+    const url = new URL(path, this.base);
+    return new Promise<RawResponse>((resolve, reject) => {
+      let settled = false;
+      const finish = (action: () => void): void => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(totalTimer);
+        clearTimeout(connectTimer);
+        action();
+      };
+      const request = https.request(
+        {
+          agent: this.agent,
+          method: 'POST',
+          hostname: url.hostname,
+          port: url.port === '' ? 443 : Number(url.port),
+          path: url.pathname,
+          headers: {
+            Authorization: `Bearer ${secret}`,
+            'X-Agent-Id': agentId,
+            [REQUEST_ID_HEADER]: requestId,
+            'Content-Type': 'application/json',
+            'Content-Length': body.length,
+            Accept: `application/json, ${PROBLEM_CONTENT_TYPE}`,
+            'User-Agent': `smd-agent/${this.options.agentVersion}`,
+          },
+        },
+        (res: IncomingMessage) => {
+          // A redirect is never followed: answer with its status and stop reading.
+          const chunks: Buffer[] = [];
+          let size = 0;
+          res.on('data', (chunk: Buffer) => {
+            size += chunk.length;
+            if (size > MAX_RESPONSE_BYTES) {
+              res.destroy();
+              finish(() => reject(new TransportFailure('bad_response')));
+              return;
+            }
+            chunks.push(chunk);
+          });
+          res.on('end', () =>
+            finish(() =>
+              resolve({
+                status: res.statusCode ?? 0,
+                retryAfter: firstHeader(res.headers['retry-after']),
+                contentType: firstHeader(res.headers['content-type']),
+                text: Buffer.concat(chunks).toString('utf8'),
+              }),
+            ),
+          );
+          res.on('error', (error) => finish(() => reject(error)));
+          res.on('aborted', () =>
+            finish(() => reject(new TransportFailure('network'))),
+          );
+        },
+      );
+      const totalTimer = setTimeout(() => {
+        request.destroy();
+        finish(() => reject(new TransportFailure('timeout')));
+      }, this.requestTimeoutMs);
+      const connectTimer = setTimeout(() => {
+        request.destroy();
+        finish(() => reject(new TransportFailure('timeout')));
+      }, this.connectTimeoutMs);
+      request.on('socket', (socket) => {
+        // A reused keep-alive socket is already connected; a new one has until the TLS handshake finishes.
+        if (!socket.connecting) clearTimeout(connectTimer);
+        else socket.once('secureConnect', () => clearTimeout(connectTimer));
+      });
+      request.on('error', (error) => finish(() => reject(error)));
+      request.end(body);
+    });
+  }
+}
+
+function firstHeader(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
