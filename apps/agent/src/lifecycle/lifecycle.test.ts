@@ -4,7 +4,7 @@ import type { Collector } from '../collectors/types.js';
 import { ok } from '../collectors/types.js';
 import type { LogFields, LogLevel, Logger } from '../logging/types.js';
 import { Agent } from './agent.js';
-import { MIN_NODE_MAJOR, assertNodeVersion } from './node-version.js';
+import { MIN_NODE_VERSION, assertNodeVersion } from './node-version.js';
 import { UnsupportedPlatformError, selectPlatform } from './platform.js';
 import { installShutdownHandlers } from './signals.js';
 import { startAgent } from './start.js';
@@ -66,14 +66,20 @@ describe('platform selection (AC1)', () => {
 });
 
 describe('Node.js version (AC5)', () => {
-  it('accepts the minimum major and newer', () => {
-    expect(() => assertNodeVersion(`${MIN_NODE_MAJOR}.0.0`)).not.toThrow();
+  it('accepts the minimum version and newer', () => {
+    expect(() => assertNodeVersion(`${MIN_NODE_VERSION}.0`)).not.toThrow();
+    expect(() => assertNodeVersion('22.21.3')).not.toThrow();
     expect(() => assertNodeVersion('24.1.0')).not.toThrow();
+  });
+
+  it('rejects Node 22 before 22.15 (no system certificates, node:sqlite behind a flag)', () => {
+    expect(() => assertNodeVersion('22.14.9')).toThrow(/22\.15 or newer/);
+    expect(() => assertNodeVersion('22.0.0')).toThrow(/not supported/);
   });
 
   it('rejects an older version with a clear message', () => {
     expect(() => assertNodeVersion('20.11.1')).toThrow(
-      /Node\.js 20\.11\.1 is not supported.*22 or newer/,
+      /Node\.js 20\.11\.1 is not supported.*22\.15 or newer/,
     );
   });
 
