@@ -55,6 +55,8 @@ export interface HeartbeatDeps {
   readonly agentVersion: string;
   readonly logger: Logger;
   readonly now?: () => Date;
+  /** Aborted at shutdown to abandon a heartbeat in flight. */
+  readonly signal?: AbortSignal;
   /** Process uptime in seconds. */
   readonly uptimeSeconds?: () => number;
   readonly random?: () => number;
@@ -146,6 +148,7 @@ export class HeartbeatSender {
       heartbeatContract.path,
       JSON.stringify(request),
       heartbeatResponseSchema,
+      deps.signal === undefined ? {} : { signal: deps.signal },
     );
     switch (outcome.kind) {
       case 'success': {

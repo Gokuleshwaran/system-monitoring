@@ -33,6 +33,8 @@ export interface TransportClientOptions {
 export interface PostOptions {
   /** Overrides the generated request id (the delivery loop reuses none: every attempt is a new request). */
   readonly requestId?: string;
+  /** Abandons the request (at shutdown): the outcome is a retryable `network` failure, nothing is lost. */
+  readonly signal?: AbortSignal;
 }
 
 interface RawResponse {
@@ -174,6 +176,7 @@ export class TransportClient implements Poster {
         requestId,
         credentials.agentId,
         credentials.secret.reveal(),
+        options.signal,
       );
     } catch (error) {
       return { kind: 'retry', reason: failureReason(error), requestId };
@@ -196,6 +199,7 @@ export class TransportClient implements Poster {
     requestId: string,
     agentId: string,
     secret: string,
+    signal?: AbortSignal,
   ): Promise<RawResponse> {
     const body = Buffer.from(bodyText, 'utf8');
     const url = new URL(path, this.base);
@@ -269,6 +273,18 @@ export class TransportClient implements Poster {
         else socket.once('secureConnect', () => clearTimeout(connectTimer));
       });
       request.on('error', (error) => finish(() => reject(error)));
+      const onAbort = (): void => {
+        request.destroy();
+        finish(() => reject(new TransportFailure('network')));
+      };
+      if (signal?.aborted === true) {
+        onAbort();
+        return;
+      }
+      signal?.addEventListener('abort', onAbort, { once: true });
+      request.once('close', () =>
+        signal?.removeEventListener('abort', onAbort),
+      );
       request.end(body);
     });
   }

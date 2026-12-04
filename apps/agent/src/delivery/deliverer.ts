@@ -62,6 +62,8 @@ export interface DelivererDeps {
   readonly getIp: () => string | null;
   readonly logger: Logger;
   readonly now?: () => Date;
+  /** Aborted at shutdown to abandon the request in flight (the batch stays queued). */
+  readonly signal?: AbortSignal;
 }
 
 export interface DeliveryCounters {
@@ -122,6 +124,7 @@ export class Deliverer {
       request.path,
       request.bodyText,
       ACK_SCHEMAS[stream],
+      this.deps.signal === undefined ? {} : { signal: this.deps.signal },
     );
 
     switch (outcome.kind) {

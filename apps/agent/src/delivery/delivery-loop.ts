@@ -238,11 +238,45 @@ export class DeliveryLoop {
     }
   }
 
-  /** Stops ticking and waits for the cycle in progress. */
-  async stop(): Promise<void> {
+  /** The credential was revoked (reported by the heartbeat too): stop sending until `resume()`. */
+  revoke(): void {
+    if (this.state === 'stopped' || this.state === 'revoked') return;
+    this.state = 'revoked';
+    this.deps.logger.log(
+      'error',
+      'delivery',
+      'The credential was revoked; sending has stopped',
+      {},
+    );
+  }
+
+  /**
+   * Stops ticking and lets the request in flight finish. When it has not finished after `deadlineMs`,
+   * `abandon` is called (it aborts the request); the batch stays queued and is sent again at the next start.
+   */
+  async stop(
+    options: { deadlineMs?: number; abandon?: () => void } = {},
+  ): Promise<void> {
     this.state = 'stopped';
     if (this.timer !== undefined) clearTimeout(this.timer);
     this.timer = undefined;
-    await this.current;
+    const deadline = options.deadlineMs;
+    if (deadline === undefined) {
+      await this.current;
+      return;
+    }
+    let timer: NodeJS.Timeout | undefined;
+    const expired = new Promise<'late'>((resolve) => {
+      timer = setTimeout(() => resolve('late'), deadline);
+    });
+    const outcome = await Promise.race([
+      this.current.then(() => 'done' as const),
+      expired,
+    ]);
+    clearTimeout(timer);
+    if (outcome === 'late') {
+      options.abandon?.();
+      await this.current;
+    }
   }
 }
