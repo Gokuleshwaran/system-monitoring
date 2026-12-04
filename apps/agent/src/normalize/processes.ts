@@ -92,12 +92,13 @@ export class ProcessNormalizer {
     sampleTime: Date,
     result: CollectorResult<readonly RawProcess[]>,
     topN: number,
+    monotonicMs?: number,
   ): TopSnapshot | undefined {
     if (result.status !== 'ok') return undefined;
     const at = sampleTime.getTime();
     if (Number.isNaN(at)) return undefined;
     const limit = Math.max(1, Math.min(topN, MAX_TOP_LIST_ENTRIES));
-    const entries = this.entries(result.value, at);
+    const entries = this.entries(result.value, monotonicMs ?? at);
     const toTop = (e: Entry) => ({
       pid: e.pid,
       name: e.name,
@@ -144,11 +145,12 @@ export class ProcessNormalizer {
   inventory(
     capturedAt: Date,
     result: CollectorResult<readonly RawProcess[]>,
+    monotonicMs?: number,
   ): InventoryProcess[] | undefined {
     if (result.status !== 'ok') return undefined;
     const at = capturedAt.getTime();
     if (Number.isNaN(at)) return undefined;
-    let entries = this.entries(result.value, at);
+    let entries = this.entries(result.value, monotonicMs ?? at);
     if (entries.length > MAX_INVENTORY_PROCESSES) {
       this.dropped += entries.length - MAX_INVENTORY_PROCESSES;
       this.logger.log(

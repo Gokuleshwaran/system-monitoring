@@ -105,7 +105,12 @@ export async function detectPrimaryIp(
     }
     if (name === null) return { ok: false, reason: 'no default route' };
   }
-  const ipv4 = pickIpv4(name, sources.interfaces());
+  let ipv4: string | null;
+  try {
+    ipv4 = pickIpv4(name, sources.interfaces());
+  } catch {
+    return { ok: false, reason: 'interface addresses could not be read' };
+  }
   if (ipv4 === null) {
     return { ok: false, reason: 'the interface has no usable IPv4 address' };
   }

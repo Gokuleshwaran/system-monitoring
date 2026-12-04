@@ -152,7 +152,11 @@ export class SampleAssembler {
     const memory = this.need<RawMemory>(group, 'memory');
     this.capabilities.recordCpu(cpu);
     this.capabilities.record('memory', memory);
-    const sample = this.normalizer.fast(group.sampleTime, { cpu, memory });
+    const sample = this.normalizer.fast(
+      group.sampleTime,
+      { cpu, memory },
+      group.monotonicMs,
+    );
     if (sample) this.options.emit({ kind: 'fast', sample });
   }
 
@@ -164,12 +168,11 @@ export class SampleAssembler {
     this.capabilities.record('disk', diskIo);
     this.capabilities.record('network', net);
     this.latestGpu = gpu;
-    const sample = this.normalizer.slow(group.sampleTime, {
-      gpu,
-      diskIo,
-      volumes: this.latestVolumes,
-      net,
-    });
+    const sample = this.normalizer.slow(
+      group.sampleTime,
+      { gpu, diskIo, volumes: this.latestVolumes, net },
+      group.monotonicMs,
+    );
     if (sample) this.options.emit({ kind: 'slow', sample });
   }
 
@@ -179,11 +182,11 @@ export class SampleAssembler {
     this.capabilities.record('disk', volumes);
     this.capabilities.record('network', nics);
     this.latestVolumes = volumes;
-    const samples = this.normalizer.devices(group.sampleTime, {
-      volumes,
-      nics,
-      gpus: this.latestGpu,
-    });
+    const samples = this.normalizer.devices(
+      group.sampleTime,
+      { volumes, nics, gpus: this.latestGpu },
+      group.monotonicMs,
+    );
     if (samples.length > 0) this.options.emit({ kind: 'devices', samples });
   }
 
@@ -194,13 +197,18 @@ export class SampleAssembler {
       group.sampleTime,
       list,
       this.options.getTopN(),
+      group.monotonicMs,
     );
     if (snapshot) this.options.emit({ kind: 'top', snapshot });
   }
 
   private inventory(group: GroupResult): void {
     const list = this.need<readonly RawProcess[]>(group, 'processes_inventory');
-    const processes = this.inventoryProcesses.inventory(group.sampleTime, list);
+    const processes = this.inventoryProcesses.inventory(
+      group.sampleTime,
+      list,
+      group.monotonicMs,
+    );
     if (processes) {
       this.options.emit({
         kind: 'inventory',

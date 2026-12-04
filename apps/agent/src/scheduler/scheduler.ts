@@ -26,6 +26,8 @@ export const systemClock: SchedulerClock = {
 export interface TaskContext {
   /** When this run started, as a UTC clock reading. */
   readonly sampleTime: Date;
+  /** Monotonic milliseconds at the start of the run: for rates, immune to wall-clock steps. */
+  readonly monotonicMs: number;
   /** Aborted on shutdown: a run that finishes afterwards must not deliver its result. */
   readonly signal: AbortSignal;
 }
@@ -189,9 +191,10 @@ export class Scheduler {
     }
     this.checkClock();
     const sampleTime = this.clock.now();
+    const monotonicMs = this.clock.monotonicMs();
     entry.running = true;
     void entry.task
-      .run({ sampleTime, signal: this.abort.signal })
+      .run({ sampleTime, monotonicMs, signal: this.abort.signal })
       .catch((error: unknown) => {
         this.logger.log('error', 'scheduler', `Task ${entry.task.id} failed`, {
           task: entry.task.id,

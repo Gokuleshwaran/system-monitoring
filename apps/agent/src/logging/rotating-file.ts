@@ -28,6 +28,16 @@ export interface RotatingFileWriter {
   readonly failedWrites: () => number;
 }
 
+/** Cuts text to at most `maxBytes` bytes of UTF-8 without splitting a character. */
+export function truncateToBytes(text: string, maxBytes: number): string {
+  const buffer = Buffer.from(text, 'utf8');
+  if (buffer.length <= maxBytes) return text;
+  let end = maxBytes;
+  // Step back over continuation bytes so the cut falls on a character boundary.
+  while (end > 0 && ((buffer[end] ?? 0) & 0xc0) === 0x80) end -= 1;
+  return buffer.subarray(0, end).toString('utf8');
+}
+
 export function createRotatingFileWriter(
   options: RotatingFileOptions,
 ): RotatingFileWriter {
@@ -63,7 +73,7 @@ export function createRotatingFileWriter(
         // A single line larger than a whole file is cut so the cap always holds.
         const text =
           Buffer.byteLength(line) + 1 > maxFileBytes
-            ? `${line.slice(0, Math.max(0, maxFileBytes - 2))}`
+            ? truncateToBytes(line, Math.max(0, maxFileBytes - 2))
             : line;
         const bytes = Buffer.byteLength(text) + 1;
         if (size > 0 && size + bytes > maxFileBytes) rotate();

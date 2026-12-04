@@ -17,7 +17,8 @@ export const CREDENTIAL_TEXT: readonly RegExp[] = [
   /\bBearer\s+[\w.~+/=-]+/gi,
   /\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]*/g,
   /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(-----END [A-Z ]*PRIVATE KEY-----|$)/g,
-  /\b(authorization|token|secret|passw(?:or)?d|api[_-]?key|credential)(\s*[=:]\s*)[^\s,;&"']+/gi,
+  // The name may have a prefix (access_token, client_secret, x-api-key): everything word-like before the keyword.
+  /\b([\w-]*(?:authorization|token|secret|passw(?:or)?d|api[_-]?key|credential))(\s*[=:]\s*)[^\s,;&"']+/gi,
 ];
 
 export const REDACTED = '[redacted]';

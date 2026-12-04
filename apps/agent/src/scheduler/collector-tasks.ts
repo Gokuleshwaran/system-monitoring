@@ -18,6 +18,8 @@ export interface GroupResult {
   readonly group: CollectorGroup;
   /** UTC wall-clock reading when the run started. */
   readonly sampleTime: Date;
+  /** Monotonic milliseconds at the start of the run; rates are computed from this, not from `sampleTime`. */
+  readonly monotonicMs: number;
   readonly results: ReadonlyMap<string, CollectorResult<unknown>>;
 }
 
@@ -106,7 +108,7 @@ export function createCollectorTasks(
       const seconds = intervalSecondsFor(group, getConfig().intervals_s);
       return seconds === null ? null : seconds * 1000;
     },
-    async run({ sampleTime, signal }) {
+    async run({ sampleTime, monotonicMs, signal }) {
       const seconds = intervalSecondsFor(group, getConfig().intervals_s);
       const timeoutMs =
         seconds === null
@@ -119,7 +121,7 @@ export function createCollectorTasks(
         ),
       );
       if (signal.aborted) return;
-      onResult({ group, sampleTime, results: new Map(entries) });
+      onResult({ group, sampleTime, monotonicMs, results: new Map(entries) });
     },
   }));
 }

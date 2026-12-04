@@ -21,6 +21,7 @@ const group = (
 ): GroupResult => ({
   group: name,
   sampleTime: at(seconds),
+  monotonicMs: seconds * 1000,
   results: new Map(Object.entries(results)),
 });
 

@@ -10,6 +10,22 @@ const ORDER: Record<LogLevel, number> = {
   error: 40,
 };
 const RESERVED = new Set(['time', 'level', 'component', 'message']);
+
+/**
+ * Components whose lines differ by their details: a collector failure at count 1, 3 and 10, or an address
+ * change from A to B and then to C, are separate events and must not be collapsed into one. Other components
+ * (the scheduler's skipped-run counter, for example) repeat with changing numbers and are still collapsed.
+ */
+const DETAIL_KEYED = new Set(['collector', 'network']);
+
+function detailKey(component: string, fields: LogFields | undefined): string {
+  if (!DETAIL_KEYED.has(component) || fields === undefined) return '';
+  try {
+    return JSON.stringify(fields);
+  } catch {
+    return '';
+  }
+}
 export const DEFAULT_REPEAT_WINDOW_MS = 60_000;
 
 export interface LoggerOptions {
@@ -64,7 +80,9 @@ export function createLogger(options: LoggerOptions): AgentLogger {
       if (ORDER[level] < threshold) return;
       const at = now();
       if (windowMs > 0) {
-        const key = `${level}\u0000${component}\u0000${message}`;
+        // Lines with different details are different events (failure counts, old and new addresses), so the
+        // fields are part of the key; only truly identical lines are collapsed.
+        const key = `${level}\u0000${component}\u0000${message}\u0000${detailKey(component, fields)}`;
         const state = repeats.get(key);
         if (state && at.getTime() - state.lastWrittenAt < windowMs) {
           state.suppressed += 1;

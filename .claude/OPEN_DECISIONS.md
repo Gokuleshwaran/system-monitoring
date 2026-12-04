@@ -126,6 +126,7 @@ Details, options and the field-to-column map are in `docs/api/contracts.md` (SMD
 - Windows: hybrid. `node:os` for CPU and RAM; fixed native executables for network totals and GPU; one lean persistent PowerShell host for processes, disk I/O, per-interface counters and the default route.
 - GPU: `nvidia-smi` in loop mode with the fixed query; restart if silent for 15 s. No NVML binding.
 - Windows overhead budget raised to **3% of one core and 160 MB** (measured 3.0%, about 196 MB total before the planned reductions); Linux keeps 2% and 100 MB, to be confirmed by measurement.
+- **Open (2026-12-04, needs the user's decision):** the implementation measured **3.2% of a core and about 156 MB steady (214 MB peak at start-up)** on Windows, slightly over the 3% / 160 MB budget. Options: raise the Windows budget to 3.5% and 220 MB; lengthen the Windows top-process interval to 10 s; or keep the budget and recycle the host sooner. Also to confirm: the `nvidia-smi` field list is longer than the one approved (added `index`, `name`, `power.draw`, `driver_version`) and `fsutil` is not used.
 - External command allow-list as in section 6 of the document (absolute paths, no shell, fixed arguments, timeouts). No new dependencies. Options 2 (native binding) and 3 (compiled helper) rejected for release 1.
 
 ### Repository and tooling

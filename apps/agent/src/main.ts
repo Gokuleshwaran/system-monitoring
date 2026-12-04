@@ -56,6 +56,12 @@ export async function main(
     process.exit(1);
   }
 
+  // Registered first so it runs last (stop hooks run in reverse): the final log lines still get written. The
+  // signal handlers are installed before anything is started, so an early SIGINT or SIGTERM still stops the
+  // helper processes (PowerShell host, nvidia-smi) cleanly.
+  agent.onStop(() => logger.close());
+  installShutdownHandlers(agent, logger);
+
   // Defaults, then the optional config file, then the environment; exits non-zero on any invalid value.
   const { config, fileLoaded } = loadAgentConfigOrExit();
 
@@ -131,12 +137,25 @@ export async function main(
   // Re-checks the primary IPv4 every heartbeat interval and keeps the process alive; the heartbeat loop (E5)
   // takes over both. A change is logged here; the API-side handling of a new address is E5/E6.
   const watcher = new PrimaryIpWatcher(primaryIpSources, logger);
-  await watcher.check();
+  let checking = false;
+  const checkIp = async (): Promise<void> => {
+    // One check at a time (the Windows route query can be slow); a failure is logged, never thrown.
+    if (checking) return;
+    checking = true;
+    try {
+      await watcher.check();
+    } catch (error) {
+      logger.log('warn', 'network', 'Primary IPv4 check failed', {
+        error: error instanceof Error ? error.message : 'unknown error',
+      });
+    } finally {
+      checking = false;
+    }
+  };
+  await checkIp();
   const keepAlive = setInterval(
-    () => void watcher.check(),
+    () => void checkIp(),
     config.intervals_s.heartbeat * 1000,
   );
   agent.onStop(() => clearInterval(keepAlive));
-  agent.onStop(() => logger.close());
-  installShutdownHandlers(agent, logger);
 }

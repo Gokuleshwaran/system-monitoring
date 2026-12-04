@@ -126,7 +126,15 @@ export class Normalizer {
     return rate;
   }
 
-  private time(sampleTime: Date, what: string): number | null {
+  /**
+   * The time rates are computed from: the monotonic reading when given (a wall-clock step then cannot distort
+   * a rate), otherwise the sample time. The sample time is still validated, as it is what gets sent.
+   */
+  private time(
+    sampleTime: Date,
+    what: string,
+    monotonicMs?: number,
+  ): number | null {
     const at = sampleTime.getTime();
     if (Number.isNaN(at)) {
       this.counts.dropped += 1;
@@ -137,7 +145,7 @@ export class Normalizer {
       );
       return null;
     }
-    return at;
+    return monotonicMs ?? at;
   }
 
   /** Validates against the contract; an invalid sample is dropped and counted, an all-null one is skipped. */
@@ -186,8 +194,9 @@ export class Normalizer {
   fast(
     sampleTime: Date,
     input: { cpu: CollectorResult<RawCpu>; memory: CollectorResult<RawMemory> },
+    monotonicMs?: number,
   ): FastSample | undefined {
-    const at = this.time(sampleTime, 'fast');
+    const at = this.time(sampleTime, 'fast', monotonicMs);
     if (at === null) return undefined;
 
     let cpuPct: Num = null;
@@ -264,8 +273,9 @@ export class Normalizer {
       volumes: CollectorResult<readonly RawVolume[]>;
       net: CollectorResult<RawNetTotals>;
     },
+    monotonicMs?: number,
   ): SlowSample | undefined {
-    const at = this.time(sampleTime, 'slow');
+    const at = this.time(sampleTime, 'slow', monotonicMs);
     if (at === null) return undefined;
 
     // With several GPUs: the busiest and hottest, and the memory and power summed.
@@ -364,8 +374,9 @@ export class Normalizer {
       nics: CollectorResult<readonly RawNic[]>;
       gpus: CollectorResult<RawGpu>;
     },
+    monotonicMs?: number,
   ): DeviceSample[] {
-    const at = this.time(sampleTime, 'device');
+    const at = this.time(sampleTime, 'device', monotonicMs);
     if (at === null) return [];
     const stamp = sampleTime.toISOString();
     const out: DeviceSample[] = [];
@@ -419,7 +430,8 @@ export class Normalizer {
         );
       }
     }
-    this.rates.prune('disk:', seenDisks);
+    // Only a successful reading says which devices exist; a timeout or error keeps the baselines.
+    if (input.volumes.status === 'ok') this.rates.prune('disk:', seenDisks);
 
     const seenNics = new Set<string>();
     if (input.nics.status === 'ok') {
@@ -451,7 +463,7 @@ export class Normalizer {
         );
       }
     }
-    this.rates.prune('nic:', seenNics);
+    if (input.nics.status === 'ok') this.rates.prune('nic:', seenNics);
 
     if (input.gpus.status === 'ok') {
       for (const gpu of input.gpus.value.devices) {
