@@ -12,8 +12,12 @@ import {
   createVolumesCollector,
 } from './disk-network.js';
 import { PowerShellHost } from './powershell-host.js';
+import {
+  createProcessInventoryCollector,
+  createTopProcessesCollector,
+} from './processes.js';
 
-/** The Windows adapter. Processes (E4-15) are added by their story. */
+/** The Windows adapter. */
 export function createWindowsAdapter(
   host: PowerShellHost = new PowerShellHost(),
 ): PlatformAdapter {
@@ -30,6 +34,8 @@ export function createWindowsAdapter(
       createVolumesCollector(host),
       createNicsCollector(host),
       gpu,
+      createTopProcessesCollector(host),
+      createProcessInventoryCollector(host),
     ],
     powershell: host,
     close: () => {

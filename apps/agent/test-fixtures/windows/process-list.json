@@ -1,5 +1,6 @@
 [
-  { "Id": 4, "Name": "System", "CpuSeconds": 120.5, "WorkingSet": 147456 },
-  { "Id": 1234, "Name": "example-service", "CpuSeconds": 35.25, "WorkingSet": 104857600 },
-  { "Id": 5678, "Name": "example app", "CpuSeconds": 2.5, "WorkingSet": 52428800 }
+  { "Id": 4, "Name": "System", "Cpu": 120.5, "WorkingSet": 147456, "Start": null },
+  { "Id": 1234, "Name": "example-service", "Cpu": 35.25, "WorkingSet": 104857600, "Start": "2026-12-04T08:00:00.0000000Z" },
+  { "Id": 5678, "Name": "example app", "Cpu": 2.5, "WorkingSet": 52428800, "Start": "2026-12-04T09:30:00.0000000Z" },
+  { "Id": 9012, "Name": "protected-service", "Cpu": null, "WorkingSet": 1048576, "Start": null }
 ]
