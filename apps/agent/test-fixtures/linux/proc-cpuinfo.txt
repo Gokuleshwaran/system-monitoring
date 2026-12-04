@@ -1,0 +1,16 @@
+processor	: 0
+vendor_id	: GenuineIntel
+model name	: Example CPU Model 3.00GHz
+flags		: fpu vme de pse tsc msr pae mce cx8 apic sep hypervisor lm
+processor	: 1
+vendor_id	: GenuineIntel
+model name	: Example CPU Model 3.00GHz
+flags		: fpu vme de pse tsc msr pae mce cx8 apic sep hypervisor lm
+processor	: 2
+vendor_id	: GenuineIntel
+model name	: Example CPU Model 3.00GHz
+flags		: fpu vme de pse tsc msr pae mce cx8 apic sep hypervisor lm
+processor	: 3
+vendor_id	: GenuineIntel
+model name	: Example CPU Model 3.00GHz
+flags		: fpu vme de pse tsc msr pae mce cx8 apic sep hypervisor lm

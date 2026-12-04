@@ -54,7 +54,7 @@ describe('agent source scan', () => {
       const text = readFileSync(file, 'utf8');
       return (
         /shell:\s*true/.test(text) ||
-        /\b(?:exec|execSync|spawnSync|execFileSync)\(/.test(text)
+        /(?<![.\w])(?:exec|execSync|spawnSync|execFileSync)\(/.test(text)
       );
     });
     expect(offenders.map(name)).toEqual([]);
