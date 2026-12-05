@@ -14,6 +14,34 @@ interface Raw {
   status: 'active' | 'revoked';
 }
 
+export type RedeemResult =
+  | {
+      readonly outcome: 'enrolled';
+      readonly agentId: string;
+      readonly machineIp: string;
+      readonly config: unknown;
+      readonly configVersion: number;
+    }
+  | {
+      readonly outcome:
+        | 'invalid'
+        | 'used'
+        | 'expired'
+        | 'ip_not_allowed'
+        | 'ip_already_claimed';
+    };
+
+export interface RedeemInput {
+  readonly tokenHash: string;
+  readonly credentialHash: string;
+  readonly reportedIp: string;
+  readonly agentVersion: string;
+  readonly osFamily: 'windows' | 'linux';
+  /** Optional display metadata (hostname, os_version, arch, cpu_model, cpu_logical_cores, ram_total_bytes, is_vm). */
+  readonly host: Readonly<Record<string, string | number | boolean>>;
+  readonly requestId: string;
+}
+
 export class AgentRepository {
   constructor(private readonly db: Queryable) {}
 
@@ -30,5 +58,44 @@ export class AgentRepository {
           credentialHash: row.credential_hash,
           status: row.status,
         };
+  }
+
+  /** Redeems an enrollment token in one transaction (app.redeem_enrollment_token). */
+  async redeem(input: RedeemInput): Promise<RedeemResult> {
+    const rows = await this.db.query<{ result: Record<string, unknown> }>(
+      `select app.redeem_enrollment_token($1::text, $2::text, $3::inet, $4::text, $5::text, $6::jsonb, $7::text) as result`,
+      [
+        input.tokenHash,
+        input.credentialHash,
+        input.reportedIp,
+        input.agentVersion,
+        input.osFamily,
+        JSON.stringify(input.host),
+        input.requestId,
+      ],
+    );
+    const result = rows[0]?.result;
+    if (result === undefined)
+      throw new Error('redeem_enrollment_token returned no row');
+    const outcome = result['outcome'];
+    if (outcome === 'enrolled') {
+      return {
+        outcome,
+        agentId: String(result['agent_id']),
+        machineIp: String(result['machine_ip']),
+        config: result['config'],
+        configVersion: Number(result['config_version']),
+      };
+    }
+    if (
+      outcome === 'invalid' ||
+      outcome === 'used' ||
+      outcome === 'expired' ||
+      outcome === 'ip_not_allowed' ||
+      outcome === 'ip_already_claimed'
+    ) {
+      return { outcome };
+    }
+    throw new Error('redeem_enrollment_token returned an unknown outcome');
   }
 }
