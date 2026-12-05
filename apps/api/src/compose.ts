@@ -8,6 +8,7 @@ import { dashboardGuards } from './auth/guards.js';
 import type { TokenVerifier } from './auth/token-verifier.js';
 import type { Repositories } from './repositories/index.js';
 import { agentAdminRoutes } from './routes/agent-admin.js';
+import { alertRoutes } from './routes/alerts.js';
 import { auditEventRoutes } from './routes/audit-events.js';
 import { configRoutes } from './routes/config.js';
 import { credentialRotationRoutes } from './routes/credential-rotation.js';
@@ -48,6 +49,7 @@ export function compose(deps: {
       ...credentialRotationRoutes({ agents: repositories.agents }),
       ...heartbeatRoutes({ agents: repositories.agents }),
       ...metricsRoutes({ metrics: repositories.metrics }),
+      ...alertRoutes({ alerts: repositories.alerts }),
       ...latestMetricsRoutes({ latest: repositories.latestMetrics }),
       ...processRoutes({ processes: repositories.processes }),
       ...processViewRoutes({ processes: repositories.processReads }),

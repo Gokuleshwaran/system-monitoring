@@ -3,6 +3,7 @@
 // arrive with the endpoints that need them (E7-5 onwards); nothing is written here before it has a consumer.
 import type { Queryable } from '../db/database.js';
 import { AgentAdminRepository } from './agent-admin.js';
+import { AlertRepository } from './alerts.js';
 import { AuditRepository } from './audit.js';
 import { ConfigRepository } from './config.js';
 import { AgentRepository } from './agents.js';
@@ -18,6 +19,7 @@ import { SecurityEventRepository } from './security-events.js';
 export interface Repositories {
   readonly machines: MachineRepository;
   readonly metrics: MetricsRepository;
+  readonly alerts: AlertRepository;
   readonly latestMetrics: LatestMetricsRepository;
   readonly processes: ProcessRepository;
   readonly processReads: ProcessReadRepository;
@@ -34,6 +36,7 @@ export function createRepositories(db: Queryable): Repositories {
   return {
     machines: new MachineRepository(db),
     metrics: new MetricsRepository(db),
+    alerts: new AlertRepository(db),
     latestMetrics: new LatestMetricsRepository(db),
     processes: new ProcessRepository(db),
     processReads: new ProcessReadRepository(db),
@@ -49,6 +52,7 @@ export function createRepositories(db: Queryable): Repositories {
 
 export {
   AgentAdminRepository,
+  AlertRepository,
   AuditRepository,
   AgentRepository,
   ConfigRepository,

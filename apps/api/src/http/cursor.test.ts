@@ -3,9 +3,11 @@ import {
   CURSOR_MAX_AGE_MS,
   decodeInventoryCursor,
   decodeMachineCursor,
+  decodeSeekCursor,
   decodeTimeIdCursor,
   encodeInventoryCursor,
   encodeMachineCursor,
+  encodeSeekCursor,
   encodeTimeIdCursor,
 } from './cursor.js';
 import { ApiError } from './errors.js';
@@ -175,5 +177,36 @@ describe('inventory cursor (D6)', () => {
       issuedAtMs: NOW.getTime() - CURSOR_MAX_AGE_MS,
     });
     expect(decodeInventoryCursor(edge, expected, NOW).offset).toBe(50);
+  });
+});
+
+describe('seek cursor (alerts and recommendations)', () => {
+  const POSITION = { at: '2026-12-05T10:00:00.123456Z', id: 42 };
+
+  it('round-trips and is URL-safe', () => {
+    const text = encodeSeekCursor(POSITION);
+    expect(text).toMatch(/^[A-Za-z0-9_-]+$/);
+    expect(decodeSeekCursor(text)).toEqual(POSITION);
+  });
+
+  it('refuses anything the server did not issue as cursor_invalid', () => {
+    const b64 = (value: unknown) =>
+      Buffer.from(JSON.stringify(value)).toString('base64url');
+    for (const bad of [
+      '',
+      'nope',
+      b64([POSITION.at]),
+      b64([POSITION.at, 0]),
+      b64([POSITION.at, -3]),
+      b64([POSITION.at, 1.5]),
+      b64([POSITION.at, '42']),
+      b64([POSITION.at, 2 ** 60]),
+      b64(['yesterday', 1]),
+      b64([POSITION.at, 1, 'extra']),
+    ]) {
+      expect(() => decodeSeekCursor(bad), bad).toThrow(
+        expect.objectContaining({ code: 'cursor_invalid' }),
+      );
+    }
   });
 });

@@ -193,3 +193,40 @@ export function decodeInventoryCursor(
     issuedAtMs,
   };
 }
+
+/**
+ * The cursor of newest-first lists keyed by a time and a numeric id (alerts by `opened_at`, recommendations by
+ * `created_at`): the time exactly as the database printed it and the id, the unique tie-breaker.
+ */
+export interface SeekCursor {
+  readonly at: string;
+  readonly id: number;
+}
+
+export function encodeSeekCursor(cursor: SeekCursor): string {
+  return Buffer.from(JSON.stringify([cursor.at, cursor.id]), 'utf8').toString(
+    'base64url',
+  );
+}
+
+export function decodeSeekCursor(text: string): SeekCursor {
+  try {
+    const parsed: unknown = JSON.parse(
+      Buffer.from(text, 'base64url').toString('utf8'),
+    );
+    if (
+      Array.isArray(parsed) &&
+      parsed.length === 2 &&
+      typeof parsed[0] === 'string' &&
+      TIMESTAMP.test(parsed[0]) &&
+      typeof parsed[1] === 'number' &&
+      Number.isSafeInteger(parsed[1]) &&
+      parsed[1] >= 1
+    ) {
+      return { at: parsed[0], id: parsed[1] };
+    }
+  } catch {
+    // fall through
+  }
+  throw new ApiError('cursor_invalid');
+}
