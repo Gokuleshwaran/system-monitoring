@@ -4,6 +4,7 @@
 import type { Queryable } from '../db/database.js';
 import { AgentAdminRepository } from './agent-admin.js';
 import { AuditRepository } from './audit.js';
+import { ConfigRepository } from './config.js';
 import { AgentRepository } from './agents.js';
 import { EnrollmentTokenRepository } from './enrollment-tokens.js';
 import { MachineRepository } from './machines.js';
@@ -12,6 +13,7 @@ import { SecurityEventRepository } from './security-events.js';
 
 export interface Repositories {
   readonly machines: MachineRepository;
+  readonly config: ConfigRepository;
   readonly agents: AgentRepository;
   readonly profiles: ProfileRepository;
   readonly agentAdmin: AgentAdminRepository;
@@ -23,6 +25,7 @@ export interface Repositories {
 export function createRepositories(db: Queryable): Repositories {
   return {
     machines: new MachineRepository(db),
+    config: new ConfigRepository(db),
     agents: new AgentRepository(db),
     profiles: new ProfileRepository(db),
     agentAdmin: new AgentAdminRepository(db),
@@ -36,6 +39,7 @@ export {
   AgentAdminRepository,
   AuditRepository,
   AgentRepository,
+  ConfigRepository,
   EnrollmentTokenRepository,
   MachineRepository,
   ProfileRepository,

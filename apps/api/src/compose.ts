@@ -9,10 +9,12 @@ import type { TokenVerifier } from './auth/token-verifier.js';
 import type { Repositories } from './repositories/index.js';
 import { agentAdminRoutes } from './routes/agent-admin.js';
 import { auditEventRoutes } from './routes/audit-events.js';
+import { configRoutes } from './routes/config.js';
 import { credentialRotationRoutes } from './routes/credential-rotation.js';
 import { enrollRoutes } from './routes/enroll.js';
 import { enrollmentTokenRoutes } from './routes/enrollment-tokens.js';
 import { healthRoutes } from './routes/health.js';
+import { heartbeatRoutes } from './routes/heartbeat.js';
 import { machineRoutes } from './routes/machines.js';
 import { meRoutes } from './routes/me.js';
 import type { RateLimits } from './security/limits.js';
@@ -40,6 +42,8 @@ export function compose(deps: {
       ...enrollRoutes({ agents: repositories.agents, limits, audit }),
       ...agentAdminRoutes({ agents: repositories.agentAdmin }),
       ...credentialRotationRoutes({ agents: repositories.agents }),
+      ...heartbeatRoutes({ agents: repositories.agents }),
+      ...configRoutes({ config: repositories.config }),
       ...auditEventRoutes({ audit: repositories.audit }),
     ],
     guards: {

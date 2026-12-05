@@ -8,7 +8,12 @@ export default defineConfig({
     environment: 'node',
     include: ['src/**/*.test.ts'],
     // Integration tests need a database and run with `pnpm --filter @smd/api test:integration`.
-    exclude: ['**/node_modules/**', 'src/**/*.integration.test.ts'],
+    exclude: [
+      '**/node_modules/**',
+      'src/**/*.integration.test.ts',
+      // Load measurements run on demand with `pnpm --filter @smd/api test:load`.
+      'src/**/*.load.test.ts',
+    ],
     coverage: {
       provider: 'v8',
       reportsDirectory: './coverage',
