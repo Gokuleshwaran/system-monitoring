@@ -573,6 +573,10 @@
           "type": "string",
           "required": true
         },
+        "collected_ip": {
+          "type": "string",
+          "required": false
+        },
         "snapshots": {
           "type": "array",
           "required": true
@@ -675,6 +679,10 @@
         "reported_ip": {
           "type": "string",
           "required": true
+        },
+        "collected_ip": {
+          "type": "string",
+          "required": false
         },
         "captured_at": {
           "type": "string",

@@ -48,7 +48,7 @@ declare
   v_response   jsonb;
   v_stored     app.ingest_batches%rowtype;
   v_inserted   integer;
-  v_constraint text;
+  v_message    text;
   v_skew       constant interval := interval '5 minutes';
 begin
   -- Share-lock the agent row: a revocation that commits after this waits for the batch, and one that committed
@@ -145,10 +145,10 @@ begin
     update app.ingest_batches set response = v_response where batch_id = p_batch_id;
     return jsonb_build_object('outcome', 'ok', 'already_accepted', false) || v_response;
   exception when check_violation then
-    get stacked diagnostics v_constraint = constraint_name;
-    -- A violated column check means the API let a bad value through: surface it. Without a constraint name the
-    -- partition for a sample day does not exist; the subtransaction rolled the ledger row back with the samples.
-    if coalesce(v_constraint, '') <> '' then
+    get stacked diagnostics v_message = message_text;
+    -- Only a missing partition is retryable. A violated column check means the API let a bad value through: surface
+    -- it instead of asking the agent to resend it for ever.
+    if v_message not like 'no partition of relation%' then
       raise;
     end if;
     return jsonb_build_object('outcome', 'partition_missing');

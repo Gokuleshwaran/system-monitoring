@@ -78,7 +78,7 @@ select is(
   (select coalesce(array_agg(p.proname::text order by p.proname), '{}')
      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and has_function_privilege('smd_api', p.oid, 'execute')),
-  array['claim_agent_ip', 'ingest_metrics_batch', 'issue_enrollment_token', 'record_heartbeat', 'record_security_event', 'redeem_enrollment_token', 'register_next_credential', 'request_rotation', 'revoke_agent', 'revoke_enrollment_token', 'rotate_credential_now', 'settle_pending_credential', 'update_default_config', 'update_machine_config'],
+  array['claim_agent_ip', 'ingest_metrics_batch', 'ingest_process_inventory', 'ingest_top_snapshots', 'issue_enrollment_token', 'record_heartbeat', 'record_security_event', 'redeem_enrollment_token', 'register_next_credential', 'request_rotation', 'revoke_agent', 'revoke_enrollment_token', 'rotate_credential_now', 'settle_pending_credential', 'update_default_config', 'update_machine_config'],
   'smd_api can execute exactly the write functions granted so far (each later one is granted by its own story)'
 );
 select is(

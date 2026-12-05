@@ -12,6 +12,7 @@ import { ApiError } from '../http/errors.js';
 import { defineRoute } from '../http/routes.js';
 import type { RouteDefinition } from '../http/routes.js';
 import type { MetricsRepository } from '../repositories/metrics.js';
+import { refusalToError } from './processes.js';
 
 export function metricsRoutes(deps: {
   readonly metrics: MetricsRepository;
@@ -46,26 +47,8 @@ export function metricsRoutes(deps: {
               }),
             );
             return;
-          case 'revoked':
-            throw new ApiError('credential_revoked');
-          case 'ip_mismatch':
-            throw new ApiError('agent_ip_mismatch');
-          case 'collected_ip_not_held':
-            throw new ApiError('collected_ip_not_held');
-          case 'batch_conflict':
-            // Someone else's batch_id: say nothing about it beyond a failed validation.
-            throw new ApiError('validation_failed', {
-              errors: [
-                {
-                  path: 'batch_id',
-                  code: 'invalid_value',
-                  message: 'This batch_id cannot be used.',
-                },
-              ],
-            });
-          case 'partition_missing':
-            // Nothing was written; the agent keeps the batch and retries (maintenance creates the partitions).
-            throw new ApiError('storage_unavailable');
+          default:
+            throw refusalToError(result.outcome);
         }
       },
     }),

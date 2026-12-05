@@ -18,6 +18,7 @@ import { heartbeatRoutes } from './routes/heartbeat.js';
 import { machineRoutes } from './routes/machines.js';
 import { metricsRoutes } from './routes/metrics.js';
 import { meRoutes } from './routes/me.js';
+import { processRoutes } from './routes/processes.js';
 import type { RateLimits } from './security/limits.js';
 import type { SecurityAudit } from './security/security-audit.js';
 
@@ -45,6 +46,7 @@ export function compose(deps: {
       ...credentialRotationRoutes({ agents: repositories.agents }),
       ...heartbeatRoutes({ agents: repositories.agents }),
       ...metricsRoutes({ metrics: repositories.metrics }),
+      ...processRoutes({ processes: repositories.processes }),
       ...configRoutes({ config: repositories.config }),
       ...auditEventRoutes({ audit: repositories.audit }),
     ],
