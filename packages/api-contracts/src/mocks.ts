@@ -37,6 +37,7 @@ export const mockMachineList = machineListResponseSchema.parse({
         gpu_util_pct: null,
         open_alerts: 0,
       },
+      agent_state: 'active',
     },
     {
       ip: '192.0.2.20',
@@ -53,6 +54,7 @@ export const mockMachineList = machineListResponseSchema.parse({
         gpu_util_pct: null,
         open_alerts: 1,
       },
+      agent_state: 'moved',
     },
   ],
   next_cursor: null,
@@ -77,6 +79,15 @@ export const mockMachineDetail = machineDetailSchema.parse({
     has_load_average: true,
     detected_at: T0,
   },
+  replaced_by_ip: null,
+  ip_history: [
+    {
+      assigned_at: '2026-11-30T08:00:00.000Z',
+      ended_at: null,
+      reason: 'enrollment',
+      previous_ip: null,
+    },
+  ],
 });
 
 export const mockLatestMetrics = latestMetricsSchema.parse({

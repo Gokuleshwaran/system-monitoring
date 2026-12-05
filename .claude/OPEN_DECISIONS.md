@@ -162,6 +162,13 @@ Details, options and the field-to-column map are in `docs/api/contracts.md` (SMD
 - **New packages approved (installed in the story that first uses each):** `pg` with `@types/pg` (E7-3), `jose` (E7-4), `pino` and `cors` (E7-2). Not approved and not needed: `helmet`, `supertest`, `express-rate-limit` (E6-10 decides).
 - **Details:** a caller's `X-Request-Id` is accepted only if it matches `^[A-Za-z0-9._-]{8,64}$`; readiness is `GET /api/v1/ready` (200 or 503, no detail, checks the database) while `GET /api/v1/health` stays `{ "status": "ok" }`; graceful shutdown waits up to 10 seconds; body limit 1 MiB (2 MiB for the inventory) applied after authentication; a database outage during ingestion is `503 storage_unavailable` with `Retry-After`; logs are JSON to standard output with request id, route, status and duration and never a body, header value or credential.
 
+### S. Machine registry API (approved 2026-12-05, "A, B and C as recommended"; story SMD-81)
+
+- **A.** Additive optional contract fields: `agent_state` on D1 and D2; `replaced_by_ip` and `ip_history` (at most 20, IPs and times only, never `agent_id`) on D2.
+- **B.** The D1 cursor is bound to its sort and order, unsigned for now (signing stays with E7-13).
+- **C.** `q` matches an IP prefix or a hostname substring; LIKE wildcards are escaped.
+- The ticket text "bounded" page size is met by the contract's rejection of a `limit` above 200 (`400`), not by clamping.
+
 ### Repository and tooling
 - Layout as in CLAUDE.md section 11. Node 22 LTS, pnpm workspaces, Zod for runtime validation, Vitest, Playwright, ESLint + Prettier, Husky hooks.
 - Trunk-based development with short-lived feature branches and pull-request review.
