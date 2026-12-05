@@ -91,14 +91,14 @@ Also check in the Dashboard (Settings, API) that `app` is **not** in the exposed
 
 ## Environment variables and secrets
 
-| Variable                    | Where it is used                     | Secret  | Notes                                                                           |
-| --------------------------- | ------------------------------------ | ------- | ------------------------------------------------------------------------------- |
-| `SUPABASE_URL`              | `apps/api` runtime                   | no      | Project URL. See the README environment table.                                  |
-| `SUPABASE_SERVICE_ROLE_KEY` | `apps/api` runtime only              | **yes** | Never in the browser, the agent or committed files.                             |
-| `SUPABASE_ACCESS_TOKEN`     | CLI `login` and `link`, release step | **yes** | Personal or CI token. Store in GitHub Environments, never in the repository.    |
-| `SUPABASE_DB_PASSWORD`      | `db push --password` in the pipeline | **yes** | Per environment, in GitHub Environments.                                        |
-| Project reference           | `supabase link --project-ref`        | no      | One per environment (dev, prod). Keep it with the pipeline settings.            |
-| `DATABASE_URL`              | not decided                          | **yes** | Only if the API uses a direct Postgres connection. Open decision, see `erd.md`. |
+| Variable                    | Where it is used                     | Secret  | Notes                                                                              |
+| --------------------------- | ------------------------------------ | ------- | ---------------------------------------------------------------------------------- |
+| `SUPABASE_URL`              | `apps/api` runtime                   | no      | Project URL. See the README environment table.                                     |
+| `SUPABASE_SERVICE_ROLE_KEY` | `apps/api` runtime only              | **yes** | Never in the browser, the agent or committed files.                                |
+| `SUPABASE_ACCESS_TOKEN`     | CLI `login` and `link`, release step | **yes** | Personal or CI token. Store in GitHub Environments, never in the repository.       |
+| `SUPABASE_DB_PASSWORD`      | `db push --password` in the pipeline | **yes** | Per environment, in GitHub Environments.                                           |
+| Project reference           | `supabase link --project-ref`        | no      | One per environment (dev, prod). Keep it with the pipeline settings.               |
+| `DATABASE_URL`              | `apps/api` runtime (decided E7-1)    | **yes** | Pooler connection as the `smd_api` role. Replaces the service-role key in the API. |
 
 The local stack prints its own URLs and demo keys with `supabase status`. Do not copy them into committed files.
 

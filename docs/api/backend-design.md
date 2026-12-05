@@ -1,6 +1,6 @@
 # Backend design (E7-1, Jira SMD-77, decisions A, C, D, E, J, K)
 
-> **Status: proposed, waiting for approval.** Nothing in this document is implemented. No dependency is installed and no migration is written. It follows the format in CLAUDE.md section 13: baseline, open decisions, options, recommendation, approval requested (section 10). When approved, the decisions are copied to `.claude/OPEN_DECISIONS.md` (section R), the backend-api skill is updated, and E7-2 starts. The enrollment and credential rules of E6-1 (section Q) are taken as given.
+> **Status: approved 2026-12-05 (all recommendations, "go with all recommendations").** Recorded in `.claude/OPEN_DECISIONS.md` section R; CLAUDE.md section 10, the backend-api skill, `docs/database/erd.md` and `docs/database/migrations.md` are updated. It follows the format in CLAUDE.md section 13: baseline, open decisions, options, recommendation, approval (section 10). Nothing is implemented yet. The enrollment and credential rules of E6-1 (section Q) are taken as given.
 
 ## 1. Agreed baseline
 

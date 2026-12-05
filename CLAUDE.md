@@ -156,6 +156,8 @@ Expected modules:
 
 API conventions are approved: `/api/v1`, `/api/v1/machines/{ip}/...`, `/api/v1/agent/*`, RFC 9457 problem+json errors with request IDs, cursor pagination. Detailed request/response schemas are defined in `packages/api-contracts` through the contracts stories.
 
+Approved backend design (2026-12-05; `docs/api/backend-design.md`, `.claude/OPEN_DECISIONS.md` section R): the API reaches the database through a direct pooler connection with a least-privilege `smd_api` role (writes only through SQL functions) and holds no service-role key; dashboard users are verified from their Supabase token and their role is loaded on every request, deny by default; a queued batch under an older IP is accepted under its collection-time IP only if `agent_ip_history` shows the agent held it.
+
 ## 11. Monorepo direction
 
 Approved layout:
