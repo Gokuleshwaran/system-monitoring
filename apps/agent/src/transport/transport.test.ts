@@ -193,6 +193,34 @@ tlsDescribe(
   },
 );
 
+tlsDescribe('an anonymous request (enrollment, E6-9)', () => {
+  it('sends the body and no credential header at all', async () => {
+    const outcome = await client({
+      credentials: { get: () => null },
+      newRequestId: () => 'req-anon-1',
+    }).postAnonymous(
+      '/api/v1/agent/enroll',
+      '{"enrollment_token":"x"}',
+      metricsAckSchema,
+    );
+    expect(outcome).toMatchObject({ kind: 'success', requestId: 'req-anon-1' });
+    const request = seen[0] as Seen;
+    expect(request.url).toBe('/api/v1/agent/enroll');
+    expect(request.body).toBe('{"enrollment_token":"x"}');
+    expect(request.headers['authorization']).toBeUndefined();
+    expect(request.headers['x-agent-id']).toBeUndefined();
+    expect(request.headers['x-request-id']).toBe('req-anon-1');
+  });
+
+  it('classifies a problem answer like any other request', async () => {
+    handler = respondProblem('enrollment_token_used');
+    const outcome = await client({
+      credentials: { get: () => null },
+    }).postAnonymous('/api/v1/agent/enroll', '{}', metricsAckSchema);
+    expect(outcome.kind).not.toBe('success');
+  });
+});
+
 tlsDescribe('TLS (AC: certificate validation always on)', () => {
   it('rejects a server whose certificate is not trusted, and sends nothing', async () => {
     const other = createSelfSignedCertificate();

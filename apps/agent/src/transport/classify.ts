@@ -17,7 +17,11 @@ export type RetryReason =
   | 'unexpected_response';
 
 export type PauseReason =
-  'credential_missing' | 'credential_invalid' | 'ip_already_claimed';
+  | 'credential_missing'
+  | 'credential_invalid'
+  | 'ip_already_claimed'
+  /** The reported IP is outside the network this agent is bound to (E6-1): fixed by re-enrolling with a new token. */
+  | 'ip_not_allowed';
 
 export type TransportOutcome<T> =
   | {
@@ -118,6 +122,7 @@ export function classifyFailure(
     case 'credential_missing':
     case 'credential_invalid':
     case 'ip_already_claimed':
+    case 'ip_not_allowed':
       return { kind: 'paused', reason: code, requestId, code };
     case 'agent_ip_mismatch':
       return { kind: 'retry', reason: 'ip_mismatch', requestId, status, code };

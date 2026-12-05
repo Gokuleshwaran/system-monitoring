@@ -9,9 +9,21 @@ import { createAgentLogger } from './logging/index.js';
 import { PrimaryIpWatcher, detectPrimaryIp } from './network/primary-ip.js';
 import { createPrimaryIpSources } from './network/sources.js';
 import { startCollection } from './collection.js';
+import { CredentialHolder } from './credentials/holder.js';
+import { createCredentialStore } from './credentials/select.js';
+import { CredentialStoreError } from './credentials/types.js';
+import {
+  ENROLL_USAGE,
+  parseEnrollArgs,
+  readEnrollmentToken,
+  runEnroll,
+} from './enrollment/index.js';
+import { TransportClient, loadTrustedCertificates } from './transport/index.js';
+import { AGENT_VERSION } from './version.js';
 import { runSmoke } from './smoke.js';
 
-const USAGE = 'usage: agent [diagnostics | smoke [seconds]]';
+const USAGE =
+  'usage: agent [diagnostics | smoke [seconds] | enroll [--token-file PATH | --token-stdin] [--replace]]';
 const DEFAULT_SMOKE_SECONDS = 60;
 
 /**
@@ -28,7 +40,10 @@ export async function main(
       ? Number(argv[1])
       : DEFAULT_SMOKE_SECONDS;
   const knownCommand =
-    command === undefined || command === 'diagnostics' || command === 'smoke';
+    command === undefined ||
+    command === 'diagnostics' ||
+    command === 'smoke' ||
+    command === 'enroll';
   if (
     !knownCommand ||
     (command === 'smoke' &&
@@ -95,6 +110,51 @@ export async function main(
     return;
   }
 
+  if (command === 'enroll') {
+    const parsed = parseEnrollArgs(argv.slice(1));
+    if (!parsed.ok) {
+      process.stderr.write(`${parsed.message}\n${ENROLL_USAGE}\n`);
+      await agent.stop();
+      process.exit(2);
+    }
+    const env = loadEnv();
+    const store = createCredentialStore(process.platform, process.env);
+    const trusted = loadTrustedCertificates({ caFile: env.AGENT_CA_FILE });
+    const client = new TransportClient({
+      serverUrl: env.API_BASE_URL,
+      // Enrollment sends no credential: the one-time token travels in the body.
+      credentials: { get: () => null },
+      ca: trusted.certificates,
+      agentVersion: AGENT_VERSION,
+    });
+    const detect = async () => {
+      const found = await detectPrimaryIp(primaryIpSources);
+      return found.ok
+        ? { ok: true as const, ipv4: found.ipv4 }
+        : { ok: false as const, reason: found.reason };
+    };
+    const code = await runEnroll({
+      poster: client,
+      store,
+      readToken: () =>
+        readEnrollmentToken(parsed.source, {
+          terminal: process.stdin as unknown as Parameters<
+            typeof readEnrollmentToken
+          >[1]['terminal'],
+          stdin: process.stdin,
+          write: (text) => void process.stderr.write(text),
+        }),
+      detectIp: detect,
+      agentVersion: AGENT_VERSION,
+      osFamily: process.platform === 'win32' ? 'windows' : 'linux',
+      replace: parsed.replace,
+      out: (line) => void process.stdout.write(`${line}\n`),
+    });
+    client.close();
+    await agent.stop();
+    process.exit(code);
+  }
+
   if (command === 'smoke') {
     // Address detection is reported as a status only (the address itself is not printed).
     const detected = await detectPrimaryIp(primaryIpSources);
@@ -121,6 +181,38 @@ export async function main(
     logLevel: env.LOG_LEVEL,
     logCapBytes: capBytes,
   });
+
+  // Collection starts only for an enrolled agent: the credential comes from the protection of this host, or the
+  // agent refuses to run (it never falls back to a place others can read).
+  const credentialStore = createCredentialStore(process.platform, process.env);
+  let storedCredential;
+  try {
+    storedCredential = await credentialStore.readCurrent();
+  } catch (error) {
+    logger.log(
+      'error',
+      'credentials',
+      error instanceof CredentialStoreError
+        ? error.message
+        : 'The credential store could not be read',
+    );
+    process.exit(1);
+  }
+  if (storedCredential === null) {
+    logger.log(
+      'error',
+      'credentials',
+      'This agent is not enrolled: run "agent enroll" with a token from an admin',
+    );
+    process.exit(3);
+  }
+  // The delivery and heartbeat loops use this holder (E7 wires them); the credential itself is never logged.
+  const credentials = new CredentialHolder(storedCredential);
+  logger.log('info', 'credentials', 'Credential loaded', {
+    store: credentialStore.kind,
+    agent_id: storedCredential.agentId,
+  });
+  void credentials;
 
   // One task per collector group; finished samples go to the queue in E5. Until then they are only counted
   // in the debug log.

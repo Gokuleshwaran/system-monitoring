@@ -5,7 +5,12 @@ export {
   TransportClient,
   interpretResponse,
 } from './client.js';
-export type { PostOptions, Poster, TransportClientOptions } from './client.js';
+export type {
+  AnonymousPoster,
+  PostOptions,
+  Poster,
+  TransportClientOptions,
+} from './client.js';
 export { classifyFailure, parseProblem } from './classify.js';
 export type {
   PauseReason,

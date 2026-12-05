@@ -45,6 +45,16 @@ interface RawResponse {
 }
 
 /** What the delivery code needs from a transport; `TransportClient` and the test fakes both provide it. */
+/** What the enrollment command needs: a POST that carries no credential. */
+export interface AnonymousPoster {
+  postAnonymous<T>(
+    path: string,
+    bodyText: string,
+    schema: z.ZodType<T>,
+    options?: PostOptions,
+  ): Promise<TransportOutcome<T>>;
+}
+
 export interface Poster {
   post<T>(
     path: string,
@@ -123,7 +133,7 @@ function failureReason(error: unknown): RetryReason {
   return 'network';
 }
 
-export class TransportClient implements Poster {
+export class TransportClient implements Poster, AnonymousPoster {
   private readonly base: URL;
   private readonly agent: https.Agent;
   private readonly connectTimeoutMs: number;
@@ -174,8 +184,10 @@ export class TransportClient implements Poster {
         path,
         bodyText,
         requestId,
-        credentials.agentId,
-        credentials.secret.reveal(),
+        {
+          agentId: credentials.agentId,
+          secret: credentials.secret.reveal(),
+        },
         options.signal,
       );
     } catch (error) {
@@ -193,12 +205,45 @@ export class TransportClient implements Poster {
     );
   }
 
+  /**
+   * POSTs without any credential: only the enrollment request (A1), whose body carries the one-time token. Same TLS
+   * rules, limits and classification as `post`. Never use it for anything else.
+   */
+  async postAnonymous<T>(
+    path: string,
+    bodyText: string,
+    schema: z.ZodType<T>,
+    options: PostOptions = {},
+  ): Promise<TransportOutcome<T>> {
+    const requestId = options.requestId ?? this.newRequestId();
+    let response: RawResponse;
+    try {
+      response = await this.send(
+        path,
+        bodyText,
+        requestId,
+        null,
+        options.signal,
+      );
+    } catch (error) {
+      return { kind: 'retry', reason: failureReason(error), requestId };
+    }
+    return interpretResponse(
+      {
+        status: response.status,
+        retryAfter: response.retryAfter,
+        text: response.text,
+      },
+      schema,
+      requestId,
+    );
+  }
+
   private send(
     path: string,
     bodyText: string,
     requestId: string,
-    agentId: string,
-    secret: string,
+    auth: { readonly agentId: string; readonly secret: string } | null,
     signal?: AbortSignal,
   ): Promise<RawResponse> {
     const body = Buffer.from(bodyText, 'utf8');
@@ -220,8 +265,13 @@ export class TransportClient implements Poster {
           port: url.port === '' ? 443 : Number(url.port),
           path: url.pathname,
           headers: {
-            Authorization: `Bearer ${secret}`,
-            'X-Agent-Id': agentId,
+            // Enrollment (A1) has no credential yet: the one-time token travels in the body instead.
+            ...(auth === null
+              ? {}
+              : {
+                  Authorization: `Bearer ${auth.secret}`,
+                  'X-Agent-Id': auth.agentId,
+                }),
             [REQUEST_ID_HEADER]: requestId,
             'Content-Type': 'application/json',
             'Content-Length': body.length,
