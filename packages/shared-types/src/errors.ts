@@ -212,6 +212,12 @@ export const ERROR_CATALOG = {
     detail: 'That endpoint does not support this method.',
     fixedDetail: true,
   },
+  process_data_not_found: {
+    status: 404,
+    retryable: false,
+    title: 'No process data yet',
+    detail: 'The machine has not reported process data (yet) for that request.',
+  },
   alert_not_found: {
     status: 404,
     retryable: false,

@@ -8,6 +8,7 @@ import { dashboardGuards } from './auth/guards.js';
 import type { TokenVerifier } from './auth/token-verifier.js';
 import type { Repositories } from './repositories/index.js';
 import { agentAdminRoutes } from './routes/agent-admin.js';
+import { alertRoutes } from './routes/alerts.js';
 import { auditEventRoutes } from './routes/audit-events.js';
 import { configRoutes } from './routes/config.js';
 import { credentialRotationRoutes } from './routes/credential-rotation.js';
@@ -15,9 +16,12 @@ import { enrollRoutes } from './routes/enroll.js';
 import { enrollmentTokenRoutes } from './routes/enrollment-tokens.js';
 import { healthRoutes } from './routes/health.js';
 import { heartbeatRoutes } from './routes/heartbeat.js';
+import { latestMetricsRoutes } from './routes/latest-metrics.js';
 import { machineRoutes } from './routes/machines.js';
+import { metricsHistoryRoutes } from './routes/metrics-history.js';
 import { metricsRoutes } from './routes/metrics.js';
 import { meRoutes } from './routes/me.js';
+import { processViewRoutes } from './routes/process-views.js';
 import { processRoutes } from './routes/processes.js';
 import type { RateLimits } from './security/limits.js';
 import type { SecurityAudit } from './security/security-audit.js';
@@ -46,7 +50,11 @@ export function compose(deps: {
       ...credentialRotationRoutes({ agents: repositories.agents }),
       ...heartbeatRoutes({ agents: repositories.agents }),
       ...metricsRoutes({ metrics: repositories.metrics }),
+      ...alertRoutes({ alerts: repositories.alerts }),
+      ...metricsHistoryRoutes({ history: repositories.metricsHistory }),
+      ...latestMetricsRoutes({ latest: repositories.latestMetrics }),
       ...processRoutes({ processes: repositories.processes }),
+      ...processViewRoutes({ processes: repositories.processReads }),
       ...configRoutes({ config: repositories.config }),
       ...auditEventRoutes({ audit: repositories.audit }),
     ],
