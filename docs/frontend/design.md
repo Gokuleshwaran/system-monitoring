@@ -1,0 +1,158 @@
+# Frontend design gate (E8-1, SMD-92)
+
+Status: **proposed, awaiting approval.** Nothing in this document is built. No dependency is installed and no UI code exists until the owner approves or changes the decisions in section 3 (`CLAUDE.md` section 13). Once approved, the decisions move to `.claude/OPEN_DECISIONS.md` as a closed section and the stories SMD-93 onward start.
+
+## 1. Current agreed baseline (not reopened here)
+
+- Next.js with React and TypeScript is the dashboard. No separate React app. The browser talks only to the Express API (`/api/v1`), never to agents, and never holds a Supabase service-role key (`pnpm check:bundle` scans the build).
+- The selected machine is identified by its **IP address** everywhere: routes, API calls, query keys, links. No `machine_id`. A changed IP is a new machine record and is not merged; the machine detail carries an association history (decision Q) that the UI must show.
+- Poll about every 5 seconds for latest data, paused when the tab is hidden. History windows 15m, 1h, 6h, 24h, 7d, 30d with server-side downsampling. No WebSockets, SSE or Realtime.
+- Roles: `admin` and `viewer`, one team. The API enforces roles on every request; the UI only decides what to show, using the matrix in `packages/api-contracts/src/roles.ts`. Alerts are acknowledge-only and in-app.
+- Unavailable metrics are `null` or `available: false` in the contract and must never be drawn as 0. Every machine view shows a last-updated time and a stale or offline state.
+- Auth: Supabase Auth in the browser (anon key, sign-in only), the access token sent as a Bearer token; the API verifies it and loads the role (`GET /api/v1/me`, D13).
+- What exists today in `apps/web`: Next.js 16 (App Router), React 19, zod, one `<h1>` page, `NEXT_PUBLIC_API_BASE_URL` validation, a Playwright smoke test that CI does not run. No styling, UI kit, chart library, Supabase client, API client or polling layer.
+
+## 2. Facts found that shape the design
+
+- **Next.js 16 renamed middleware to Proxy** (`proxy.ts`). `apps/web/AGENTS.md` says this version differs from older knowledge; each story reads the matching guide in `node_modules/next/dist/docs/` first.
+- **`NEXT_PUBLIC_*` values are inlined at build time.** The API URL and the Supabase public settings are frozen into the built bundle, so one Docker image cannot serve two environments. This matters for E10 (packaging), not for E8, but the build must take them as build arguments.
+- The Next docs ship guides for **SWR** and **TanStack Query** for client-side fetching.
+- The API serves every contract endpoint except **S5** (`PATCH /alert-rules/{rule_key}`, no story yet). The settings screen therefore shows alert rules read-only (D12) and offers no tuning.
+- `docs/HANDOFF.md` line 62 ("the live routes today are `/me` and M1 to M8") is stale: D1 to D13, S1 to S4 and M1 to M8 are served. It is corrected when E8 starts.
+- The contract mocks (`packages/api-contracts/src/mocks.ts`) cover D1 to D13 and S1 to S4, so every page can be built and unit tested without a running API.
+
+## 3. Decisions to approve
+
+Each decision lists the options, the trade-off, and a recommendation.
+
+### D1. Components and styling
+
+| Option                                                       | For                                                                                        | Against                                                   |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
+| **A. CSS Modules plus CSS variables, hand-built components** | No dependency, no build config, theme tokens in one file, fully accessible by construction | We write the small component set ourselves                |
+| B. Tailwind                                                  | Fast to write                                                                              | New dependencies and PostCSS config; utility noise        |
+| C. Component library (Radix, shadcn, MUI)                    | Ready dialogs, menus, tabs                                                                 | New dependency tree, visual lock-in, approval per package |
+
+**Recommend A.** The dashboard needs about ten primitives (table, tabs, badge, button, dialog, select, card, banner, skeleton, pagination). A native `<dialog>`, `<table>` and `<select>` already carry accessibility. Light and dark themes come from CSS variables and `prefers-color-scheme`.
+
+### D2. Charts
+
+| Option            | For                                                              | Against                                               |
+| ----------------- | ---------------------------------------------------------------- | ----------------------------------------------------- |
+| **A. Recharts**   | React-native, SVG (accessible, testable), enough for time series | Heavier bundle; fine because the server bounds points |
+| B. uPlot          | Tiny and very fast                                               | Canvas (weak accessibility), imperative API           |
+| C. Hand-built SVG | No dependency                                                    | We maintain axes, tooltips and scales                 |
+
+**Recommend A for line and area charts**, plus hand-built SVG for sparklines and gauges. Point counts are bounded by server-side downsampling, so SVG performance is not a concern. A chart never receives a `null` as 0: gaps stay gaps. One new dependency, approved before it is installed.
+
+### D3. Data fetching and polling
+
+| Option                                 | For                                                                                                          | Against                                             |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------- |
+| **A. SWR over a typed `fetch` client** | Interval refresh, pause when hidden, de-duplication, retry and keyed cache are built in; keys include the IP | One small dependency                                |
+| B. TanStack Query                      | More features (mutations, devtools)                                                                          | Larger than needed                                  |
+| C. Own `usePolling` hook               | No dependency                                                                                                | We re-implement visibility, dedupe, retry and races |
+
+**Recommend A.** `refreshInterval` of 5 s for latest data, `refreshWhenHidden: false`, and a request abort on unmount. Cache keys are `[path, ip, params]`. Errors are problem+json with the request id, which the UI shows so a user can quote it.
+
+### D4. Authentication in the browser
+
+| Option                                                               | For                                                                | Against                                                                                      |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| **A. `@supabase/supabase-js`, session client-side, token as Bearer** | Matches decision R; the Express API stays the only backend, no BFF | Token in browser storage (XSS exposure); brief unauthenticated flash while the session loads |
+| B. `@supabase/ssr` cookies plus `proxy.ts` redirects                 | No flash, server-side redirect                                     | Pulls Next server code into auth; the API needs the token as Bearer anyway                   |
+
+**Recommend A**, with a strict Content-Security-Policy in E10 to reduce XSS risk. The browser holds only the anon key (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`). Route protection is client-side (a guard component that waits for the session and `/me`); the API enforces access regardless, so a bypassed guard shows an empty shell and no data.
+
+### D5. Rendering model
+
+All dashboard data is fetched in the browser from the Express API. Layouts and shells are Server Components; pages that poll are Client Components. No Next.js route handlers proxy the API (no backend-for-frontend), and the API's CORS allowlist (`WEB_ORIGINS`) must contain the web origin. **Recommend this** because it keeps one backend and one place for authorization.
+
+### D6. Route tree
+
+```text
+/login
+/                              machine inventory (D1)
+/machines/[ip]                 overview: latest metrics, state, association history (D2, D3, D5)
+/machines/[ip]/history         historical charts with range picker (D4)
+/machines/[ip]/processes       process explorer: top, inventory (D5, D6)
+/machines/[ip]/alerts          alerts of this machine (D8)
+/machines/[ip]/settings        agent configuration (S1, S2), agent actions (M5 to M7), admin only
+/alerts                        all alerts (D7)
+/recommendations               all recommendations (D10); per machine tab uses D11
+/admin/tokens                  enrollment tokens (M1 to M3)
+/admin/agents                  agents (M4)
+/admin/defaults                default agent configuration (S3, S4)
+/admin/audit                   audit events (M8)
+```
+
+The `[ip]` segment is always the percent-encoded canonical IP (`encodeIpForPath`); the page decodes and validates it with `ipPathParamSchema` before any request. IPv6 is not accepted by the API in release 1, so an IPv6 address shows an "unsupported address" notice instead of a request.
+
+### D7. Machine selector
+
+The URL is the single source of truth for the selected machine. A selector in the header lists machines (D1, search by IP or hostname); choosing one navigates to the same sub-page for the new IP (`/machines/<new>/history` stays on history). There is no hidden or stored selection, so links and reloads always show the same machine.
+
+### D8. Roles in the UI
+
+`GET /api/v1/me` gives the role. The admin navigation group, settings, acknowledge buttons, token and agent actions render only for `admin`; a viewer who opens an admin URL sees a clear "admin only" page. The API still answers 403, and tests assert both sides.
+
+### D9. Tests and CI
+
+Vitest unit tests with the contract mocks for components and hooks (React Testing Library needs approval as a dev dependency). Playwright runs against the mock data, not the real API. **Recommend adding a Playwright CI job in SMD-111** (E8-20), not before: today no CI job runs `test:e2e`.
+
+### Dependencies this design would add (each needs approval before install)
+
+| Package                           | Used for                 | First story |
+| --------------------------------- | ------------------------ | ----------- |
+| `@supabase/supabase-js`           | Browser sign-in (D4)     | SMD-95      |
+| `swr`                             | Polling and caching (D3) | SMD-94      |
+| `recharts`                        | Time-series charts (D2)  | SMD-100     |
+| `@testing-library/react`, `jsdom` | Component tests (D9)     | SMD-93      |
+
+## 4. Layout and wireframes (text)
+
+```text
++--------------------------------------------------------------------------+
+| System Monitoring   [ machine: 10.0.0.11 v ]            admin  [Sign out] |
++----------------+---------------------------------------------------------+
+| Machines       |  10.0.0.11  web-01   Linux   ONLINE   updated 3 s ago    |
+| Alerts (2)     |  [Overview] [History] [Processes] [Alerts] [Settings]    |
+| Recommendations|  +--------------+ +--------------+ +------------------+  |
+| -- admin --    |  | CPU 12.5 %   | | Memory 50 %  | | GPU  n/a (not    |  |
+| Tokens         |  | sparkline    | | 6 / 12 GB    | | supported)       |  |
+| Agents         |  +--------------+ +--------------+ +------------------+  |
+| Defaults       |  Disks: C: 5/10 GB   Network: eth0 rx 20 kB/s tx 6 kB/s  |
+| Audit          |  Earlier addresses of this host: 10.0.0.7 (until ...)    |
++----------------+---------------------------------------------------------+
+```
+
+- **Inventory:** table of machines (IP, hostname, OS, state, last seen, open alerts); stale and offline rows are marked with text, not only colour.
+- **Overview:** cards per metric group; an unavailable group shows "not available" and a reason, never a zero; a stale banner appears when the last sample is older than the stale threshold.
+- **History:** range buttons (15m to 30d), one chart per group, gaps for missing buckets, markers where the association history shows an IP change.
+- **Processes:** two tabs, top by CPU and memory, and the full inventory with sorting and paging (cursor-bound to its capture time; a `cursor_expired` answer shows "reload list").
+- **Alerts:** list with severity and state, filter by machine, an Acknowledge button for admins only.
+
+## 5. State and polling design
+
+- One typed client (`lib/api`): `get(contract, params)` builds the path from the contract, parses the response with the contract's zod schema, and turns a problem+json body into a typed `ApiProblem` (code, status, request id). A failed parse is shown as an error, never silently rendered.
+- Hooks per resource (`useLatestMetrics(ip)`, `useMachines()`) wrap SWR with the polling interval and the paused-when-hidden rule. Time-bounded history is fetched on demand per range, not polled at 5 s.
+- Stale logic: a machine is stale when its newest sample time is older than a multiple of the configured interval (the exact threshold is read from the contract fields in SMD-97 and documented there).
+- The access token is read from the Supabase session on every request; a `401 session_invalid` signs the user out.
+
+## 6. Accessibility and responsive rules
+
+- Semantic HTML first (landmarks, `<table>` with headers, `<dialog>`), keyboard reachable controls, visible focus, no colour-only state (state also has text or an icon label), `prefers-reduced-motion` respected, contrast checked in both themes.
+- Charts have a text summary and a data table alternative.
+- Layout works from 360 px: the sidebar collapses into a menu, tables scroll horizontally inside their container.
+
+## 7. Risks
+
+- Browser-stored token and XSS: mitigated by the API enforcing everything, no dangerous HTML rendering, and a CSP in E10.
+- `NEXT_PUBLIC_*` frozen at build: build arguments in E10.
+- IPv6 addresses are rejected by the API in release 1; the UI refuses them early.
+- S5 is unserved: no rule tuning in the UI.
+- The backend e2e for a real agent is still open (see `docs/HANDOFF.md`); dashboard Playwright tests use mock data.
+
+## 8. Story order after approval
+
+Batch 1: SMD-93 setup, SMD-94 typed client and polling, SMD-95 auth. Batch 2: SMD-96 layout, SMD-97 inventory, SMD-98 selector and routing, SMD-99 overview. Batch 3: SMD-100 to SMD-103 (charts). Batch 4: SMD-104 to SMD-107 (processes, alerts, recommendations, settings). Batch 5: SMD-108 to SMD-111 (admin, states, responsive and accessibility, test suite).

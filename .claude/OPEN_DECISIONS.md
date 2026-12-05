@@ -173,6 +173,11 @@ Details, options and the field-to-column map are in `docs/api/contracts.md` (SMD
 
 - The queue directory is the optional env var `AGENT_QUEUE_DIR`, with a per-OS default (`/var/lib/smd-agent/queue`, Windows `%ProgramData%\SmdAgent\queue`). It is created owner-only and the agent refuses to start if it cannot be created or opened.
 
+### U. Frontend (PROPOSED 2026-12-06, awaiting approval; story SMD-92; details in `docs/frontend/design.md`)
+
+- Not approved yet; do not build on these. Proposed: hand-built components with CSS Modules and CSS variables (D1); Recharts for time series, hand-built SVG for sparklines (D2); SWR over a typed fetch client for polling (D3); `@supabase/supabase-js` client-side session with the token as Bearer, no cookies or BFF (D4); all data fetched in the browser from the Express API (D5); the route tree and URL-as-selected-machine rule (D6, D7); role-based visibility with the API as the enforcer (D8); Playwright CI job added in SMD-111 (D9).
+- Dependencies to approve before install: `@supabase/supabase-js`, `swr`, `recharts`, `@testing-library/react` and `jsdom`.
+
 ### Repository and tooling
 - Layout as in CLAUDE.md section 11. Node 22 LTS, pnpm workspaces, Zod for runtime validation, Vitest, Playwright, ESLint + Prettier, Husky hooks.
 - Trunk-based development with short-lived feature branches and pull-request review.
