@@ -10,6 +10,7 @@ import { EnrollmentTokenRepository } from './enrollment-tokens.js';
 import { LatestMetricsRepository } from './latest-metrics.js';
 import { MachineRepository } from './machines.js';
 import { MetricsRepository } from './metrics.js';
+import { ProcessReadRepository } from './process-reads.js';
 import { ProcessRepository } from './processes.js';
 import { ProfileRepository } from './profiles.js';
 import { SecurityEventRepository } from './security-events.js';
@@ -19,6 +20,7 @@ export interface Repositories {
   readonly metrics: MetricsRepository;
   readonly latestMetrics: LatestMetricsRepository;
   readonly processes: ProcessRepository;
+  readonly processReads: ProcessReadRepository;
   readonly config: ConfigRepository;
   readonly agents: AgentRepository;
   readonly profiles: ProfileRepository;
@@ -34,6 +36,7 @@ export function createRepositories(db: Queryable): Repositories {
     metrics: new MetricsRepository(db),
     latestMetrics: new LatestMetricsRepository(db),
     processes: new ProcessRepository(db),
+    processReads: new ProcessReadRepository(db),
     config: new ConfigRepository(db),
     agents: new AgentRepository(db),
     profiles: new ProfileRepository(db),
@@ -53,6 +56,7 @@ export {
   LatestMetricsRepository,
   MachineRepository,
   MetricsRepository,
+  ProcessReadRepository,
   ProcessRepository,
   ProfileRepository,
   SecurityEventRepository,

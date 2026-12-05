@@ -112,6 +112,7 @@ Body of every error (RFC 9457):
 | `forbidden`                                      | 403    | no        | The role is not allowed to call this endpoint.                                                                                    |
 | `ip_not_allowed`                                 | 403    | no        | The reported IP is outside the network the agent is bound to (E6-1). Audited; the agent pauses and keeps probing.                 |
 | `machine_not_found`                              | 404    | no        | No machine record for `{ip}`.                                                                                                     |
+| `process_data_not_found`                         | 404    | no        | A registered machine that has no top-process snapshot (D5) or no inventory (D6) yet (E7-11).                                      |
 | `alert_not_found`                                | 404    | no        | No alert with that id on that machine.                                                                                            |
 | `token_not_found`                                | 404    | no        | No enrollment token with that id.                                                                                                 |
 | `no_active_agent`                                | 404    | no        | The machine has no active agent (revoke or rotate has nothing to act on).                                                         |
@@ -393,6 +394,8 @@ All are `GET`, role both, with `401 session_invalid`, `404 machine_not_found` (m
 **D4 history.** Query: `range` or `from` and `to` (2.7), `groups` (comma list of `cpu`, `memory`, `gpu`, `disk`, `network`; default all). Response: `machine_ip`, `from`, `to`, `bucket_seconds`, `source` (`raw` or `rollup`), `points[]` ascending by `t` (bucket start). Each point has `t` and, per requested group, `avg`, `min`, `max` of its main value: `cpu_pct`, `mem_used_pct`, `gpu_util_pct`; plus `disk_used_pct_max` (max), `disk_read_bps` and `disk_write_bps` (avg), `net_rx_bps` and `net_tx_bps` (avg). Values are null when the machine never reported them in that bucket. Empty buckets are omitted (2.8).
 
 **D5 top processes.** Query: optional `at` (timestamp; the newest snapshot at or before it; default newest). Response: `machine_ip`, `sampled_at`, `by_cpu[]` and `by_memory[]` of `{ rank, pid, name, cpu_pct, mem_bytes }`. After 24 hours snapshots are one per minute (decision L), so `sampled_at` can be up to a minute earlier than `at`.
+
+**No data yet (D5, D6; E7-11, approved).** A registered machine without any top-process snapshot at or before `at` (D5) or without an inventory (D6) is `404 process_data_not_found`; an unknown IP stays `404 machine_not_found`. The response schemas are unchanged.
 
 **D6 inventory.** Query: `sort` (`cpu_pct` default descending, `mem_bytes`, `name`, `pid`), `order`, paging. Response: `machine_ip`, `captured_at`, `process_count`, `items[]` of `{ pid, name, cpu_pct, mem_bytes, started_at }`, `next_cursor`. The cursor is tied to one `captured_at`; if a newer inventory arrives between pages the next call fails with `cursor_expired` and the client restarts from the first page.
 

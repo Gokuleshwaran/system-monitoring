@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CURSOR_MAX_AGE_MS,
+  decodeInventoryCursor,
   decodeMachineCursor,
   decodeTimeIdCursor,
+  encodeInventoryCursor,
   encodeMachineCursor,
   encodeTimeIdCursor,
 } from './cursor.js';
@@ -108,5 +111,69 @@ describe('machine list cursor (D1)', () => {
         },
       ),
     ).toThrow(ApiError);
+  });
+});
+
+describe('inventory cursor (D6)', () => {
+  const NOW = new Date('2026-12-05T10:00:00.000Z');
+  const BASE = {
+    sort: 'cpu_pct',
+    order: 'desc',
+    capturedKey: '2026-12-05T09:59:00.000000Z',
+    offset: 50,
+    issuedAtMs: NOW.getTime() - 1000,
+  } as const;
+  const expected = { sort: 'cpu_pct', order: 'desc' } as const;
+
+  it('round-trips and is URL-safe', () => {
+    const text = encodeInventoryCursor(BASE);
+    expect(text).toMatch(/^[A-Za-z0-9_-]+$/);
+    expect(decodeInventoryCursor(text, expected, NOW)).toEqual(BASE);
+  });
+
+  it('refuses a cursor the server did not issue as cursor_invalid', () => {
+    const b64 = (value: unknown) =>
+      Buffer.from(JSON.stringify(value)).toString('base64url');
+    const ok = [
+      BASE.sort,
+      BASE.order,
+      BASE.capturedKey,
+      BASE.offset,
+      BASE.issuedAtMs,
+    ];
+    for (const bad of [
+      '',
+      'not-a-cursor',
+      b64([1]),
+      b64([...ok, 'extra']),
+      b64(['name', ...ok.slice(1)]), // another sort
+      b64([ok[0], 'asc', ...ok.slice(2)]), // another order
+      b64([...ok.slice(0, 2), 'yesterday', ...ok.slice(3)]),
+      b64([...ok.slice(0, 3), 0, ok[4]]), // offset 0 is never issued
+      b64([...ok.slice(0, 3), -5, ok[4]]),
+      b64([...ok.slice(0, 3), 1.5, ok[4]]),
+      b64([...ok.slice(0, 3), 5001, ok[4]]),
+      b64([...ok.slice(0, 4), NOW.getTime() + 3_600_000]), // issued in the future
+      b64({ a: 1 }),
+    ]) {
+      expect(() => decodeInventoryCursor(bad, expected, NOW), bad).toThrow(
+        expect.objectContaining({ code: 'cursor_invalid' }),
+      );
+    }
+  });
+
+  it('answers cursor_expired for a cursor older than 15 minutes, and accepts one just inside', () => {
+    const old = encodeInventoryCursor({
+      ...BASE,
+      issuedAtMs: NOW.getTime() - CURSOR_MAX_AGE_MS - 1,
+    });
+    expect(() => decodeInventoryCursor(old, expected, NOW)).toThrow(
+      expect.objectContaining({ code: 'cursor_expired' }),
+    );
+    const edge = encodeInventoryCursor({
+      ...BASE,
+      issuedAtMs: NOW.getTime() - CURSOR_MAX_AGE_MS,
+    });
+    expect(decodeInventoryCursor(edge, expected, NOW).offset).toBe(50);
   });
 });

@@ -19,6 +19,7 @@ import { latestMetricsRoutes } from './routes/latest-metrics.js';
 import { machineRoutes } from './routes/machines.js';
 import { metricsRoutes } from './routes/metrics.js';
 import { meRoutes } from './routes/me.js';
+import { processViewRoutes } from './routes/process-views.js';
 import { processRoutes } from './routes/processes.js';
 import type { RateLimits } from './security/limits.js';
 import type { SecurityAudit } from './security/security-audit.js';
@@ -49,6 +50,7 @@ export function compose(deps: {
       ...metricsRoutes({ metrics: repositories.metrics }),
       ...latestMetricsRoutes({ latest: repositories.latestMetrics }),
       ...processRoutes({ processes: repositories.processes }),
+      ...processViewRoutes({ processes: repositories.processReads }),
       ...configRoutes({ config: repositories.config }),
       ...auditEventRoutes({ audit: repositories.audit }),
     ],
