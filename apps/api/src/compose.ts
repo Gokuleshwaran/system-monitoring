@@ -15,6 +15,7 @@ import { enrollRoutes } from './routes/enroll.js';
 import { enrollmentTokenRoutes } from './routes/enrollment-tokens.js';
 import { healthRoutes } from './routes/health.js';
 import { heartbeatRoutes } from './routes/heartbeat.js';
+import { latestMetricsRoutes } from './routes/latest-metrics.js';
 import { machineRoutes } from './routes/machines.js';
 import { metricsRoutes } from './routes/metrics.js';
 import { meRoutes } from './routes/me.js';
@@ -46,6 +47,7 @@ export function compose(deps: {
       ...credentialRotationRoutes({ agents: repositories.agents }),
       ...heartbeatRoutes({ agents: repositories.agents }),
       ...metricsRoutes({ metrics: repositories.metrics }),
+      ...latestMetricsRoutes({ latest: repositories.latestMetrics }),
       ...processRoutes({ processes: repositories.processes }),
       ...configRoutes({ config: repositories.config }),
       ...auditEventRoutes({ audit: repositories.audit }),

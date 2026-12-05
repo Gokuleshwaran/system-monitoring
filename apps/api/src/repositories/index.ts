@@ -7,6 +7,7 @@ import { AuditRepository } from './audit.js';
 import { ConfigRepository } from './config.js';
 import { AgentRepository } from './agents.js';
 import { EnrollmentTokenRepository } from './enrollment-tokens.js';
+import { LatestMetricsRepository } from './latest-metrics.js';
 import { MachineRepository } from './machines.js';
 import { MetricsRepository } from './metrics.js';
 import { ProcessRepository } from './processes.js';
@@ -16,6 +17,7 @@ import { SecurityEventRepository } from './security-events.js';
 export interface Repositories {
   readonly machines: MachineRepository;
   readonly metrics: MetricsRepository;
+  readonly latestMetrics: LatestMetricsRepository;
   readonly processes: ProcessRepository;
   readonly config: ConfigRepository;
   readonly agents: AgentRepository;
@@ -30,6 +32,7 @@ export function createRepositories(db: Queryable): Repositories {
   return {
     machines: new MachineRepository(db),
     metrics: new MetricsRepository(db),
+    latestMetrics: new LatestMetricsRepository(db),
     processes: new ProcessRepository(db),
     config: new ConfigRepository(db),
     agents: new AgentRepository(db),
@@ -47,6 +50,7 @@ export {
   AgentRepository,
   ConfigRepository,
   EnrollmentTokenRepository,
+  LatestMetricsRepository,
   MachineRepository,
   MetricsRepository,
   ProcessRepository,
