@@ -25,6 +25,8 @@ export const envSchema = logEnvSchema.extend({
   API_BASE_URL: z.url().refine((value) => value.startsWith('https://'), {
     message: 'must be an https:// URL',
   }),
+  /** An extra PEM file of trusted CA certificates (a private CA), added to the operating system's store. */
+  AGENT_CA_FILE: z.string().min(1).optional(),
 });
 
 export type Env = z.output<typeof envSchema>;

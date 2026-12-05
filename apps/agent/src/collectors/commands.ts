@@ -5,7 +5,13 @@
 import { join } from 'node:path';
 
 export interface AllowedCommand {
-  readonly id: 'powershell' | 'nvidia-smi' | 'netstat' | 'fsutil';
+  readonly id:
+    | 'powershell'
+    | 'powershell-dpapi'
+    | 'icacls'
+    | 'nvidia-smi'
+    | 'netstat'
+    | 'fsutil';
   readonly executable: string;
   readonly args: readonly string[];
   readonly timeoutMs: number;
@@ -60,4 +66,73 @@ export const LINUX_NVIDIA_SMI_PATHS = [
 
 export function windowsNvidiaSmiPath(): string {
   return join(system32(), 'nvidia-smi.exe');
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Credential protection on Windows (E6-8, docs/security/enrollment-credentials-design.md section 4.4)
+// ---------------------------------------------------------------------------------------------------------------
+
+// Fixed scripts, encoded: the DATA arrives on standard input (as base64), never in the script or on a command line,
+// so a credential is never visible in a process list. The scripts have no parameter and read nothing else.
+const DPAPI_PREAMBLE =
+  "$ProgressPreference='SilentlyContinue';$ErrorActionPreference='Stop';Add-Type -AssemblyName System.Security;" +
+  '$i=[Console]::In.ReadToEnd().Trim();$b=[Convert]::FromBase64String($i);';
+const DPAPI_SCOPE =
+  '[System.Security.Cryptography.DataProtectionScope]::CurrentUser';
+const DPAPI_SCRIPTS = {
+  protect:
+    DPAPI_PREAMBLE +
+    `$o=[System.Security.Cryptography.ProtectedData]::Protect($b,$null,${DPAPI_SCOPE});[Console]::Out.Write([Convert]::ToBase64String($o))`,
+  unprotect:
+    DPAPI_PREAMBLE +
+    `$o=[System.Security.Cryptography.ProtectedData]::Unprotect($b,$null,${DPAPI_SCOPE});[Console]::Out.Write([Convert]::ToBase64String($o))`,
+} as const;
+
+/** One short-lived PowerShell process that protects or unprotects the base64 data on its standard input. */
+export function dpapiCommand(mode: 'protect' | 'unprotect'): AllowedCommand {
+  return {
+    id: 'powershell-dpapi',
+    executable: join(system32(), 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
+    args: [
+      '-NoProfile',
+      '-NonInteractive',
+      '-EncodedCommand',
+      Buffer.from(DPAPI_SCRIPTS[mode], 'utf16le').toString('base64'),
+    ],
+    timeoutMs: 15_000,
+  };
+}
+
+/** Well-known SIDs, so the call does not depend on the language of the system or on any user name. */
+export const ACL_PRINCIPALS = [
+  '*S-1-5-18', // SYSTEM
+  '*S-1-5-32-544', // Administrators
+  '*S-1-3-4', // OWNER RIGHTS: the service account that created the directory
+] as const;
+
+/**
+ * Restricts the credential directory to SYSTEM, Administrators and its owner, with no inherited rights. The
+ * directory is the fixed `credentialDirectory()` location, never a value from a config file or the environment.
+ */
+export function icaclsRestrictCommand(directory: string): AllowedCommand {
+  return {
+    id: 'icacls',
+    executable: join(system32(), 'icacls.exe'),
+    args: [
+      directory,
+      '/inheritance:r',
+      '/grant:r',
+      ...ACL_PRINCIPALS.map((principal) => `${principal}:(OI)(CI)F`),
+    ],
+    timeoutMs: 10_000,
+  };
+}
+
+/** `%ProgramData%\SmdAgent\credentials`, with the standard fallback. The only place the Windows store uses. */
+export function windowsCredentialDirectory(): string {
+  return join(
+    process.env['ProgramData'] ?? String.raw`C:\ProgramData`,
+    'SmdAgent',
+    'credentials',
+  );
 }

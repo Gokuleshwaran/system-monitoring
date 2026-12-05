@@ -87,6 +87,8 @@ export class FakeApi implements Poster {
     config: DEFAULT_AGENT_CONFIG,
   };
   requiredAction: 'none' | 're_enroll' = 'none';
+  /** An admin asked for a credential rotation (E6-6): the heartbeat answer carries `rotate_credential: true`. */
+  rotateCredential = false;
   readonly heartbeats: Array<Record<string, unknown>> = [];
   readonly script: Behavior[] = [];
   default: Behavior = { kind: 'ok' };
@@ -293,6 +295,7 @@ export class FakeApi implements Poster {
           ? { config: current.config }
           : {}),
         required_action: this.requiredAction,
+        ...(this.rotateCredential ? { rotate_credential: true } : {}),
       },
     };
   }

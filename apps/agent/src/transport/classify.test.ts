@@ -29,6 +29,7 @@ describe('recognized API errors', () => {
     ['credential_invalid', 'paused'],
     ['credential_missing', 'paused'],
     ['ip_already_claimed', 'paused'],
+    ['ip_not_allowed', 'paused'],
     ['agent_ip_mismatch', 'retry'],
     ['rate_limited', 'retry'],
     ['storage_unavailable', 'retry'],

@@ -63,6 +63,8 @@ export interface HeartbeatDeps {
   /** The server delivered the configuration; the scheduler re-reads its intervals here. */
   readonly onConfigApplied?: (changed: readonly string[]) => void;
   readonly onReEnroll?: () => void;
+  /** An admin asked for a credential rotation (E6-6): the agent generates a new secret and registers its hash. */
+  readonly onRotateRequested?: () => void;
   readonly onRevoked?: () => void;
   readonly onPaused?: (reason: PauseReason) => void;
   /** Called with every successful answer's clock readings (E5-9). */
@@ -204,6 +206,7 @@ export class HeartbeatSender {
           deps.onReEnroll?.();
         }
         this.requiredAction = answer.required_action;
+        if (answer.rotate_credential === true) deps.onRotateRequested?.();
         deps.onClockReading?.({
           skewMs: estimateClockSkewMs({
             sentAt: sentAt.toISOString(),

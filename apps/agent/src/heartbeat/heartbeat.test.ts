@@ -57,6 +57,7 @@ function sender(overrides: Partial<HeartbeatDeps> = {}): HeartbeatSender {
     uptimeSeconds: () => 123.7,
     onConfigApplied: (changed) => events.push(`config:${changed.join(',')}`),
     onReEnroll: () => events.push('re_enroll'),
+    onRotateRequested: () => events.push('rotate'),
     onRevoked: () => events.push('revoked'),
     onPaused: (reason) => events.push(`paused:${reason}`),
     ...overrides,
@@ -250,6 +251,19 @@ describe('server-driven configuration (AC3)', () => {
     expect(seen).toEqual([
       ['intervals_s.cpu_mem', 'intervals_s.heartbeat', 'top_n'],
     ]);
+  });
+});
+
+describe('credential rotation request (E6-6)', () => {
+  it('tells the rotation side when the server asks, and not otherwise', async () => {
+    const s = sender();
+    await s.beat();
+    expect(events).not.toContain('rotate');
+    rig.api.rotateCredential = true;
+    await s.beat();
+    await s.beat();
+    // Every answer that carries the flag asks again: the rotation side ignores a request while it is busy.
+    expect(events.filter((event) => event === 'rotate')).toHaveLength(2);
   });
 });
 
