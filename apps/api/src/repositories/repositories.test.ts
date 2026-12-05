@@ -59,6 +59,9 @@ describe('repositories (AC: all queries parameterized)', () => {
         credential_hash: 'hash',
         status: 'revoked',
         bound_cidr: '10.0.0.0/24',
+        next_credential_hash: null,
+        next_expired: false,
+        rotation_requested: false,
       },
     ]);
     expect(
@@ -68,6 +71,9 @@ describe('repositories (AC: all queries parameterized)', () => {
       credentialHash: 'hash',
       status: 'revoked',
       boundCidr: '10.0.0.0/24',
+      nextCredentialHash: null,
+      nextExpired: false,
+      rotationRequested: false,
     });
     expect(calls[0]?.values).toEqual(["x' or '1'='1"]);
     expect(calls[0]?.text).toContain('$1::uuid');

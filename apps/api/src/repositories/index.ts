@@ -2,6 +2,7 @@
 // runs on the pool or inside a transaction. The remaining aggregates (metrics, processes, configuration, alerts)
 // arrive with the endpoints that need them (E7-5 onwards); nothing is written here before it has a consumer.
 import type { Queryable } from '../db/database.js';
+import { AgentAdminRepository } from './agent-admin.js';
 import { AgentRepository } from './agents.js';
 import { EnrollmentTokenRepository } from './enrollment-tokens.js';
 import { MachineRepository } from './machines.js';
@@ -11,6 +12,7 @@ export interface Repositories {
   readonly machines: MachineRepository;
   readonly agents: AgentRepository;
   readonly profiles: ProfileRepository;
+  readonly agentAdmin: AgentAdminRepository;
   readonly enrollmentTokens: EnrollmentTokenRepository;
 }
 
@@ -19,11 +21,13 @@ export function createRepositories(db: Queryable): Repositories {
     machines: new MachineRepository(db),
     agents: new AgentRepository(db),
     profiles: new ProfileRepository(db),
+    agentAdmin: new AgentAdminRepository(db),
     enrollmentTokens: new EnrollmentTokenRepository(db),
   };
 }
 
 export {
+  AgentAdminRepository,
   AgentRepository,
   EnrollmentTokenRepository,
   MachineRepository,

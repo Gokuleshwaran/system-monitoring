@@ -11,6 +11,8 @@ import { createLogger } from './logging/logger.js';
 import { createRepositories } from './repositories/index.js';
 import { agentGuard } from './auth/agent-guard.js';
 import { enrollmentGuard } from './auth/enrollment-guard.js';
+import { agentAdminRoutes } from './routes/agent-admin.js';
+import { credentialRotationRoutes } from './routes/credential-rotation.js';
 import { enrollRoutes } from './routes/enroll.js';
 import { enrollmentTokenRoutes } from './routes/enrollment-tokens.js';
 import { healthRoutes } from './routes/health.js';
@@ -41,6 +43,8 @@ const { app, routes } = createApp({
     ...meRoutes(),
     ...enrollmentTokenRoutes({ tokens: repositories.enrollmentTokens }),
     ...enrollRoutes({ agents: repositories.agents }),
+    ...agentAdminRoutes({ agents: repositories.agentAdmin }),
+    ...credentialRotationRoutes({ agents: repositories.agents }),
   ],
   guards: {
     ...dashboardGuards({ verifier, profiles: repositories.profiles }),

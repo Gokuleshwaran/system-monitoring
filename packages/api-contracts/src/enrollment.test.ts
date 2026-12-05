@@ -291,6 +291,8 @@ describe('M1 to M6 admin contracts', () => {
         agent_version: '0.1.0',
         last_seen_at: NOW,
         machine_ip: '10.0.0.11',
+        bound_cidr: '10.0.0.0/24',
+        rotation: 'none',
       }).success,
     ).toBe(true);
     expect(

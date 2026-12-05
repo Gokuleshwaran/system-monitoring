@@ -1,6 +1,6 @@
 # API contracts: design document
 
-> **Implementation status:** M1 to M3 and A1 are served by `apps/api` (E6-2, E6-3); all contracts of release 1 are implemented as schemas in `packages/api-contracts` (H1, A1 to A5, D1 to D13, S1 to S5, M1 to M6; E3-2 to E3-11), with mock data for the web app and shared valid/invalid fixtures (`@smd/api-contracts/fixtures`) replayed by the API and agent tests. CI runs `pnpm check:contracts`, which compares every contract's request and response fields with `packages/api-contracts/contract-baseline.json` and fails on a breaking change unless the version path is bumped (`pnpm contracts:update` records an intended change). No route exists in `apps/api` yet.
+> **Implementation status:** M1 to M7, A1 and A6 are served by `apps/api` (E6-2, E6-3, E6-6, E6-7); all contracts of release 1 are implemented as schemas in `packages/api-contracts` (H1, A1 to A6, D1 to D13, S1 to S5, M1 to M7; E3-2 to E3-11, E6-6), with mock data for the web app and shared valid/invalid fixtures (`@smd/api-contracts/fixtures`) replayed by the API and agent tests. CI runs `pnpm check:contracts`, which compares every contract's request and response fields with `packages/api-contracts/contract-baseline.json` and fails on a breaking change unless the version path is bumped (`pnpm contracts:update` records an intended change). No route exists in `apps/api` yet.
 >
 > **Status: design for review (Jira SMD-23, story E3-1, epic SMD-22).** The product owner approved the recommendations in this document on 2026-12-03 ("go with all recommendations"); the document as a whole counts as approved when its pull request is merged. No route is added to `apps/api` by the contract stories. Section 11 lists the details I chose without an explicit recommendation, so they can be confirmed or changed in review.
 
@@ -118,6 +118,7 @@ Body of every error (RFC 9457):
 | `ip_already_claimed`                             | 409    | no        | Another active agent holds the reported IP. The claim is rejected and audited.                                                    |
 | `agent_ip_mismatch`                              | 409    | yes       | A data request reports an IP the agent is not associated with. Send a heartbeat (which re-associates), then retry the same batch. |
 | `alert_already_cleared`                          | 409    | no        | The alert is cleared and cannot be acknowledged.                                                                                  |
+| `rotation_not_requested`                         | 409    | no        | The agent tried to register a new credential but no admin asked for a rotation (A6).                                              |
 | `enrollment_token_expired`                       | 410    | no        | The token's expiry time has passed.                                                                                               |
 | `payload_too_large`                              | 413    | no        | The body exceeds the size limit (2.9).                                                                                            |
 | `unsupported_media_type`                         | 415    | no        | Not `application/json`.                                                                                                           |
@@ -194,6 +195,7 @@ Roles: `agent` = agent credential, `admin`/`viewer` = dashboard session. "Both" 
 | A3  | `POST /api/v1/agent/metrics`                               | agent            | E3-6  | Metric batch                                      |
 | A4  | `POST /api/v1/agent/processes/top`                         | agent            | E3-7  | Top-process snapshots                             |
 | A5  | `POST /api/v1/agent/processes/inventory`                   | agent            | E3-7  | Full process inventory                            |
+| A6  | `POST /api/v1/agent/credential/rotate`                     | agent            | E6-6  | Register the hash of a new credential (rotation)  |
 | D1  | `GET /api/v1/machines`                                     | both             | E3-10 | Machine inventory                                 |
 | D2  | `GET /api/v1/machines/{ip}`                                | both             | E3-10 | Machine detail and capabilities                   |
 | D3  | `GET /api/v1/machines/{ip}/metrics/latest`                 | both             | E3-10 | Latest values                                     |
@@ -218,6 +220,7 @@ Roles: `agent` = agent credential, `admin`/`viewer` = dashboard session. "Both" 
 | M4  | `GET /api/v1/admin/agents`                                 | admin            | E3-8  | List agents                                       |
 | M5  | `POST /api/v1/machines/{ip}/agent/revoke`                  | admin            | E3-8  | Revoke the machine's active agent                 |
 | M6  | `POST /api/v1/machines/{ip}/agent/rotate-credential`       | admin            | E3-8  | Issue a new credential (returned once)            |
+| M7  | `POST /api/v1/machines/{ip}/agent/request-rotation`        | admin            | E6-6  | Ask the agent to rotate its credential            |
 | H1  | `GET /api/v1/health`                                       | none             | E3-4  | Liveness                                          |
 
 Reserved, defined later: the admin audit-log view (E6-12) and user/profile management (see section 11). Every route above is read-only except those with `POST`, `PUT` or `PATCH`; no endpoint mutes, escalates, kills a process, runs a command or changes a host.
@@ -271,14 +274,15 @@ Request:
 
 Response `200`:
 
-| Field             | Type                  | Notes                                                                                                          |
-| ----------------- | --------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `server_time`     | timestamp             | Lets the agent compute clock skew.                                                                             |
-| `machine_ip`      | IPv4                  | The machine record the agent is now associated with (changes after a re-association; use it as `reported_ip`). |
-| `ip_changed`      | boolean               | True when this heartbeat re-associated the agent (a new machine record was created; the old one is unchanged). |
-| `config_version`  | integer               | The current effective version.                                                                                 |
-| `config`          | object, optional      | Omitted when the agent's `config_version` equals the current one.                                              |
-| `required_action` | `none` or `re_enroll` | `re_enroll` when the server has no usable enrollment for this agent.                                           |
+| Field               | Type                  | Notes                                                                                                                        |
+| ------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `server_time`       | timestamp             | Lets the agent compute clock skew.                                                                                           |
+| `machine_ip`        | IPv4                  | The machine record the agent is now associated with (changes after a re-association; use it as `reported_ip`).               |
+| `ip_changed`        | boolean               | True when this heartbeat re-associated the agent (a new machine record was created; the old one is unchanged).               |
+| `config_version`    | integer               | The current effective version.                                                                                               |
+| `config`            | object, optional      | Omitted when the agent's `config_version` equals the current one.                                                            |
+| `required_action`   | `none` or `re_enroll` | `re_enroll` when the server has no usable enrollment for this agent.                                                         |
+| `rotate_credential` | boolean, optional     | `true` when an admin asked for a credential rotation and none is pending: the agent then calls A6 (E6-6). Omitted otherwise. |
 
 `config` object (all values within their floors and ceilings; defaults shown):
 
@@ -416,11 +420,15 @@ All are `GET`, role both, with `401 session_invalid`, `404 machine_not_found` (m
 
 **M3 revoke a token.** Sets the expiry to now and audits it (`enrollment_token.revoked`); `200` returns the token's list item; repeating it changes nothing. `404 token_not_found`; revoking a used token is `409 enrollment_token_used`.
 
-**M4 list agents.** Paging, newest first. Item: `agent_id`, `status` (`active` or `revoked`), `enrolled_at`, `credential_rotated_at`, `revoked_at`, `agent_version`, `last_seen_at`, `machine_ip` (the IP of its open history row, or null once revoked). `agent_id` is here as the authentication and lifecycle identity; it is not a machine key.
+**M4 list agents.** Paging, newest first. Item: `agent_id`, `status` (`active` or `revoked`), `enrolled_at`, `credential_rotated_at`, `revoked_at`, `agent_version`, `last_seen_at`, `machine_ip` (the IP of its open history row, or null once revoked), `bound_cidr` (the network it may claim IPs in), `rotation` (`none`, `requested` when an admin asked for a rotation, `pending` when the agent registered its next credential). `agent_id` is here as the authentication and lifecycle identity; it is not a machine key.
 
 **M5 revoke.** `POST /api/v1/machines/{ip}/agent/revoke`, no body. Revokes the agent that is active on that IP, releases the IP (so a new agent can enroll), and writes an audit event. `200`: `agent_id`, `status`, `revoked_at`. `404 no_active_agent`. From that moment its credential is rejected with `401 credential_revoked`.
 
-**M6 rotate.** `POST /api/v1/machines/{ip}/agent/rotate-credential`, no body. Issues a new credential for the agent active on that IP; the old one stops working **immediately** (the database holds one credential hash per agent). `200`: `agent_id`, `credential` (**returned once**), `credential_rotated_at`. The admin delivers the new credential to the host; automatic delivery with a grace period would need a database change and is decided in E6-1.
+**M6 rotate.** `POST /api/v1/machines/{ip}/agent/rotate-credential`, no body. Issues a new credential for the agent active on that IP; the old one stops working **immediately** (the database holds one credential hash per agent). `200`: `agent_id`, `credential` (**returned once**), `credential_rotated_at`. The admin delivers the new credential to the host. This is the emergency path (a suspected leak); the graceful path is M7 and A6.
+
+**M7 request a rotation.** `POST /api/v1/machines/{ip}/agent/request-rotation`, no body. Marks the agent active on that IP as asked to rotate (audited; asking again changes nothing). The agent's next heartbeat response carries `rotate_credential: true` until it has registered a new credential. `200`: `agent_id`, `rotation` (`requested` or `pending`), `rotation_requested_at`. `404 no_active_agent`.
+
+**A6 register the next credential.** `POST /api/v1/agent/credential/rotate`, authenticated with the current credential. Body: `new_credential_hash`, the SHA-256 (64 lowercase hex characters) of a credential the **agent generated itself**: the server never sees the secret until the agent uses it. Valid for 10 minutes beside the current credential; the same hash again changes nothing, a different one replaces it. The first successful request made with the new credential promotes it (the old one is refused from that moment); if it is never used the pending credential expires, the old one stays valid, an audit event records it and the heartbeat asks again. `200`: `rotation_expires_at`. `409 rotation_not_requested` when no admin asked; `400` for a value that is not a digest or equals the current credential.
 
 ## 7. Role matrix
 
@@ -428,11 +436,11 @@ All are `GET`, role both, with `401 session_invalid`, `404 machine_not_found` (m
 | -------------------- | ------ | ----- | ----- |
 | H1 health            | yes    | yes   | yes   |
 | A1 enroll            | no     | no    | token |
-| A2 to A5             | no     | no    | yes   |
+| A2 to A6             | no     | no    | yes   |
 | D1 to D8, D10 to D13 | yes    | yes   | no    |
 | D9 acknowledge       | no     | yes   | no    |
 | S1 to S5             | no     | yes   | no    |
-| M1 to M6             | no     | yes   | no    |
+| M1 to M7             | no     | yes   | no    |
 
 The API enforces this itself (the backend is the trusted boundary); the row level security policies in the database (SMD-19) are a second layer and agree with it: viewers read monitoring data, admins also read and manage agents, tokens, configuration and alert rules, and acknowledge alerts.
 

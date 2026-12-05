@@ -7,9 +7,11 @@
 //   * A CORRECT credential of a revoked agent -> 401 credential_revoked. Only someone who holds the real credential
 //     learns the agent was revoked; a wrong guess against a revoked agent is just credential_invalid.
 //
-// Work is constant: for an unknown agent the presented secret is still hashed and compared with a fixed dummy
-// digest, so response time does not tell whether an agent id exists. Digests are compared in constant time. There
-// is no authentication cache in release 1: the record is read on every request, so a revocation applies at once.
+// Work is constant: the presented secret is hashed and compared with BOTH the current and the pending digest (a fixed
+// dummy stands in for a missing one), so response time tells neither whether an agent id exists nor whether a rotation
+// is pending. Digests are compared in constant time. During a rotation (E6-6) the pending credential is accepted
+// beside the current one until it expires, and its first successful use promotes it in the database. There is no
+// authentication cache in release 1: the record is read on every request, so a revocation applies at once.
 // The credential, its hash and the agent id of a failed attempt are never logged or put in an error.
 import type { RequestHandler } from 'express';
 import { ApiError } from '../http/errors.js';
@@ -25,6 +27,8 @@ import {
 export interface AuthenticatedAgent {
   readonly agentId: string;
   readonly boundCidr: string | null;
+  /** True when an admin asked for a rotation and none is pending: the heartbeat tells the agent (A2). */
+  readonly rotateCredential: boolean;
 }
 
 declare global {
@@ -39,6 +43,11 @@ declare global {
 
 export interface AgentSource {
   findAuthRecord(agentId: string): Promise<AgentAuthRecord | null>;
+  /** Promotes the pending credential if it is the one presented; clears an expired one. */
+  settlePending(
+    agentId: string,
+    presentedHash: string,
+  ): Promise<'ok' | 'expired' | 'none'>;
 }
 
 export interface AgentGuardDeps {
@@ -76,13 +85,45 @@ export function agentGuard(deps: AgentGuardDeps): Pick<Guards, 'agent'> {
       }
       const presented = sha256Hex(match[1] as string);
       const record = await deps.agents.findAuthRecord(agentId.toLowerCase());
-      const equal = compare(
+      const matchesCurrent = compare(
         presented,
         record === null ? DUMMY_DIGEST : record.credentialHash,
       );
-      if (record === null || !equal) throw invalid();
+      const matchesNext = compare(
+        presented,
+        record?.nextCredentialHash ?? DUMMY_DIGEST,
+      );
+      if (record === null) throw invalid();
+      let rotationOpen = record.rotationRequested;
+      if (matchesCurrent) {
+        // An expired pending credential is cleared (and audited) the next time the agent shows up.
+        if (record.nextCredentialHash !== null && record.nextExpired) {
+          await deps.agents.settlePending(record.agentId, presented);
+        }
+        if (record.nextCredentialHash !== null && !record.nextExpired) {
+          rotationOpen = false;
+        }
+      } else if (
+        matchesNext &&
+        record.nextCredentialHash !== null &&
+        !record.nextExpired
+      ) {
+        // First use of the pending credential: it becomes THE credential and the old one dies.
+        if (
+          (await deps.agents.settlePending(record.agentId, presented)) !== 'ok'
+        ) {
+          throw invalid();
+        }
+        rotationOpen = false;
+      } else {
+        throw invalid();
+      }
       if (record.status === 'revoked') throw new ApiError('credential_revoked');
-      req.agent = { agentId: record.agentId, boundCidr: record.boundCidr };
+      req.agent = {
+        agentId: record.agentId,
+        boundCidr: record.boundCidr,
+        rotateCredential: rotationOpen,
+      };
       next();
     } catch (error) {
       next(error);

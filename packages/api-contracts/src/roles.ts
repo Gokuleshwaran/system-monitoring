@@ -25,7 +25,9 @@ import {
   listTokensContract,
   revokeAgentContract,
   revokeTokenContract,
+  requestRotationContract,
   rotateCredentialContract,
+  rotateOwnCredentialContract,
 } from './enrollment.js';
 import { healthContract } from './health.js';
 import { heartbeatContract } from './heartbeat.js';
@@ -39,11 +41,12 @@ import {
   updateMachineConfigContract,
 } from './settings.js';
 
-/** Every endpoint of release 1 (H1, A1 to A5, D1 to D13, S1 to S5, M1 to M6). */
+/** Every endpoint of release 1 (H1, A1 to A6, D1 to D13, S1 to S5, M1 to M7). */
 export const ALL_CONTRACTS: readonly EndpointContract[] = [
   healthContract,
   enrollContract,
   heartbeatContract,
+  rotateOwnCredentialContract,
   metricsContract,
   topProcessesContract,
   processInventoryContract,
@@ -71,6 +74,7 @@ export const ALL_CONTRACTS: readonly EndpointContract[] = [
   listAgentsContract,
   revokeAgentContract,
   rotateCredentialContract,
+  requestRotationContract,
 ];
 
 /** Who may call an endpoint: a public one anyone, a session endpoint its roles, agent endpoints no dashboard role. */

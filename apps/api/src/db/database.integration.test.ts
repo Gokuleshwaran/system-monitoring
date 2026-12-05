@@ -81,6 +81,9 @@ describe('reading (AC: repositories)', () => {
       credentialHash: 'seed-dummy-credential-hash-1',
       status: 'active',
       boundCidr: '10.0.0.0/24',
+      nextCredentialHash: null,
+      nextExpired: false,
+      rotationRequested: false,
     });
     expect(
       await repos.agents.findAuthRecord('b0000000-0000-4000-8000-0000000000ff'),

@@ -69,7 +69,7 @@ describe('contract fixtures', () => {
   });
 
   it('has at least one invalid request for every agent endpoint', () => {
-    for (const id of ['A1', 'A2', 'A3', 'A4', 'A5'])
+    for (const id of ['A1', 'A2', 'A3', 'A4', 'A5', 'A6'])
       expect(
         invalidFixtures.some((f) => f.contract === id && f.side === 'request'),
         id,
@@ -104,7 +104,8 @@ describe('fixture content scan', () => {
 
   it('prefixes every token or credential value with fixture_ or test_', () => {
     const offenders = allStrings()
-      .filter(({ key }) => SECRET_KEY.test(key))
+      // A SHA-256 digest (`*_hash`) is what the server stores, not a secret: it cannot be used to authenticate.
+      .filter(({ key }) => SECRET_KEY.test(key) && !/_hash$/.test(key))
       .filter(({ leaf }) => !/^(fixture|test)_/.test(leaf));
     expect(offenders).toEqual([]);
   });

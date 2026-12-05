@@ -248,6 +248,8 @@ export const revokeTokenContract = defineEndpoint({
 // ---------------------------------------------------------------------------------------------------------
 
 export const AGENT_STATUSES = ['active', 'revoked'] as const;
+export const AGENT_ROTATION_STATES = ['none', 'requested', 'pending'] as const;
+export type AgentRotationState = (typeof AGENT_ROTATION_STATES)[number];
 export type AgentStatus = (typeof AGENT_STATUSES)[number];
 
 /** M4 item. `agent_id` is the authentication and lifecycle identity here, not a machine key. */
@@ -261,6 +263,10 @@ export const agentItemSchema = z.strictObject({
   last_seen_at: utcTimestampSchema.nullable(),
   /** The IP of the agent's open history row, or null once revoked. */
   machine_ip: ipAddressSchema.nullable(),
+  /** The network the agent may claim IPs in; null for an agent from before networks were required (no IP allowed). */
+  bound_cidr: boundCidrSchema.nullable(),
+  /** `requested`: an admin asked for a rotation; `pending`: the agent registered its next credential. */
+  rotation: z.enum(AGENT_ROTATION_STATES),
 });
 export type AgentItem = z.infer<typeof agentItemSchema>;
 
@@ -314,4 +320,58 @@ export const rotateCredentialContract = defineEndpoint({
   auth: 'session',
   roles: ADMIN,
   response: rotateCredentialResponseSchema,
+});
+
+/**
+ * M7 `POST /api/v1/machines/{ip}/agent/request-rotation`: asks the agent on that IP to rotate its credential
+ * (E6-1 section 4.5). The next heartbeat response carries `rotate_credential: true`. Repeating it changes nothing.
+ */
+export const requestRotationResponseSchema = z.strictObject({
+  agent_id: z.uuid(),
+  rotation: z.enum(['requested', 'pending']),
+  rotation_requested_at: utcTimestampSchema,
+});
+export type RequestRotationResponse = z.infer<
+  typeof requestRotationResponseSchema
+>;
+
+export const requestRotationContract = defineEndpoint({
+  id: 'M7',
+  method: 'POST',
+  path: `${API_BASE_PATH}/machines/{ip}/agent/request-rotation`,
+  auth: 'session',
+  roles: ADMIN,
+  response: requestRotationResponseSchema,
+});
+
+/** How long a registered next credential stays valid beside the current one (E6-1 section 4.5). */
+export const ROTATION_GRACE_MINUTES = 10;
+
+/**
+ * A6 `POST /api/v1/agent/credential/rotate`, authenticated with the current credential. The agent generated the new
+ * secret itself and sends only its SHA-256: the server never sees the plaintext until the agent uses it.
+ */
+export const rotateOwnCredentialRequestSchema = z.strictObject({
+  new_credential_hash: z.string().regex(/^[0-9a-f]{64}$/),
+});
+export type RotateOwnCredentialRequest = z.infer<
+  typeof rotateOwnCredentialRequestSchema
+>;
+
+export const rotateOwnCredentialResponseSchema = z.strictObject({
+  /** After this time the pending credential is no longer accepted and the current one stays in force. */
+  rotation_expires_at: utcTimestampSchema,
+});
+export type RotateOwnCredentialResponse = z.infer<
+  typeof rotateOwnCredentialResponseSchema
+>;
+
+export const rotateOwnCredentialContract = defineEndpoint({
+  id: 'A6',
+  method: 'POST',
+  path: `${API_BASE_PATH}/agent/credential/rotate`,
+  auth: 'agent',
+  roles: [],
+  request: rotateOwnCredentialRequestSchema,
+  response: rotateOwnCredentialResponseSchema,
 });
