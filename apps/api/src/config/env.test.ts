@@ -87,4 +87,27 @@ describe('api loadEnv', () => {
       'exit:1',
     );
   });
+
+  it('accepts the optional legacy JWT secret and refuses a short one without echoing it', () => {
+    const secret = 'a-legacy-jwt-secret-that-is-long-enough-123';
+    expect(loadEnv(valid).SUPABASE_JWT_SECRET).toBeUndefined();
+    expect(
+      loadEnv({ ...valid, SUPABASE_JWT_SECRET: secret }).SUPABASE_JWT_SECRET,
+    ).toBe(secret);
+    const h = hooks();
+    expect(() =>
+      loadEnv({ ...valid, SUPABASE_JWT_SECRET: 'too-short-secret' }, h),
+    ).toThrowError('exit:1');
+    expect(h.reported[0]).toContain('SUPABASE_JWT_SECRET');
+    expect(h.reported.join('\n')).not.toContain('too-short-secret');
+  });
+
+  it('validates the database settings', () => {
+    expect(loadEnv(valid).DATABASE_POOL_MAX).toBe(10);
+    const h = hooks();
+    expect(() =>
+      loadEnv({ ...valid, DATABASE_POOL_MAX: '99' }, h),
+    ).toThrowError('exit:1');
+    expect(h.reported[0]).toContain('DATABASE_POOL_MAX');
+  });
 });

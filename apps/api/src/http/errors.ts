@@ -15,6 +15,7 @@ import type {
   Response,
 } from 'express';
 import { ZodError } from 'zod';
+import { RequestValidationError } from './validate.js';
 import {
   DatabaseError,
   DatabaseUnavailableError,
@@ -27,6 +28,8 @@ export interface ApiErrorOptions {
   readonly detail?: string;
   readonly errors?: readonly FieldError[];
   readonly retryAfterSeconds?: number;
+  /** Extra response headers, for example `WWW-Authenticate` on a 401. */
+  readonly headers?: Readonly<Record<string, string>>;
 }
 
 /** A failure the caller should see, with its catalog code. Throw it from a handler or a guard. */
@@ -115,17 +118,30 @@ export function errorHandler(logger: Logger): ErrorRequestHandler {
       return;
     }
     if (error instanceof ApiError) {
-      sendApiError(req, res, error.code, error.options);
+      sendApiError(req, res, error.code, error.options, error.options.headers);
       return;
     }
-    if (error instanceof ZodError) {
+    if (error instanceof RequestValidationError) {
       sendProblem(
         res,
-        validationProblem(error, {
+        validationProblem(error.issues, {
           requestId: req.id,
           instance: instanceOf(req),
         }),
       );
+      return;
+    }
+    if (error instanceof ZodError) {
+      // Not the caller's fault: something the server built (a response, a database row) broke its own contract.
+      logger.error(
+        {
+          request_id: req.id,
+          route: instanceOf(req),
+          fields: error.issues.slice(0, 5).map((issue) => issue.path.join('.')),
+        },
+        'Server data failed its schema',
+      );
+      sendApiError(req, res, 'internal_error');
       return;
     }
     // The database could not be reached or timed out: nothing was committed, so the caller may try again.

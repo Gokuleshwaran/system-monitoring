@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { createApp } from './app.js';
 import { ApiError } from './http/errors.js';
+import { parseInput } from './http/validate.js';
 import { defineRoute, guardFor, RouteRegistry } from './http/routes.js';
 import { silentLogger } from './logging/logger.js';
 import { healthRoutes } from './routes/health.js';
@@ -138,9 +139,18 @@ const testRoutes = [
     },
   }),
   defineRoute({
+    contract: open('/api/v1/_test/bad-response', 'GET', 'none'),
+    handler: () => {
+      // The server's own data breaking its own schema (for example a response against its contract).
+      z.strictObject({ id: z.number() }).parse({
+        id: 'not a number, secret-value-123',
+      });
+    },
+  }),
+  defineRoute({
     contract: open('/api/v1/_test/zod', 'GET', 'none'),
     handler: (req) => {
-      z.strictObject({ limit: z.coerce.number().int().max(200) }).parse({
+      parseInput(z.strictObject({ limit: z.coerce.number().int().max(200) }), {
         limit: req.query['limit'],
       });
     },
@@ -225,6 +235,21 @@ describe('errors (AC: the central problem+json error handler)', () => {
     expect(await problem(response)).toMatchObject({
       code: 'machine_not_found',
     });
+  });
+
+  it('blames the server, not the caller, when its own data breaks its schema', async () => {
+    const response = await fetch(`${test!.url}/api/v1/_test/bad-response`);
+    expect(response.status).toBe(500);
+    const text = await response.text();
+    expect(text).not.toContain('secret-value-123');
+    expect(problemDetailsSchema.parse(JSON.parse(text)).code).toBe(
+      'internal_error',
+    );
+    const line = test!.lines.find(
+      (entry) => entry['msg'] === 'Server data failed its schema',
+    );
+    expect(line?.['fields']).toEqual(['id']);
+    expect(JSON.stringify(line)).not.toContain('secret-value-123');
   });
 
   it('maps a validation failure to 400 validation_failed with field paths and no values', async () => {

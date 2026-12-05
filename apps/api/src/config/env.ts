@@ -46,6 +46,12 @@ export const envSchema = z.object({
     .default('info'),
   WEB_ORIGINS: webOriginsSchema,
   SUPABASE_URL: z.url(),
+  // Only for a project that still signs tokens with the legacy shared secret (HS256). Without it, tokens are
+  // verified against the project's published keys. Secret: never log it, never commit it.
+  SUPABASE_JWT_SECRET: z
+    .string()
+    .min(32, 'must be at least 32 characters')
+    .optional(),
   // Secret: the pooler connection of the least-privilege role `smd_api` (decision R). The API holds no
   // Supabase admin key. Never log it, never commit it.
   DATABASE_URL: z.string().min(1, 'must not be empty'),

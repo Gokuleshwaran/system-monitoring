@@ -1,8 +1,16 @@
 import { createApp } from './app.js';
+import { dashboardGuards } from './auth/guards.js';
+import {
+  createTokenVerifier,
+  issuerFor,
+  jwksUrlFor,
+} from './auth/token-verifier.js';
 import { loadEnv } from './config/env.js';
 import { connectDatabase } from './db/connect.js';
 import { createLogger } from './logging/logger.js';
+import { createRepositories } from './repositories/index.js';
 import { healthRoutes } from './routes/health.js';
+import { meRoutes } from './routes/me.js';
 import { installShutdownHandlers, startServer } from './server.js';
 
 // Fails fast (exit code 1) if the environment is invalid.
@@ -12,10 +20,21 @@ const logger = createLogger({ level: env.LOG_LEVEL });
 // The pool connects lazily: the API starts even when the database is down, and `ready` says so (503).
 const db = connectDatabase(env);
 
+const repositories = createRepositories(db);
+const verifier = createTokenVerifier({
+  issuer: issuerFor(env.SUPABASE_URL),
+  keys:
+    env.SUPABASE_JWT_SECRET === undefined
+      ? { kind: 'jwks', url: jwksUrlFor(env.SUPABASE_URL) }
+      : { kind: 'secret', secret: env.SUPABASE_JWT_SECRET },
+});
+
 const { app, routes } = createApp({
   logger,
   webOrigins: env.WEB_ORIGINS,
-  routes: [...healthRoutes({ isReady: () => db.ping() })],
+  routes: [...healthRoutes({ isReady: () => db.ping() }), ...meRoutes()],
+  // The agent and enrollment guards arrive with E6; mounting fails if a route that needs one is declared before.
+  guards: dashboardGuards({ verifier, profiles: repositories.profiles }),
 });
 logger.info(
   {

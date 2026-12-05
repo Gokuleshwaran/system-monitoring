@@ -4,19 +4,23 @@
 import type { Queryable } from '../db/database.js';
 import { AgentRepository } from './agents.js';
 import { MachineRepository } from './machines.js';
+import { ProfileRepository } from './profiles.js';
 
 export interface Repositories {
   readonly machines: MachineRepository;
   readonly agents: AgentRepository;
+  readonly profiles: ProfileRepository;
 }
 
 export function createRepositories(db: Queryable): Repositories {
   return {
     machines: new MachineRepository(db),
     agents: new AgentRepository(db),
+    profiles: new ProfileRepository(db),
   };
 }
 
-export { AgentRepository, MachineRepository };
+export { AgentRepository, MachineRepository, ProfileRepository };
 export type { AgentAuthRecord } from './agents.js';
 export type { MachineRow } from './machines.js';
+export type { ProfileRecord } from './profiles.js';

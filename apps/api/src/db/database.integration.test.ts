@@ -75,14 +75,14 @@ describe('reading (AC: repositories)', () => {
   it('reads the authentication record of a seeded agent, and nothing for an unknown one', async () => {
     const repos = createRepositories(db);
     expect(
-      await repos.agents.findAuthRecord('b0000000-0000-0000-0000-000000000001'),
+      await repos.agents.findAuthRecord('b0000000-0000-4000-8000-000000000001'),
     ).toEqual({
-      agentId: 'b0000000-0000-0000-0000-000000000001',
+      agentId: 'b0000000-0000-4000-8000-000000000001',
       credentialHash: 'seed-dummy-credential-hash-1',
       status: 'active',
     });
     expect(
-      await repos.agents.findAuthRecord('b0000000-0000-0000-0000-0000000000ff'),
+      await repos.agents.findAuthRecord('b0000000-0000-4000-8000-0000000000ff'),
     ).toBeNull();
   });
 

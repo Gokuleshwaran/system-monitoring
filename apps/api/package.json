@@ -9,6 +9,7 @@
     "@smd/validation": "workspace:*",
     "cors": "^2.8.6",
     "express": "^5.3.0",
+    "jose": "^6.2.19",
     "pg": "^8.23.1",
     "pino": "^10.4.0",
     "zod": "^4.6.7"

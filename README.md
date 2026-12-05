@@ -35,18 +35,19 @@ Unit tests live in `src/**/*.test.ts`; E2E specs live in `apps/web/e2e/`.
 
 Each app validates its environment with Zod at startup (`src/config/env.ts`). An invalid or missing variable exits with code 1 and a message that names the variable but never prints its value. Copy the app's `.env.example` to `.env` and fill it in. `.env` files are gitignored; `.env.example` files hold placeholders only (a test rejects secret-looking values).
 
-| App          | Variable                   | Required | Default                 | Notes                                                                      |
-| ------------ | -------------------------- | -------- | ----------------------- | -------------------------------------------------------------------------- |
-| `apps/api`   | `NODE_ENV`                 | no       | `development`           | `development`, `test` or `production`.                                     |
-| `apps/api`   | `API_PORT`                 | no       | `4000`                  | Integer 1-65535.                                                           |
-| `apps/api`   | `LOG_LEVEL`                | no       | `info`                  | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent`.              |
-| `apps/api`   | `WEB_ORIGINS`              | no       | none                    | Exact browser origins for CORS, comma separated, no wildcard.              |
-| `apps/api`   | `SUPABASE_URL`             | yes      |                         | Valid URL.                                                                 |
-| `apps/api`   | `DATABASE_URL`             | yes      |                         | **Secret.** Pooler connection as the `smd_api` role (no service-role key). |
-| `apps/api`   | `DATABASE_CA_FILE`         | no       | none                    | PEM file with the pooler's CA; TLS verification is never off.              |
-| `apps/api`   | `DATABASE_POOL_MAX`        | no       | `10`                    | Integer 1-20.                                                              |
-| `apps/web`   | `NEXT_PUBLIC_API_BASE_URL` | no       | `http://localhost:4000` | Public (inlined into the browser bundle). Validated at build.              |
-| `apps/agent` | `API_BASE_URL`             | yes      |                         | Must be an `https://` URL.                                                 |
-| `apps/agent` | `LOG_LEVEL`                | no       | `info`                  | `debug`, `info`, `warn` or `error`.                                        |
+| App          | Variable                   | Required | Default                 | Notes                                                                        |
+| ------------ | -------------------------- | -------- | ----------------------- | ---------------------------------------------------------------------------- |
+| `apps/api`   | `NODE_ENV`                 | no       | `development`           | `development`, `test` or `production`.                                       |
+| `apps/api`   | `API_PORT`                 | no       | `4000`                  | Integer 1-65535.                                                             |
+| `apps/api`   | `LOG_LEVEL`                | no       | `info`                  | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent`.                |
+| `apps/api`   | `WEB_ORIGINS`              | no       | none                    | Exact browser origins for CORS, comma separated, no wildcard.                |
+| `apps/api`   | `SUPABASE_URL`             | yes      |                         | Valid URL.                                                                   |
+| `apps/api`   | `SUPABASE_JWT_SECRET`      | no       | none                    | **Secret**, legacy projects only (HS256); otherwise published keys are used. |
+| `apps/api`   | `DATABASE_URL`             | yes      |                         | **Secret.** Pooler connection as the `smd_api` role (no service-role key).   |
+| `apps/api`   | `DATABASE_CA_FILE`         | no       | none                    | PEM file with the pooler's CA; TLS verification is never off.                |
+| `apps/api`   | `DATABASE_POOL_MAX`        | no       | `10`                    | Integer 1-20.                                                                |
+| `apps/web`   | `NEXT_PUBLIC_API_BASE_URL` | no       | `http://localhost:4000` | Public (inlined into the browser bundle). Validated at build.                |
+| `apps/agent` | `API_BASE_URL`             | yes      |                         | Must be an `https://` URL.                                                   |
+| `apps/agent` | `LOG_LEVEL`                | no       | `info`                  | `debug`, `info`, `warn` or `error`.                                          |
 
 Only `NEXT_PUBLIC_*` variables reach the browser. Secret scanning in CI is added in later stories.
