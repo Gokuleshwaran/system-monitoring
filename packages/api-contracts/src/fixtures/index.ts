@@ -18,7 +18,7 @@ import {
   recommendationsContract,
   topProcessesViewContract,
 } from '../dashboard.js';
-import { enrollContract } from '../enrollment.js';
+import { enrollContract, rotateOwnCredentialContract } from '../enrollment.js';
 import { heartbeatContract } from '../heartbeat.js';
 import { metricsContract, parseMetricsBatch } from '../metrics.js';
 import {
@@ -155,6 +155,18 @@ export const validFixtures: readonly ValidFixture[] = [
   // Agent requests.
   valid('enroll request', enrollContract.id, 'request', enrollRequest()),
   valid('heartbeat request', heartbeatContract.id, 'request', heartbeat()),
+  valid(
+    'rotate own credential request',
+    rotateOwnCredentialContract.id,
+    'request',
+    { new_credential_hash: 'a'.repeat(64) },
+  ),
+  valid(
+    'rotate own credential response',
+    rotateOwnCredentialContract.id,
+    'response',
+    { rotation_expires_at: AT },
+  ),
   valid('metrics batch of 3 samples', metricsContract.id, 'request', batch()),
   valid(
     'metrics batch with slow and device samples',
@@ -302,6 +314,14 @@ const invalid = (
 });
 
 export const invalidFixtures: readonly InvalidFixture[] = [
+  invalid(
+    'rotate with a plaintext credential instead of its hash',
+    rotateOwnCredentialContract.id,
+    'request',
+    { new_credential_hash: 'fixture_plaintext_credential_not_a_digest' },
+    'new_credential_hash',
+    'invalid_format',
+  ),
   // Unknown fields: the privacy rule (no machine or agent identity, command lines or environment in payloads).
   invalid(
     'enroll with a machine_id',

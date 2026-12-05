@@ -8,6 +8,12 @@ export interface AgentAuthRecord {
   readonly status: 'active' | 'revoked';
   /** The network the agent may claim IPs in, or null for a record from before bound_cidr existed (no IP allowed). */
   readonly boundCidr: string | null;
+  /** The credential an agent registered during a rotation, valid beside the current one until it expires. */
+  readonly nextCredentialHash: string | null;
+  /** Judged by the database clock. */
+  readonly nextExpired: boolean;
+  /** An admin asked for a rotation (the heartbeat tells the agent). */
+  readonly rotationRequested: boolean;
 }
 
 interface Raw {
@@ -15,6 +21,9 @@ interface Raw {
   credential_hash: string;
   status: 'active' | 'revoked';
   bound_cidr: string | null;
+  next_credential_hash: string | null;
+  next_expired: boolean;
+  rotation_requested: boolean;
 }
 
 export type RedeemResult =
@@ -65,7 +74,10 @@ export class AgentRepository {
 
   async findAuthRecord(agentId: string): Promise<AgentAuthRecord | null> {
     const rows = await this.db.query<Raw>(
-      'select agent_id, credential_hash, status, bound_cidr::text as bound_cidr from app.agents where agent_id = $1::uuid',
+      `select agent_id, credential_hash, status, bound_cidr::text as bound_cidr, next_credential_hash,
+              coalesce(next_credential_expires_at <= now(), false) as next_expired,
+              rotation_requested_at is not null as rotation_requested
+         from app.agents where agent_id = $1::uuid`,
       [agentId],
     );
     const row = rows[0];
@@ -76,7 +88,63 @@ export class AgentRepository {
           credentialHash: row.credential_hash,
           status: row.status,
           boundCidr: row.bound_cidr,
+          nextCredentialHash: row.next_credential_hash,
+          nextExpired: row.next_expired,
+          rotationRequested: row.rotation_requested,
         };
+  }
+
+  /**
+   * Promotes the pending credential when it is the one presented, or clears it when it expired
+   * (app.settle_pending_credential). Called only after the application matched the digest in constant time.
+   */
+  async settlePending(
+    agentId: string,
+    presentedHash: string,
+  ): Promise<'ok' | 'expired' | 'none'> {
+    const rows = await this.db.query<{ result: string }>(
+      'select app.settle_pending_credential($1::uuid, $2::text) as result',
+      [agentId, presentedHash],
+    );
+    const result = rows[0]?.result;
+    if (result === 'ok' || result === 'expired' || result === 'none')
+      return result;
+    throw new Error('settle_pending_credential returned an unknown result');
+  }
+
+  /** The agent registers the hash of the credential it generated (A6). */
+  async registerNextCredential(input: {
+    readonly agentId: string;
+    readonly newHash: string;
+    readonly requestId: string;
+  }): Promise<
+    | { readonly outcome: 'registered'; readonly expiresAt: Date }
+    | {
+        readonly outcome: 'not_requested' | 'same_as_current' | 'revoked';
+      }
+  > {
+    const rows = await this.db.query<{ result: Record<string, unknown> }>(
+      'select app.register_next_credential($1::uuid, $2::text, $3::text) as result',
+      [input.agentId, input.newHash, input.requestId],
+    );
+    const result = rows[0]?.result;
+    if (result === undefined)
+      throw new Error('register_next_credential returned no row');
+    const outcome = result['outcome'];
+    if (outcome === 'registered') {
+      return {
+        outcome,
+        expiresAt: new Date(String(result['rotation_expires_at'])),
+      };
+    }
+    if (
+      outcome === 'not_requested' ||
+      outcome === 'same_as_current' ||
+      outcome === 'revoked'
+    ) {
+      return { outcome };
+    }
+    throw new Error('register_next_credential returned an unknown outcome');
   }
 
   /** Redeems an enrollment token in one transaction (app.redeem_enrollment_token). */

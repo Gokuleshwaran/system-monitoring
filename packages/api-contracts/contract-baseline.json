@@ -325,6 +325,29 @@
         "required_action": {
           "type": "enum:none|re_enroll",
           "required": true
+        },
+        "rotate_credential": {
+          "type": "boolean",
+          "required": false
+        }
+      }
+    },
+    {
+      "id": "A6",
+      "method": "POST",
+      "path": "/api/v1/agent/credential/rotate",
+      "auth": "agent",
+      "roles": [],
+      "request": {
+        "new_credential_hash": {
+          "type": "string",
+          "required": true
+        }
+      },
+      "response": {
+        "rotation_expires_at": {
+          "type": "string",
+          "required": true
         }
       }
     },
@@ -2829,6 +2852,14 @@
           "type": "null|string",
           "required": true
         },
+        "items[].bound_cidr": {
+          "type": "null|string",
+          "required": true
+        },
+        "items[].rotation": {
+          "type": "enum:none|pending|requested",
+          "required": true
+        },
         "next_cursor": {
           "type": "null|string",
           "required": true
@@ -2876,6 +2907,29 @@
           "required": true
         },
         "credential_rotated_at": {
+          "type": "string",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "M7",
+      "method": "POST",
+      "path": "/api/v1/machines/{ip}/agent/request-rotation",
+      "auth": "session",
+      "roles": [
+        "admin"
+      ],
+      "response": {
+        "agent_id": {
+          "type": "string",
+          "required": true
+        },
+        "rotation": {
+          "type": "enum:pending|requested",
+          "required": true
+        },
+        "rotation_requested_at": {
           "type": "string",
           "required": true
         }

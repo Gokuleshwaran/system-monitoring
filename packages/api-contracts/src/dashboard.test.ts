@@ -51,6 +51,7 @@ describe('E3-10 AC1: machine-scoped routes use the IP path parameter', () => {
         'D9',
         'M5',
         'M6',
+        'M7',
         'S1',
         'S2',
       ].sort(),
@@ -275,6 +276,7 @@ describe('E3-10 AC5: the contract states which role may call which endpoint', ()
       'M4',
       'M5',
       'M6',
+      'M7',
     ]) {
       expect(viewer, id).not.toContain(id);
     }
@@ -316,7 +318,7 @@ describe('E3-10 AC5: the contract states which role may call which endpoint', ()
   it('lists every release-1 endpoint once', () => {
     const all = ALL_CONTRACTS.map((c) => c.id);
     expect(new Set(all).size).toBe(all.length);
-    expect(all).toHaveLength(30);
+    expect(all).toHaveLength(32);
   });
 });
 

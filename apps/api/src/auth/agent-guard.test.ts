@@ -17,6 +17,12 @@ const UNKNOWN_ID = 'b1000000-0000-4000-8000-0000000000ff';
 const active = generateSecret(CREDENTIAL_PREFIX);
 const revoked = generateSecret(CREDENTIAL_PREFIX);
 
+const NO_ROTATION = {
+  nextCredentialHash: null,
+  nextExpired: false,
+  rotationRequested: false,
+} as const;
+
 const records = new Map<string, AgentAuthRecord>([
   [
     ACTIVE_ID,
@@ -25,6 +31,7 @@ const records = new Map<string, AgentAuthRecord>([
       credentialHash: active.hash,
       status: 'active',
       boundCidr: '10.0.0.0/24',
+      ...NO_ROTATION,
     },
   ],
   [
@@ -34,12 +41,14 @@ const records = new Map<string, AgentAuthRecord>([
       credentialHash: revoked.hash,
       status: 'revoked',
       boundCidr: '10.0.0.0/24',
+      ...NO_ROTATION,
     },
   ],
 ]);
 
 let lookups = 0;
 let comparisons = 0;
+let settles = 0;
 let failing = false;
 let app: TestApp;
 
@@ -52,6 +61,7 @@ beforeAll(async () => {
           res.json({
             agent_id: req.agent?.agentId,
             cidr: req.agent?.boundCidr,
+            rotate: req.agent?.rotateCredential,
           });
         },
       }),
@@ -62,6 +72,28 @@ beforeAll(async () => {
           lookups += 1;
           if (failing) return Promise.reject(new Error('database down'));
           return Promise.resolve(records.get(id) ?? null);
+        },
+        settlePending: (id, presented) => {
+          settles += 1;
+          const record = records.get(id);
+          if (record === undefined || record.status !== 'active')
+            return Promise.resolve('none');
+          if (record.credentialHash === presented) {
+            if (record.nextCredentialHash !== null && record.nextExpired) {
+              records.set(id, { ...record, ...NO_ROTATION });
+              return Promise.resolve('expired');
+            }
+            return Promise.resolve('ok');
+          }
+          if (record.nextCredentialHash === presented && !record.nextExpired) {
+            records.set(id, {
+              ...record,
+              credentialHash: presented,
+              ...NO_ROTATION,
+            });
+            return Promise.resolve('ok');
+          }
+          return Promise.resolve('none');
         },
       },
       compare: (a, b) => {
@@ -94,6 +126,7 @@ describe('agent guard', () => {
     expect(await response.json()).toEqual({
       agent_id: ACTIVE_ID,
       cidr: '10.0.0.0/24',
+      rotate: false,
     });
   });
 
@@ -162,7 +195,7 @@ describe('agent guard', () => {
     lookups = 0;
     await call(good(ACTIVE_ID, wrongSecret));
     expect({ comparisons, lookups }).toEqual(unknown);
-    expect(unknown).toEqual({ comparisons: 1, lookups: 1 });
+    expect(unknown).toEqual({ comparisons: 2, lookups: 1 });
   });
 
   it('reads the record on every request: a revocation applies at once', async () => {
@@ -173,6 +206,7 @@ describe('agent guard', () => {
       credentialHash: secret.hash,
       status: 'active',
       boundCidr: null,
+      ...NO_ROTATION,
     });
     expect((await call(good(id, secret.secret))).status).toBe(200);
     records.set(id, { ...records.get(id)!, status: 'revoked' });
@@ -210,5 +244,82 @@ describe('agent guard', () => {
       (await call({ Authorization: 'Bearer eyJhbGciOiJFUzI1NiJ9.e30.x' }))
         .status,
     ).toBe(401);
+  });
+
+  describe('credential rotation', () => {
+    const ROT_ID = 'b1000000-0000-4000-8000-0000000000bb';
+    const oldSecret = generateSecret(CREDENTIAL_PREFIX);
+    const nextSecret = generateSecret(CREDENTIAL_PREFIX);
+    const setRecord = (extra: Partial<AgentAuthRecord>) =>
+      records.set(ROT_ID, {
+        agentId: ROT_ID,
+        credentialHash: oldSecret.hash,
+        status: 'active',
+        boundCidr: '10.0.0.0/24',
+        ...NO_ROTATION,
+        ...extra,
+      });
+
+    it('tells an agent with a requested rotation to rotate, until it has registered one', async () => {
+      setRecord({ rotationRequested: true });
+      let body = (await (
+        await call(good(ROT_ID, oldSecret.secret))
+      ).json()) as {
+        rotate: boolean;
+      };
+      expect(body.rotate).toBe(true);
+      setRecord({
+        rotationRequested: true,
+        nextCredentialHash: nextSecret.hash,
+      });
+      body = (await (await call(good(ROT_ID, oldSecret.secret))).json()) as {
+        rotate: boolean;
+      };
+      expect(body.rotate).toBe(false);
+    });
+
+    it('accepts the current and the pending credential, and the first use of the pending one promotes it', async () => {
+      setRecord({
+        rotationRequested: true,
+        nextCredentialHash: nextSecret.hash,
+      });
+      expect((await call(good(ROT_ID, oldSecret.secret))).status).toBe(200);
+      const before = settles;
+      expect((await call(good(ROT_ID, nextSecret.secret))).status).toBe(200);
+      expect(settles).toBe(before + 1);
+      // From that moment the old credential is refused and the new one is the credential.
+      const old = await call(good(ROT_ID, oldSecret.secret));
+      expect(old.status).toBe(401);
+      expect(((await old.json()) as { code: string }).code).toBe(
+        'credential_invalid',
+      );
+      expect((await call(good(ROT_ID, nextSecret.secret))).status).toBe(200);
+    });
+
+    it('refuses an expired pending credential, keeps the current one and clears the pending slot', async () => {
+      setRecord({
+        rotationRequested: true,
+        nextCredentialHash: nextSecret.hash,
+        nextExpired: true,
+      });
+      const pending = await call(good(ROT_ID, nextSecret.secret));
+      expect(pending.status).toBe(401);
+      expect(((await pending.json()) as { code: string }).code).toBe(
+        'credential_invalid',
+      );
+      expect((await call(good(ROT_ID, oldSecret.secret))).status).toBe(200);
+      expect(records.get(ROT_ID)?.nextCredentialHash).toBeNull();
+    });
+
+    it('never reveals revocation to the pending credential of a revoked agent', async () => {
+      setRecord({
+        status: 'revoked',
+        nextCredentialHash: nextSecret.hash,
+      });
+      const response = await call(good(ROT_ID, nextSecret.secret));
+      expect(((await response.json()) as { code: string }).code).toBe(
+        'credential_invalid',
+      );
+    });
   });
 });

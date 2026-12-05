@@ -236,6 +236,13 @@ export const ERROR_CATALOG = {
     detail:
       'The reported IP is not the one this agent is associated with; send a heartbeat first.',
   },
+  // The agent asked to register a new credential, but no rotation was requested by an admin (E6-6).
+  rotation_not_requested: {
+    status: 409,
+    retryable: false,
+    title: 'Rotation not requested',
+    detail: 'No credential rotation was requested for this agent.',
+  },
   alert_already_cleared: {
     status: 409,
     retryable: false,

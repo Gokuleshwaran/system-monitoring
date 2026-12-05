@@ -71,6 +71,8 @@ export const heartbeatResponseSchema = z.strictObject({
   config: agentConfigSchema.optional(),
   /** `re_enroll` when the server has no usable enrollment for this agent. */
   required_action: z.enum(REQUIRED_ACTIONS),
+  /** True when an admin asked for a credential rotation: the agent then calls A6 (E6-6). Omitted otherwise. */
+  rotate_credential: z.boolean().optional(),
 });
 export type HeartbeatResponse = z.infer<typeof heartbeatResponseSchema>;
 
