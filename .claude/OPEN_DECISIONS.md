@@ -169,6 +169,10 @@ Details, options and the field-to-column map are in `docs/api/contracts.md` (SMD
 - **C.** `q` matches an IP prefix or a hostname substring; LIKE wildcards are escaped.
 - The ticket text "bounded" page size is met by the contract's rejection of a `limit` above 200 (`400`), not by clamping.
 
+### T. Agent queue directory (approved 2026-12-06; story SMD-174)
+
+- The queue directory is the optional env var `AGENT_QUEUE_DIR`, with a per-OS default (`/var/lib/smd-agent/queue`, Windows `%ProgramData%\SmdAgent\queue`). It is created owner-only and the agent refuses to start if it cannot be created or opened.
+
 ### Repository and tooling
 - Layout as in CLAUDE.md section 11. Node 22 LTS, pnpm workspaces, Zod for runtime validation, Vitest, Playwright, ESLint + Prettier, Husky hooks.
 - Trunk-based development with short-lived feature branches and pull-request review.
