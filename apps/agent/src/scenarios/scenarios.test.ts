@@ -51,7 +51,9 @@ describe('offline queue (AC1)', () => {
     );
     expectExactlyOnce(world);
     expect(world.collected.length).toBeGreaterThan(2000);
-  });
+    // It writes 1440 samples to SQLite (about 3 s alone); under the parallel load of the pre-push hook the default
+    // 5 s limit is not enough, so it gets its own.
+  }, 30_000);
 
   it('keeps 22 hours offline within the default limits and delivers all of it', async () => {
     world = new World();
