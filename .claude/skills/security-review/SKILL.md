@@ -18,6 +18,9 @@ Review the system as a monitoring product that runs on machines and handles oper
 - Enrollment tokens are admin-issued, one-time and expiring (approved). One active agent per IP; revoked credentials are rejected immediately.
 - Store credential verifier/hash server-side and protect host secrets.
 - Support credential revocation and rotation.
+- Enrollment tokens carry a required network range (`bound_cidr`); an IP claim outside the agent's range is refused and audited; IP changes are rate limited (approved 2026-12-05).
+- Secrets are 256-bit random (`smdt_` token, `smdc_` credential), stored as SHA-256, compared in constant time with the same work for unknown ids. `credential_revoked` is only returned to a correct credential. No plaintext credential is ever held by the server: rotation is agent-generated and two-phase with a grace period.
+- Host storage: Linux 0600 or systemd credentials, Docker secret, Windows DPAPI (service account); refuse a readable credential file; never a command-line token value; fail closed, never fall back to a plain file.
 - Apply user/team/organization authorization to machine records and metrics.
 - Private IP overlap is a known identity collision risk; release 1 is single-organization with a global IP key and treats overlapping ranges as unsupported.
 - Minimize process data. Do not collect command lines, environment variables, or user content by default.

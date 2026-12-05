@@ -71,6 +71,14 @@ Approved lifecycle: registration uses an admin-issued, one-time, expiring enroll
 
 Store only credential hashes or secure verifier material server-side; protect secrets on the host using appropriate OS facilities or Docker secrets. Never log tokens.
 
+### Approved enrollment and credential policy (2026-12-05; details in `docs/security/enrollment-credentials-design.md` and `.claude/OPEN_DECISIONS.md` section Q)
+
+- Every enrollment token carries a required `bound_cidr`; the agent inherits it. An IP outside it is refused (`403 ip_not_allowed`) and audited. At most 5 IP changes per agent per 24 hours.
+- Tokens (`smdt_`) and credentials (`smdc_`) are 256-bit random, stored as SHA-256 only, compared in constant time, shown once. `credential_revoked` is only answered to a correct credential of a revoked agent. There is no authentication cache in release 1 (never more than 5 seconds if one is added).
+- Rotation is agent-generated and two-phase with a 10-minute grace period; the server never holds a credential in plaintext. Immediate rotation by the admin (M6) and revoke plus re-enroll are the emergency paths.
+- On the host: Linux file mode 0600 or systemd credentials, Docker secret, Windows DPAPI for the service account. The agent refuses to start rather than fall back to a readable file. The enrollment token is never a command-line value.
+- Different agents reporting the same IP over time are shown to the admin as an association history; there is no merge or split.
+
 ## 6. Current functional scope
 
 - Monitor physical machines and VMs.

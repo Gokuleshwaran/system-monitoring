@@ -1,6 +1,6 @@
 # Enrollment, credential and IP-claim security design (E6-1, Jira SMD-63, decisions A, C, D, K)
 
-> **Status: proposed, waiting for approval.** Nothing in this document is implemented. No migration is written, no dependency is installed. It follows the format in CLAUDE.md section 13: baseline, open decisions, options, recommendation, approval requested (section 10). When approved, the decisions are copied to `.claude/OPEN_DECISIONS.md` (section Q), CLAUDE.md section 5 and the security-review skill are updated, and E6-2 starts.
+> **Status: approved 2026-12-05 (all recommendations, "go with all recommendations").** Recorded in `.claude/OPEN_DECISIONS.md` section Q; CLAUDE.md section 5 and the security-review skill are updated. It follows the format in CLAUDE.md section 13: baseline, open decisions, options, recommendation, approval (section 10). Nothing is implemented yet.
 
 ## 1. Agreed baseline
 
