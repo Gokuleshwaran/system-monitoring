@@ -156,3 +156,12 @@ Vitest unit tests with the contract mocks for components and hooks (React Testin
 ## 8. Story order after approval
 
 Batch 1: SMD-93 setup, SMD-94 typed client and polling, SMD-95 auth. Batch 2: SMD-96 layout, SMD-97 inventory, SMD-98 selector and routing, SMD-99 overview. Batch 3: SMD-100 to SMD-103 (charts). Batch 4: SMD-104 to SMD-107 (processes, alerts, recommendations, settings). Batch 5: SMD-108 to SMD-111 (admin, states, responsive and accessibility, test suite).
+
+## 9. As built: typed client and polling (E8-3, SMD-94)
+
+Code is in `apps/web/src/lib/api`.
+
+- `createApiClient({ baseUrl, getToken, onUnauthorized })` takes an endpoint contract from `@smd/api-contracts`: path and method come from the contract, the machine IP goes through `encodeIpForPath`, the token is sent only on `session` contracts, and the answer is parsed with the contract's own schema. Every failure is an `ApiProblem` (`code`, `status`, `requestId`, `retryable`, `fieldErrors`): a problem+json answer, `network_error`, `timeout`, `invalid_response` (field paths only, never data), `unexpected_response` (a non-problem error body, retryable only for 5xx) or `invalid_request` (bad IP or missing parameter, no request is made). `401 session_invalid` calls `onUnauthorized` once.
+- `ApiClientProvider` gives screens one client and a fresh SWR cache; the token source is read through a ref (E8-4 puts the Supabase session behind it). `useApi(contract, { params, query } | null, { pollMs })` wraps SWR: the key contains the contract and all parameters (so the IP), `refreshWhenHidden` and `refreshWhenOffline` are off, `LATEST_POLL_MS` is 5000, and a failure marked not retryable is not retried.
+- **Deviation from section 5:** SWR does not hand a signal to the fetcher, so a request is not aborted when a component unmounts; its answer just lands in the cache. Instead every request has a 30 second timeout (`AbortSignal.timeout`), and a caller can pass its own `signal` to the client. Only reads go through `useApi`; writes (acknowledge, settings, admin actions) call the client directly in their own stories.
+- Not verified here: a real request from the browser to the running API (CORS needs `WEB_ORIGINS` to include the web origin). Unit tests use a fake `fetch`.
