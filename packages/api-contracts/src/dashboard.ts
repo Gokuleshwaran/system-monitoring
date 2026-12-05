@@ -56,6 +56,18 @@ const evidenceSchema = z
 
 export const MACHINE_SORTS = ['ip', 'hostname', 'last_heartbeat_at'] as const;
 
+/**
+ * Why a record is (or is not) receiving heartbeats, derived at read time (E7-5, design 4.4): `active` an active
+ * agent holds this IP, `moved` its agent now holds another IP, `revoked` its agent was revoked, `none` no agent
+ * was ever enrolled on it. It exposes no `agent_id`.
+ */
+export const MACHINE_AGENT_STATES = [
+  'active',
+  'moved',
+  'revoked',
+  'none',
+] as const;
+
 export const machineSummarySchema = z.strictObject({
   cpu_pct: nullablePct,
   mem_used_pct: nullablePct,
@@ -75,6 +87,8 @@ export const machineListItemSchema = z.strictObject({
   /** The newest fast sample, or null; shows how fresh the numbers are. */
   last_sample_at: nullableTimestamp,
   summary: machineSummarySchema,
+  /** Additive (E7-5): sent by the API, optional so older clients and fixtures stay valid. */
+  agent_state: z.enum(MACHINE_AGENT_STATES).optional(),
 });
 export type MachineListItem = z.infer<typeof machineListItemSchema>;
 
@@ -88,6 +102,18 @@ export const machineListQuerySchema = z.strictObject({
   ...paginationQueryShape,
 });
 export const machineListResponseSchema = pageSchema(machineListItemSchema);
+
+/**
+ * One association of an agent with this machine's IP, newest first. IPs and times only: never `agent_id`.
+ * `previous_ip` is the IP the same agent held just before (null for a first enrollment).
+ */
+export const machineIpAssociationSchema = z.strictObject({
+  assigned_at: utcTimestampSchema,
+  ended_at: nullableTimestamp,
+  reason: z.enum(['enrollment', 'ip_change', 'reinstall', 'manual']),
+  previous_ip: ipAddressSchema.nullable(),
+});
+export const IP_HISTORY_MAX = 20;
 
 /** Never contains `agent_id` or credential data: viewers cannot read agents. */
 export const machineDetailSchema = z.strictObject({
@@ -106,6 +132,13 @@ export const machineDetailSchema = z.strictObject({
     has_load_average: z.boolean(),
     detected_at: nullableTimestamp,
   }),
+  /** Additive (E7-5). The IP now held by this record's agent when `agent_state` is `moved`, else null. */
+  replaced_by_ip: ipAddressSchema.nullable().optional(),
+  /** Additive (E7-5). At most `IP_HISTORY_MAX` associations, newest first. */
+  ip_history: z
+    .array(machineIpAssociationSchema)
+    .max(IP_HISTORY_MAX)
+    .optional(),
 });
 export type MachineDetail = z.infer<typeof machineDetailSchema>;
 

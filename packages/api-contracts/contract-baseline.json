@@ -824,6 +824,10 @@
           "type": "integer",
           "required": true
         },
+        "items[].agent_state": {
+          "type": "enum:active|moved|none|revoked",
+          "required": false
+        },
         "next_cursor": {
           "type": "null|string",
           "required": true
@@ -898,6 +902,10 @@
           "type": "integer",
           "required": true
         },
+        "agent_state": {
+          "type": "enum:active|moved|none|revoked",
+          "required": false
+        },
         "os_version": {
           "type": "null|string",
           "required": true
@@ -949,6 +957,34 @@
         "capabilities.detected_at": {
           "type": "null|string",
           "required": true
+        },
+        "replaced_by_ip": {
+          "type": "null|string",
+          "required": false
+        },
+        "ip_history": {
+          "type": "array",
+          "required": false
+        },
+        "ip_history[]": {
+          "type": "object",
+          "required": false
+        },
+        "ip_history[].assigned_at": {
+          "type": "string",
+          "required": false
+        },
+        "ip_history[].ended_at": {
+          "type": "null|string",
+          "required": false
+        },
+        "ip_history[].reason": {
+          "type": "enum:enrollment|ip_change|manual|reinstall",
+          "required": false
+        },
+        "ip_history[].previous_ip": {
+          "type": "null|string",
+          "required": false
         }
       }
     },
