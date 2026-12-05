@@ -22,6 +22,8 @@ import { agentGuard } from './agent-guard.js';
 import { enrollmentGuard } from './enrollment-guard.js';
 import { dashboardGuards } from './guards.js';
 import { createTokenVerifier, issuerFor } from './token-verifier.js';
+import { testSecurity } from '../testing/security.js';
+import { freshNet } from '../testing/networks.js';
 
 const url = process.env['DATABASE_URL'];
 if (url === undefined)
@@ -58,7 +60,7 @@ beforeAll(async () => {
   app = await startTestApp({
     routes: [
       ...enrollmentTokenRoutes({ tokens: repositories.enrollmentTokens }),
-      ...enrollRoutes({ agents: repositories.agents }),
+      ...enrollRoutes({ agents: repositories.agents, ...testSecurity() }),
       defineRoute({
         contract: heartbeatContract,
         handler: (req, res) => {
@@ -77,8 +79,8 @@ beforeAll(async () => {
         }),
         profiles: repositories.profiles,
       }),
-      ...agentGuard({ agents: repositories.agents }),
-      enrollment: enrollmentGuard(),
+      ...agentGuard({ agents: repositories.agents, ...testSecurity() }),
+      enrollment: enrollmentGuard(testSecurity()),
     },
   });
 });
@@ -93,8 +95,7 @@ async function enrollNewAgent(): Promise<{
   agentId: string;
   credential: string;
 }> {
-  const octet = 1 + Math.floor(Math.random() * 250);
-  const net = `10.${200 + Math.floor(Math.random() * 50)}.${octet}`;
+  const net = await freshNet(owner);
   const issued = await fetch(`${app.url}/api/v1/admin/enrollment-tokens`, {
     method: 'POST',
     headers: {

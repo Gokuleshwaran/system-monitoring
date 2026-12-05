@@ -87,7 +87,7 @@ select is(
   app.revoke_enrollment_token((select id from issued), '00000000-0000-0000-0000-00000000ca01', 'req-revoke-2'),
   'already_expired', 'revoking again changes nothing');
 select is(
-  (select count(*)::int from app.audit_log where action = 'enrollment_token.revoked'),
+  (select count(*)::int from app.audit_log where action = 'enrollment_token.revoked' and details ->> 'id' = (select id::text from issued)),
   1, 'only the real revocation is audited');
 select is(
   app.revoke_enrollment_token('00000000-0000-0000-0000-0000000000ff', '00000000-0000-0000-0000-00000000ca01', null),

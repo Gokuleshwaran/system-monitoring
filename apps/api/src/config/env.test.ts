@@ -110,4 +110,66 @@ describe('api loadEnv', () => {
     ).toThrowError('exit:1');
     expect(h.reported[0]).toContain('DATABASE_POOL_MAX');
   });
+
+  it('requires HTTPS by default in production only, and cannot switch it off there', () => {
+    const production = {
+      ...valid,
+      NODE_ENV: 'production',
+      DATABASE_URL:
+        'postgresql://smd_api:a-long-random-password@db.example.com:6543/postgres',
+    };
+    expect(loadEnv(valid).REQUIRE_HTTPS).toBe(false);
+    expect(loadEnv(production).REQUIRE_HTTPS).toBe(true);
+    expect(loadEnv({ ...valid, REQUIRE_HTTPS: 'true' }).REQUIRE_HTTPS).toBe(
+      true,
+    );
+    expect(loadEnv({ ...valid, REQUIRE_HTTPS: 'false' }).REQUIRE_HTTPS).toBe(
+      false,
+    );
+    const h = hooks();
+    expect(() =>
+      loadEnv({ ...production, REQUIRE_HTTPS: 'false' }, h),
+    ).toThrowError('exit:1');
+    expect(h.reported[0]).toContain('REQUIRE_HTTPS');
+  });
+
+  it('refuses the development database password in production without printing it', () => {
+    const h = hooks();
+    expect(() =>
+      loadEnv(
+        {
+          ...valid,
+          NODE_ENV: 'production',
+          DATABASE_URL:
+            'postgresql://smd_api:smd_api_dev_only@db.example.com:6543/postgres',
+        },
+        h,
+      ),
+    ).toThrowError('exit:1');
+    expect(h.reported[0]).toContain('DATABASE_URL');
+    expect(h.reported.join('\n')).not.toContain('smd_api_dev_only');
+  });
+
+  it('trusts no proxy by default and accepts only addresses and networks of /16 or smaller', () => {
+    expect(loadEnv(valid).TRUSTED_PROXIES).toEqual([]);
+    expect(
+      loadEnv({ ...valid, TRUSTED_PROXIES: '127.0.0.1, 10.1.0.0/16' })
+        .TRUSTED_PROXIES,
+    ).toEqual(['127.0.0.1/32', '10.1.0.0/16']);
+    for (const bad of [
+      '*',
+      'true',
+      '10.0.0.0/8',
+      '0.0.0.0/0',
+      'loopback',
+      'proxy.example.com',
+    ]) {
+      const h = hooks();
+      expect(
+        () => loadEnv({ ...valid, TRUSTED_PROXIES: bad }, h),
+        bad,
+      ).toThrowError('exit:1');
+      expect(h.reported[0]).toContain('TRUSTED_PROXIES');
+    }
+  });
 });

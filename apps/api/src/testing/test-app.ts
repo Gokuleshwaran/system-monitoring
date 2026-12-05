@@ -18,6 +18,8 @@ export async function startTestApp(options: {
   routes: readonly RouteDefinition[];
   guards?: Guards;
   webOrigins?: readonly string[];
+  requireHttps?: boolean;
+  trustedProxies?: readonly string[];
   graceMs?: number;
   onClose?: () => Promise<void> | void;
 }): Promise<TestApp> {
@@ -25,6 +27,12 @@ export async function startTestApp(options: {
   const built = createApp({
     logger,
     webOrigins: options.webOrigins ?? [],
+    ...(options.requireHttps === undefined
+      ? {}
+      : { requireHttps: options.requireHttps }),
+    ...(options.trustedProxies === undefined
+      ? {}
+      : { trustedProxies: options.trustedProxies }),
     routes: options.routes,
     ...(options.guards === undefined ? {} : { guards: options.guards }),
   });

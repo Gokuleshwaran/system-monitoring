@@ -17,6 +17,9 @@ import type { RequestHandler } from 'express';
 import { ApiError } from '../http/errors.js';
 import type { Guards } from '../http/routes.js';
 import type { AgentAuthRecord } from '../repositories/agents.js';
+import type { RateLimits } from '../security/limits.js';
+import type { SecurityAudit } from '../security/security-audit.js';
+import { sourceOf } from './enrollment-guard.js';
 import {
   CREDENTIAL_PREFIX,
   digestsEqual,
@@ -52,6 +55,8 @@ export interface AgentSource {
 
 export interface AgentGuardDeps {
   readonly agents: AgentSource;
+  readonly limits: RateLimits;
+  readonly audit: SecurityAudit;
   /** Replaceable so that tests can count comparisons. */
   readonly compare?: (a: string, b: string) => boolean;
 }
@@ -67,11 +72,30 @@ function invalid(): ApiError {
 
 export function agentGuard(deps: AgentGuardDeps): Pick<Guards, 'agent'> {
   const compare = deps.compare ?? digestsEqual;
+  const { limits, audit } = deps;
   const handler: RequestHandler = async (req, _res, next) => {
+    const source = sourceOf(req);
+    const idHeader = req.header('x-agent-id');
+    // Failures are counted per (source, agent id) and per source. An id that is not a UUID shares one bucket, so
+    // junk ids cannot create unbounded keys.
+    const pairKey = `${source}|${idHeader !== undefined && UUID.test(idHeader) ? idHeader.toLowerCase() : '-'}`;
+    const fail = (): void => {
+      limits.authFailuresPair.hit(pairKey);
+      limits.authFailuresSource.hit(source);
+    };
     try {
+      const waiting = Math.max(
+        limits.authFailuresPair.blocked(pairKey),
+        limits.authFailuresSource.blocked(source),
+      );
+      if (waiting > 0) {
+        audit.note('auth.throttled', { sourceIp: source, requestId: req.id });
+        throw new ApiError('rate_limited', { retryAfterSeconds: waiting });
+      }
       const agentId = req.header('x-agent-id');
       const authorization = req.header('authorization');
       if (agentId === undefined || authorization === undefined) {
+        fail();
         throw new ApiError('credential_missing');
       }
       const match = BEARER.exec(authorization);
@@ -81,6 +105,7 @@ export function agentGuard(deps: AgentGuardDeps): Pick<Guards, 'agent'> {
         !hasSecretShape(match[1] as string, CREDENTIAL_PREFIX)
       ) {
         // Malformed: refused before the database is touched.
+        fail();
         throw invalid();
       }
       const presented = sha256Hex(match[1] as string);
@@ -93,7 +118,10 @@ export function agentGuard(deps: AgentGuardDeps): Pick<Guards, 'agent'> {
         presented,
         record?.nextCredentialHash ?? DUMMY_DIGEST,
       );
-      if (record === null) throw invalid();
+      if (record === null) {
+        fail();
+        throw invalid();
+      }
       let rotationOpen = record.rotationRequested;
       if (matchesCurrent) {
         // An expired pending credential is cleared (and audited) the next time the agent shows up.
@@ -112,11 +140,25 @@ export function agentGuard(deps: AgentGuardDeps): Pick<Guards, 'agent'> {
         if (
           (await deps.agents.settlePending(record.agentId, presented)) !== 'ok'
         ) {
+          fail();
           throw invalid();
         }
         rotationOpen = false;
       } else {
+        fail();
         throw invalid();
+      }
+      // An authenticated agent has a request budget of its own: a flood from a stolen credential is stopped here.
+      const budget = limits.agentRequests.take(record.agentId);
+      if (!budget.allowed) {
+        audit.note('agent.rate_limited', {
+          agentId: record.agentId,
+          sourceIp: source,
+          requestId: req.id,
+        });
+        throw new ApiError('rate_limited', {
+          retryAfterSeconds: budget.retryAfterSeconds,
+        });
       }
       if (record.status === 'revoked') throw new ApiError('credential_revoked');
       req.agent = {

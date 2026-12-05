@@ -17,6 +17,7 @@ import {
   recommendationsContract,
   topProcessesViewContract,
 } from './dashboard.js';
+import { listAuditEventsContract } from './audit.js';
 import type { EndpointContract } from './endpoint.js';
 import {
   enrollContract,
@@ -41,7 +42,7 @@ import {
   updateMachineConfigContract,
 } from './settings.js';
 
-/** Every endpoint of release 1 (H1, A1 to A6, D1 to D13, S1 to S5, M1 to M7). */
+/** Every endpoint of release 1 (H1, A1 to A6, D1 to D13, S1 to S5, M1 to M8). */
 export const ALL_CONTRACTS: readonly EndpointContract[] = [
   healthContract,
   enrollContract,
@@ -75,6 +76,7 @@ export const ALL_CONTRACTS: readonly EndpointContract[] = [
   revokeAgentContract,
   rotateCredentialContract,
   requestRotationContract,
+  listAuditEventsContract,
 ];
 
 /** Who may call an endpoint: a public one anyone, a session endpoint its roles, agent endpoints no dashboard role. */

@@ -2934,6 +2934,95 @@
           "required": true
         }
       }
+    },
+    {
+      "id": "M8",
+      "method": "GET",
+      "path": "/api/v1/admin/audit-events",
+      "auth": "session",
+      "roles": [
+        "admin"
+      ],
+      "request": {
+        "action": {
+          "type": "string",
+          "required": false
+        },
+        "machine_ip": {
+          "type": "string",
+          "required": false
+        },
+        "actor_type": {
+          "type": "enum:agent|system|user",
+          "required": false
+        },
+        "from": {
+          "type": "string",
+          "required": false
+        },
+        "to": {
+          "type": "string",
+          "required": false
+        },
+        "limit": {
+          "type": "integer",
+          "required": false
+        },
+        "cursor": {
+          "type": "string",
+          "required": false
+        }
+      },
+      "response": {
+        "items": {
+          "type": "array",
+          "required": true
+        },
+        "items[]": {
+          "type": "object",
+          "required": true
+        },
+        "items[].id": {
+          "type": "integer",
+          "required": true
+        },
+        "items[].occurred_at": {
+          "type": "string",
+          "required": true
+        },
+        "items[].actor_type": {
+          "type": "enum:agent|system|user",
+          "required": true
+        },
+        "items[].actor_user_id": {
+          "type": "null|string",
+          "required": true
+        },
+        "items[].actor_agent_id": {
+          "type": "null|string",
+          "required": true
+        },
+        "items[].action": {
+          "type": "string",
+          "required": true
+        },
+        "items[].machine_ip": {
+          "type": "null|string",
+          "required": true
+        },
+        "items[].request_id": {
+          "type": "null|string",
+          "required": true
+        },
+        "items[].details": {
+          "type": "null|object",
+          "required": true
+        },
+        "next_cursor": {
+          "type": "null|string",
+          "required": true
+        }
+      }
     }
   ]
 }

@@ -40,3 +40,19 @@ export function decodeTimeIdCursor(text: string): TimeIdCursor {
   }
   throw invalid();
 }
+
+/** A cursor over a monotonically increasing numeric id (the audit log): the id of the last item of the page. */
+export function encodeIdCursor(id: number): string {
+  return Buffer.from(String(id), 'utf8').toString('base64url');
+}
+
+export function decodeIdCursor(text: string): number {
+  const decoded = Buffer.from(text, 'base64url').toString('utf8');
+  if (/^[1-9][0-9]{0,15}$/.test(decoded)) {
+    const id = Number(decoded);
+    if (Number.isSafeInteger(id)) return id;
+  }
+  throw new ApiError('validation_failed', {
+    detail: 'The cursor is not valid.',
+  });
+}

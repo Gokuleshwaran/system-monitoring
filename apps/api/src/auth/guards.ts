@@ -8,6 +8,7 @@ import type { RequestHandler } from 'express';
 import { ApiError } from '../http/errors.js';
 import type { Guards } from '../http/routes.js';
 import type { ProfileRecord } from '../repositories/profiles.js';
+import type { SecurityAudit } from '../security/security-audit.js';
 import {
   InvalidTokenError,
   TokenVerifierUnavailableError,
@@ -37,6 +38,8 @@ export interface ProfileSource {
 export interface DashboardGuardDeps {
   readonly verifier: TokenVerifier;
   readonly profiles: ProfileSource;
+  /** Role denials are recorded (aggregated) when given. */
+  readonly audit?: SecurityAudit;
 }
 
 const BEARER = /^Bearer ([^\s]+)$/i;
@@ -74,6 +77,11 @@ function guard(
         profile.disabled ||
         !allowed.includes(profile.role)
       ) {
+        deps.audit?.note('authz.denied', {
+          userId,
+          sourceIp: req.ip,
+          requestId: req.id,
+        });
         throw new ApiError('forbidden');
       }
       req.user = {
