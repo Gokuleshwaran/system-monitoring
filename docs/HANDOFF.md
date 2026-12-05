@@ -96,6 +96,7 @@ E9 (analytics) starts with its design gate (E9-1) and needs ingestion from E7-6.
 
 ## 6. Local environment notes
 
+- **A date-dependent test failure was fixed on 2026-12-05.** Five tests in `apps/agent/src/runtime/reliability.test.ts` failed everywhere (CI included) once the real date passed 2026-12-05, because the runtime did not give its injected clock to the queue guard, so the 24 h age limit used the real date against samples stamped 2026-12-04. The runtime now passes its clock on, and a regression test covers it. If those five fail again, that is a real regression, not the machine.
 - **Security software on the original developer machine breaks three tests** (real PowerShell host tests in `apps/agent`) and skips the loopback TLS end-to-end tests; CI is the reference and is clean. If you see exactly those three failing on your machine too, it is the same cause. The repository's `pre-push` hook runs the whole suite, so on that one machine pushes needed `--no-verify` with the owner's permission, per branch; on a clean machine it should pass.
 - The Windows `agent-smoke` CI job is occasionally flaky (the Windows PowerShell collectors); a re-run normally passes. A separate story to fix it is suggested in section 7.
 - Docker on that machine cannot install npm packages (same interception); do not work around it by switching TLS verification off.

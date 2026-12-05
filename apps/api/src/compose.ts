@@ -15,6 +15,7 @@ import { enrollRoutes } from './routes/enroll.js';
 import { enrollmentTokenRoutes } from './routes/enrollment-tokens.js';
 import { healthRoutes } from './routes/health.js';
 import { heartbeatRoutes } from './routes/heartbeat.js';
+import { machineRoutes } from './routes/machines.js';
 import { meRoutes } from './routes/me.js';
 import type { RateLimits } from './security/limits.js';
 import type { SecurityAudit } from './security/security-audit.js';
@@ -36,6 +37,7 @@ export function compose(deps: {
     routes: [
       ...healthRoutes({ isReady: deps.isReady }),
       ...meRoutes(),
+      ...machineRoutes({ machines: repositories.machines }),
       ...enrollmentTokenRoutes({ tokens: repositories.enrollmentTokens }),
       ...enrollRoutes({ agents: repositories.agents, limits, audit }),
       ...agentAdminRoutes({ agents: repositories.agentAdmin }),
