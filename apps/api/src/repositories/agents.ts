@@ -58,6 +58,31 @@ export type ClaimResult =
       readonly outcome: 'ip_not_allowed' | 'ip_already_claimed' | 'revoked';
     };
 
+export type HeartbeatResult =
+  | {
+      readonly outcome: 'ok';
+      readonly requiredAction: 'none' | 're_enroll';
+      readonly config: unknown;
+      readonly configVersion: number;
+    }
+  | { readonly outcome: 'revoked' }
+  | {
+      readonly outcome: 'not_associated';
+      readonly requiredAction: 're_enroll';
+    };
+
+export interface HeartbeatInput {
+  readonly agentId: string;
+  readonly machineIp: string;
+  readonly agentVersion: string;
+  /** The capabilities object of the request, as sent. */
+  readonly capabilities: Readonly<
+    Record<string, string | number | boolean | null>
+  >;
+  /** Host details the agent sent (hostname, os_version, ...), or null when it sent none. */
+  readonly system: Readonly<Record<string, string | number | boolean>> | null;
+}
+
 export interface RedeemInput {
   readonly tokenHash: string;
   readonly credentialHash: string;
@@ -219,6 +244,39 @@ export class AgentRepository {
         return { outcome };
       default:
         throw new Error('claim_agent_ip returned an unknown outcome');
+    }
+  }
+
+  /** Liveness, capabilities and host details of an authenticated agent that holds `machineIp` (app.record_heartbeat). */
+  async recordHeartbeat(input: HeartbeatInput): Promise<HeartbeatResult> {
+    const rows = await this.db.query<{ result: Record<string, unknown> }>(
+      'select app.record_heartbeat($1::uuid, $2::inet, $3::text, $4::jsonb, $5::jsonb) as result',
+      [
+        input.agentId,
+        input.machineIp,
+        input.agentVersion,
+        JSON.stringify(input.capabilities),
+        input.system === null ? null : JSON.stringify(input.system),
+      ],
+    );
+    const result = rows[0]?.result;
+    if (result === undefined)
+      throw new Error('record_heartbeat returned no row');
+    switch (result['outcome']) {
+      case 'ok':
+        return {
+          outcome: 'ok',
+          requiredAction:
+            result['required_action'] === 're_enroll' ? 're_enroll' : 'none',
+          config: result['config'],
+          configVersion: Number(result['config_version']),
+        };
+      case 'revoked':
+        return { outcome: 'revoked' };
+      case 'not_associated':
+        return { outcome: 'not_associated', requiredAction: 're_enroll' };
+      default:
+        throw new Error('record_heartbeat returned an unknown outcome');
     }
   }
 }
