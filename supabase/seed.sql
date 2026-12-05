@@ -32,9 +32,9 @@ insert into app.profiles (user_id, role, display_name) values
   ('a0000000-0000-4000-8000-000000000002', 'viewer', 'Example Viewer')
 on conflict (user_id) do nothing;
 
-insert into app.agents (agent_id, credential_hash, agent_version) values
-  ('b0000000-0000-4000-8000-000000000001', 'seed-dummy-credential-hash-1', '0.0.0-seed'),
-  ('b0000000-0000-4000-8000-000000000002', 'seed-dummy-credential-hash-2', '0.0.0-seed')
+insert into app.agents (agent_id, credential_hash, agent_version, bound_cidr) values
+  ('b0000000-0000-4000-8000-000000000001', 'seed-dummy-credential-hash-1', '0.0.0-seed', '10.0.0.0/24'),
+  ('b0000000-0000-4000-8000-000000000002', 'seed-dummy-credential-hash-2', '0.0.0-seed', '10.0.0.0/24')
 on conflict (agent_id) do nothing;
 
 -- Agent 1 is on 10.0.0.11. Agent 2 enrolled on 10.0.0.21, then the host moved to 10.0.0.22: the old
@@ -51,14 +51,14 @@ where not exists (
   where h.agent_id = v.agent_id and h.machine_ip = v.machine_ip::inet and h.assigned_at = v.assigned_at
 );
 
-insert into app.enrollment_tokens (id, token_hash, created_by, created_at, expires_at, used_at, used_by_agent_id, label) values
+insert into app.enrollment_tokens (id, token_hash, created_by, created_at, expires_at, used_at, used_by_agent_id, label, bound_cidr) values
   ('c0000000-0000-4000-8000-000000000001', 'seed-dummy-token-hash-valid',   'a0000000-0000-4000-8000-000000000001',
-     now() - interval '1 hour', now() + interval '23 hours', null, null, 'unused, still valid'),
+     now() - interval '1 hour', now() + interval '23 hours', null, null, 'unused, still valid', '10.0.0.0/24'),
   ('c0000000-0000-4000-8000-000000000002', 'seed-dummy-token-hash-used',    'a0000000-0000-4000-8000-000000000001',
      now() - interval '3 days', now() - interval '2 days', now() - interval '3 days' + interval '5 minutes',
-     'b0000000-0000-4000-8000-000000000001', 'already used'),
+     'b0000000-0000-4000-8000-000000000001', 'already used', '10.0.0.0/24'),
   ('c0000000-0000-4000-8000-000000000003', 'seed-dummy-token-hash-expired', 'a0000000-0000-4000-8000-000000000001',
-     now() - interval '2 days', now() - interval '1 day', null, null, 'expired, never used')
+     now() - interval '2 days', now() - interval '1 day', null, null, 'expired, never used', '10.0.0.0/24')
 on conflict (id) do nothing;
 
 -- SMD-14 (E2-5): fictional metric samples for machine 10.0.0.11 (a GPU-less Linux host, so GPU

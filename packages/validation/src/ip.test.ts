@@ -5,6 +5,8 @@ import {
   IpFormatError,
   ipAddressSchema,
   ipPathParamSchema,
+  isIpInCidr,
+  parseBoundCidr,
   parseMachineIp,
 } from './index.js';
 
@@ -130,5 +132,44 @@ describe('path encoding (AC4, AC5)', () => {
       ).toBe('ip_ipv6_not_supported');
     }
     expect(ipPathParamSchema.safeParse('%ZZ').success).toBe(false);
+  });
+});
+
+describe('bound networks (E6-2)', () => {
+  it('accepts IPv4 networks with a prefix of 8 to 32 and no host bits', () => {
+    for (const cidr of ['10.0.0.0/8', '192.168.1.0/24', '10.20.30.40/32']) {
+      expect(parseBoundCidr(cidr)).toMatchObject({ ok: true, cidr });
+    }
+  });
+
+  it('refuses anything else, with a reason', () => {
+    for (const bad of [
+      '',
+      '10.0.0.0',
+      '10.0.0.0/7',
+      '10.0.0.0/33',
+      '10.0.0.0/08',
+      '10.0.0.5/24',
+      '0.0.0.0/0',
+      '10.0.0/24',
+      '010.0.0.0/8',
+      '2001:db8::/32',
+      '10.0.0.0/24 ',
+      '10.0.0.0/24/1',
+    ]) {
+      expect(parseBoundCidr(bad), bad).toMatchObject({ ok: false });
+    }
+    expect(parseBoundCidr(42)).toMatchObject({ ok: false });
+    expect(parseBoundCidr(null)).toMatchObject({ ok: false });
+  });
+
+  it('tells whether an IP is inside a network', () => {
+    expect(isIpInCidr('10.20.5.9', '10.20.0.0/16')).toBe(true);
+    expect(isIpInCidr('10.21.0.1', '10.20.0.0/16')).toBe(false);
+    expect(isIpInCidr('10.20.30.40', '10.20.30.40/32')).toBe(true);
+    expect(isIpInCidr('10.20.30.41', '10.20.30.40/32')).toBe(false);
+    expect(isIpInCidr('192.168.255.255', '192.168.0.0/16')).toBe(true);
+    expect(isIpInCidr('10.20.5.9', 'not a network')).toBe(false);
+    expect(isIpInCidr('not an ip', '10.0.0.0/8')).toBe(false);
   });
 });

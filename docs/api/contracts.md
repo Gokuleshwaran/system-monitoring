@@ -1,6 +1,6 @@
 # API contracts: design document
 
-> **Implementation status:** all contracts of release 1 are implemented as schemas in `packages/api-contracts` (H1, A1 to A5, D1 to D13, S1 to S5, M1 to M6; E3-2 to E3-11), with mock data for the web app and shared valid/invalid fixtures (`@smd/api-contracts/fixtures`) replayed by the API and agent tests. CI runs `pnpm check:contracts`, which compares every contract's request and response fields with `packages/api-contracts/contract-baseline.json` and fails on a breaking change unless the version path is bumped (`pnpm contracts:update` records an intended change). No route exists in `apps/api` yet.
+> **Implementation status:** M1 to M3 and A1 are served by `apps/api` (E6-2, E6-3); all contracts of release 1 are implemented as schemas in `packages/api-contracts` (H1, A1 to A5, D1 to D13, S1 to S5, M1 to M6; E3-2 to E3-11), with mock data for the web app and shared valid/invalid fixtures (`@smd/api-contracts/fixtures`) replayed by the API and agent tests. CI runs `pnpm check:contracts`, which compares every contract's request and response fields with `packages/api-contracts/contract-baseline.json` and fails on a breaking change unless the version path is bumped (`pnpm contracts:update` records an intended change). No route exists in `apps/api` yet.
 >
 > **Status: design for review (Jira SMD-23, story E3-1, epic SMD-22).** The product owner approved the recommendations in this document on 2026-12-03 ("go with all recommendations"); the document as a whole counts as approved when its pull request is merged. No route is added to `apps/api` by the contract stories. Section 11 lists the details I chose without an explicit recommendation, so they can be confirmed or changed in review.
 
@@ -109,6 +109,7 @@ Body of every error (RFC 9457):
 | `enrollment_token_invalid`                       | 401    | no        | Unknown or malformed enrollment token.                                                                                            |
 | `session_invalid`                                | 401    | no        | Missing, malformed or expired dashboard access token.                                                                             |
 | `forbidden`                                      | 403    | no        | The role is not allowed to call this endpoint.                                                                                    |
+| `ip_not_allowed`                                 | 403    | no        | The reported IP is outside the network the agent is bound to (E6-1). Audited; the agent pauses and keeps probing.                 |
 | `machine_not_found`                              | 404    | no        | No machine record for `{ip}`.                                                                                                     |
 | `alert_not_found`                                | 404    | no        | No alert with that id on that machine.                                                                                            |
 | `token_not_found`                                | 404    | no        | No enrollment token with that id.                                                                                                 |
@@ -409,11 +410,11 @@ All are `GET`, role both, with `401 session_invalid`, `404 machine_not_found` (m
 
 **S5 tune an alert rule.** `PATCH` with any of `warning_threshold`, `critical_threshold`, `window_seconds`, `clear_points`, `cooldown_seconds`, `enabled`; `rule_key` and `metric` cannot change. A warning threshold must be below the critical one. Response: the rule.
 
-**M1 issue a token.** Body: `expires_in_hours` (1 to 168, default 24), `label` (optional, at most 100). Response `201`: `id`, `token` (**returned once**; only a hash is stored), `expires_at`, `label`, `created_at`. The token is high-entropy and opaque; its format is fixed in E6-2.
+**M1 issue a token.** Body: `bound_cidr` (**required**: an IPv4 network such as `192.168.1.0/24`, prefix 8 to 32, no host bits set; there is no "any network"), `expires_in_hours` (1 to 168, default 24), `label` (optional, at most 100). Response `201`: `id`, `token` (**returned once**; only its SHA-256 is stored), `expires_at`, `label`, `bound_cidr`, `created_at`. The token is `smdt_` followed by 43 URL-safe characters (256 random bits). The agent that redeems it inherits `bound_cidr` and may claim only IPs inside it (`403 ip_not_allowed`). The issue is audited (`enrollment_token.issued`; the label is never written to the audit log).
 
-**M2 list tokens.** Query: `status` (`valid`, `used`, `expired`), paging, newest first. Item: `id`, `label`, `created_at`, `expires_at`, `used_at`, `used_by_agent_id`, `status`, `created_by` (`{ user_id, display_name }`). The token itself is never returned again.
+**M2 list tokens.** Query: `status` (`valid`, `used`, `expired`), paging, newest first. Item: `id`, `label`, `bound_cidr`, `created_at`, `expires_at`, `used_at`, `used_by_agent_id`, `status`, `created_by` (`{ user_id, display_name }`). The token itself is never returned again.
 
-**M3 revoke a token.** Sets the expiry to now; `200` returns the token's list item. `404 token_not_found`; revoking a used token is `409 enrollment_token_used`.
+**M3 revoke a token.** Sets the expiry to now and audits it (`enrollment_token.revoked`); `200` returns the token's list item; repeating it changes nothing. `404 token_not_found`; revoking a used token is `409 enrollment_token_used`.
 
 **M4 list agents.** Paging, newest first. Item: `agent_id`, `status` (`active` or `revoked`), `enrolled_at`, `credential_rotated_at`, `revoked_at`, `agent_version`, `last_seen_at`, `machine_ip` (the IP of its open history row, or null once revoked). `agent_id` is here as the authentication and lifecycle identity; it is not a machine key.
 

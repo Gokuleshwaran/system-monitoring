@@ -75,11 +75,11 @@ select is(
   'no sequence can be advanced by smd_api'
 );
 select is(
-  (select count(*)::int
+  (select coalesce(array_agg(p.proname::text order by p.proname), '{}')
      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and has_function_privilege('smd_api', p.oid, 'execute')),
-  0,
-  'smd_api can execute no function in app yet (each later write function is granted by its own story)'
+  array['claim_agent_ip', 'issue_enrollment_token', 'redeem_enrollment_token', 'revoke_enrollment_token'],
+  'smd_api can execute exactly the write functions granted so far (each later one is granted by its own story)'
 );
 select is(
   (select count(*)::int from pg_namespace n

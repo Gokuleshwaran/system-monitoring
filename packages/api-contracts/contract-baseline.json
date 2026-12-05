@@ -2601,6 +2601,10 @@
         "label": {
           "type": "string",
           "required": false
+        },
+        "bound_cidr": {
+          "type": "string",
+          "required": true
         }
       },
       "response": {
@@ -2618,6 +2622,10 @@
         },
         "label": {
           "type": "null|string",
+          "required": true
+        },
+        "bound_cidr": {
+          "type": "string",
           "required": true
         },
         "created_at": {
@@ -2662,6 +2670,10 @@
           "required": true
         },
         "items[].label": {
+          "type": "null|string",
+          "required": true
+        },
+        "items[].bound_cidr": {
           "type": "null|string",
           "required": true
         },
@@ -2717,6 +2729,10 @@
           "required": true
         },
         "label": {
+          "type": "null|string",
+          "required": true
+        },
+        "bound_cidr": {
           "type": "null|string",
           "required": true
         },

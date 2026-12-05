@@ -9,6 +9,10 @@ import { loadEnv } from './config/env.js';
 import { connectDatabase } from './db/connect.js';
 import { createLogger } from './logging/logger.js';
 import { createRepositories } from './repositories/index.js';
+import { agentGuard } from './auth/agent-guard.js';
+import { enrollmentGuard } from './auth/enrollment-guard.js';
+import { enrollRoutes } from './routes/enroll.js';
+import { enrollmentTokenRoutes } from './routes/enrollment-tokens.js';
 import { healthRoutes } from './routes/health.js';
 import { meRoutes } from './routes/me.js';
 import { installShutdownHandlers, startServer } from './server.js';
@@ -32,9 +36,17 @@ const verifier = createTokenVerifier({
 const { app, routes } = createApp({
   logger,
   webOrigins: env.WEB_ORIGINS,
-  routes: [...healthRoutes({ isReady: () => db.ping() }), ...meRoutes()],
-  // The agent and enrollment guards arrive with E6; mounting fails if a route that needs one is declared before.
-  guards: dashboardGuards({ verifier, profiles: repositories.profiles }),
+  routes: [
+    ...healthRoutes({ isReady: () => db.ping() }),
+    ...meRoutes(),
+    ...enrollmentTokenRoutes({ tokens: repositories.enrollmentTokens }),
+    ...enrollRoutes({ agents: repositories.agents }),
+  ],
+  guards: {
+    ...dashboardGuards({ verifier, profiles: repositories.profiles }),
+    ...agentGuard({ agents: repositories.agents }),
+    enrollment: enrollmentGuard(),
+  },
 });
 logger.info(
   {

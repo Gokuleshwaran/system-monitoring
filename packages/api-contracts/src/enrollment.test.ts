@@ -39,6 +39,7 @@ const enrollRequest = (extra: Record<string, unknown> = {}) => ({
 const tokenItem = {
   id: UUID,
   label: 'rack 4',
+  bound_cidr: '10.20.0.0/16',
   created_at: NOW,
   expires_at: NOW,
   used_at: null,
@@ -214,25 +215,46 @@ describe('M1 to M6 admin contracts', () => {
   });
 
   it('M1 bounds the token lifetime and label and returns the token once', () => {
-    expect(issueTokenRequestSchema.parse({}).expires_in_hours).toBe(24);
+    const cidr = { bound_cidr: '10.20.0.0/16' };
+    expect(issueTokenRequestSchema.parse(cidr).expires_in_hours).toBe(24);
     expect(
-      issueTokenRequestSchema.safeParse({ expires_in_hours: 0 }).success,
+      issueTokenRequestSchema.safeParse({ ...cidr, expires_in_hours: 0 })
+        .success,
     ).toBe(false);
     expect(
-      issueTokenRequestSchema.safeParse({ expires_in_hours: 169 }).success,
+      issueTokenRequestSchema.safeParse({ ...cidr, expires_in_hours: 169 })
+        .success,
     ).toBe(false);
     expect(
-      issueTokenRequestSchema.safeParse({ expires_in_hours: 168 }).success,
+      issueTokenRequestSchema.safeParse({ ...cidr, expires_in_hours: 168 })
+        .success,
     ).toBe(true);
     expect(
-      issueTokenRequestSchema.safeParse({ label: 'x'.repeat(101) }).success,
+      issueTokenRequestSchema.safeParse({ ...cidr, label: 'x'.repeat(101) })
+        .success,
     ).toBe(false);
+    // There is no "any network": the bound is required, IPv4, /8 to /32, no host bits.
+    expect(issueTokenRequestSchema.safeParse({}).success).toBe(false);
+    for (const bad of [
+      '0.0.0.0/0',
+      '10.0.0.0/7',
+      '10.0.0.5/24',
+      '10.0.0.0',
+      '2001:db8::/32',
+      '10.0.0.0/33',
+    ]) {
+      expect(
+        issueTokenRequestSchema.safeParse({ bound_cidr: bad }).success,
+        bad,
+      ).toBe(false);
+    }
     expect(
       issueTokenResponseSchema.safeParse({
         id: UUID,
         token: SECRET_TOKEN,
         expires_at: NOW,
         label: null,
+        bound_cidr: '10.20.0.0/16',
         created_at: NOW,
       }).success,
     ).toBe(true);

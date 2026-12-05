@@ -213,3 +213,91 @@ export const ipPathParamSchema = z
     }
   })
   .pipe(ipAddressSchema);
+
+// ---------------------------------------------------------------------------------------------------------
+// Bound networks (E6-1, E6-2): the CIDR an enrollment token and its agent are limited to.
+// ---------------------------------------------------------------------------------------------------------
+
+export const BOUND_CIDR_PREFIX = { min: 8, max: 32 } as const;
+
+export type CidrParseResult =
+  | {
+      readonly ok: true;
+      /** Canonical text: network address and prefix, host bits zero (the form PostgreSQL `cidr` stores). */
+      readonly cidr: string;
+      readonly prefix: number;
+    }
+  | { readonly ok: false; readonly message: string };
+
+function ipv4ToNumber(text: string): number | null {
+  const syntax = parseIpv4Syntax(text);
+  if ('code' in syntax) return null;
+  const [a, b, c, d] = syntax.octets;
+  return ((a * 256 + b) * 256 + c) * 256 + d;
+}
+
+function cidrMask(prefix: number): number {
+  return prefix === 0 ? 0 : (0xffffffff << (32 - prefix)) >>> 0;
+}
+
+/**
+ * Validates the network an enrollment token is bound to: IPv4 only, `a.b.c.d/n` with n from 8 to 32 and no host
+ * bits set (10.0.0.5/24 is refused rather than silently widened or narrowed).
+ */
+export function parseBoundCidr(input: unknown): CidrParseResult {
+  if (typeof input !== 'string' || input.length === 0 || input.length > 18) {
+    return { ok: false, message: 'Not a valid IPv4 network.' };
+  }
+  if (input.includes(':')) {
+    return { ok: false, message: 'IPv6 networks are not supported yet.' };
+  }
+  const match = /^([0-9.]+)\/([0-9]{1,2})$/.exec(input);
+  if (match === null) {
+    return {
+      ok: false,
+      message: 'Use an IPv4 network such as 192.168.1.0/24.',
+    };
+  }
+  const address = ipv4ToNumber(match[1] ?? '');
+  const prefix = Number(match[2]);
+  if (
+    address === null ||
+    ((match[2] ?? '').length > 1 && (match[2] ?? '').startsWith('0'))
+  ) {
+    return { ok: false, message: 'Not a valid IPv4 network.' };
+  }
+  if (prefix < BOUND_CIDR_PREFIX.min || prefix > BOUND_CIDR_PREFIX.max) {
+    return {
+      ok: false,
+      message: `The prefix length must be from ${BOUND_CIDR_PREFIX.min} to ${BOUND_CIDR_PREFIX.max}.`,
+    };
+  }
+  if ((address & cidrMask(prefix)) >>> 0 !== address) {
+    return {
+      ok: false,
+      message:
+        'The address has bits set outside the prefix; give the network address.',
+    };
+  }
+  return { ok: true, cidr: input, prefix };
+}
+
+/** Zod schema for a bound network; the value is the canonical text. */
+export const boundCidrSchema = z
+  .string()
+  .superRefine((value, ctx) => {
+    const result = parseBoundCidr(value);
+    if (!result.ok) ctx.addIssue({ code: 'custom', message: result.message });
+  })
+  .brand<'BoundCidr'>();
+export type BoundCidr = z.infer<typeof boundCidrSchema>;
+
+/** True when the machine IP lies inside the network. Both must already be valid; anything else is false. */
+export function isIpInCidr(ip: string, cidr: string): boolean {
+  const network = parseBoundCidr(cidr);
+  const address = ipv4ToNumber(ip);
+  if (!network.ok || address === null) return false;
+  const base = ipv4ToNumber(network.cidr.split('/')[0] ?? '');
+  if (base === null) return false;
+  return (address & cidrMask(network.prefix)) >>> 0 === base;
+}
