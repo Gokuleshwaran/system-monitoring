@@ -168,6 +168,13 @@ export const ERROR_CATALOG = {
     title: 'Forbidden',
     detail: 'Your role is not allowed to do this.',
   },
+  ip_not_allowed: {
+    status: 403,
+    retryable: false,
+    title: 'IP address not allowed',
+    detail:
+      'The reported IP address is outside the network this agent may use.',
+  },
 
   machine_not_found: {
     status: 404,

@@ -9,6 +9,7 @@ import { loadEnv } from './config/env.js';
 import { connectDatabase } from './db/connect.js';
 import { createLogger } from './logging/logger.js';
 import { createRepositories } from './repositories/index.js';
+import { enrollmentTokenRoutes } from './routes/enrollment-tokens.js';
 import { healthRoutes } from './routes/health.js';
 import { meRoutes } from './routes/me.js';
 import { installShutdownHandlers, startServer } from './server.js';
@@ -32,7 +33,11 @@ const verifier = createTokenVerifier({
 const { app, routes } = createApp({
   logger,
   webOrigins: env.WEB_ORIGINS,
-  routes: [...healthRoutes({ isReady: () => db.ping() }), ...meRoutes()],
+  routes: [
+    ...healthRoutes({ isReady: () => db.ping() }),
+    ...meRoutes(),
+    ...enrollmentTokenRoutes({ tokens: repositories.enrollmentTokens }),
+  ],
   // The agent and enrollment guards arrive with E6; mounting fails if a route that needs one is declared before.
   guards: dashboardGuards({ verifier, profiles: repositories.profiles }),
 });

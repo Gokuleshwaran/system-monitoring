@@ -7,6 +7,7 @@
 import { API_BASE_PATH, ERROR_CATALOG, OS_FAMILIES } from '@smd/shared-types';
 import type { ErrorCode } from '@smd/shared-types';
 import {
+  boundCidrSchema,
   ipAddressSchema,
   pageSchema,
   paginationQueryShape,
@@ -173,6 +174,8 @@ export const issueTokenRequestSchema = z.strictObject({
     .max(TOKEN_EXPIRY_HOURS.max)
     .default(TOKEN_EXPIRY_HOURS.default),
   label: tokenLabel.optional(),
+  /** The network the enrolling agent may claim IPs in (IPv4, prefix 8 to 32). Required: there is no "any". */
+  bound_cidr: boundCidrSchema,
 });
 export type IssueTokenRequest = z.input<typeof issueTokenRequestSchema>;
 
@@ -182,6 +185,7 @@ export const issueTokenResponseSchema = z.strictObject({
   token: z.string().min(1).max(MAX_SECRET_LENGTH),
   expires_at: utcTimestampSchema,
   label: tokenLabel.nullable(),
+  bound_cidr: boundCidrSchema,
   created_at: utcTimestampSchema,
 });
 export type IssueTokenResponse = z.infer<typeof issueTokenResponseSchema>;
@@ -190,6 +194,7 @@ export type IssueTokenResponse = z.infer<typeof issueTokenResponseSchema>;
 export const enrollmentTokenItemSchema = z.strictObject({
   id: z.uuid(),
   label: tokenLabel.nullable(),
+  bound_cidr: boundCidrSchema.nullable(),
   created_at: utcTimestampSchema,
   expires_at: utcTimestampSchema,
   used_at: utcTimestampSchema.nullable(),
