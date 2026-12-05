@@ -75,6 +75,14 @@ export const ERROR_CATALOG = {
     title: 'Sample time too old',
     detail: 'A sample time is older than 30 days.',
   },
+  // The agent filed samples under an IP it did not hold over the sample times (design 4.1). Not retryable: the agent
+  // drops and counts the batch, as for any recognized 400.
+  collected_ip_not_held: {
+    status: 400,
+    retryable: false,
+    title: 'Collected IP not held',
+    detail: 'The agent did not hold the collected IP during the sample times.',
+  },
   top_n_exceeded: {
     status: 400,
     retryable: false,

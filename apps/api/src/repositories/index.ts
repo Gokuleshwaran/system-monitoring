@@ -8,11 +8,15 @@ import { ConfigRepository } from './config.js';
 import { AgentRepository } from './agents.js';
 import { EnrollmentTokenRepository } from './enrollment-tokens.js';
 import { MachineRepository } from './machines.js';
+import { MetricsRepository } from './metrics.js';
+import { ProcessRepository } from './processes.js';
 import { ProfileRepository } from './profiles.js';
 import { SecurityEventRepository } from './security-events.js';
 
 export interface Repositories {
   readonly machines: MachineRepository;
+  readonly metrics: MetricsRepository;
+  readonly processes: ProcessRepository;
   readonly config: ConfigRepository;
   readonly agents: AgentRepository;
   readonly profiles: ProfileRepository;
@@ -25,6 +29,8 @@ export interface Repositories {
 export function createRepositories(db: Queryable): Repositories {
   return {
     machines: new MachineRepository(db),
+    metrics: new MetricsRepository(db),
+    processes: new ProcessRepository(db),
     config: new ConfigRepository(db),
     agents: new AgentRepository(db),
     profiles: new ProfileRepository(db),
@@ -42,6 +48,8 @@ export {
   ConfigRepository,
   EnrollmentTokenRepository,
   MachineRepository,
+  MetricsRepository,
+  ProcessRepository,
   ProfileRepository,
   SecurityEventRepository,
 };

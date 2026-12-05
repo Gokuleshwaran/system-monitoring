@@ -326,3 +326,62 @@ describe('A5 process inventory', () => {
     expect(parseTopProcesses('x').ok).toBe(false);
   });
 });
+
+describe('the skew window and collected_ip (E7-7)', () => {
+  const NOW = new Date('2026-12-03T10:15:30.000Z');
+  const at = (ms: number) => new Date(NOW.getTime() + ms).toISOString();
+
+  it('accepts times inside the window and rejects a future or an old snapshot time', () => {
+    expect(parseTopProcesses(topRequest(), 20, NOW)).toMatchObject({
+      ok: true,
+    });
+    const future = parseTopProcesses(
+      topRequest({ snapshots: [snapshot(1, { sample_time: at(6 * 60_000) })] }),
+      20,
+      NOW,
+    );
+    expect(future).toMatchObject({ ok: false, code: 'sample_in_future' });
+    const old = parseTopProcesses(
+      topRequest({
+        snapshots: [snapshot(1, { sample_time: at(-31 * 86_400_000) })],
+      }),
+      20,
+      NOW,
+    );
+    expect(old).toMatchObject({ ok: false, code: 'sample_too_old' });
+    if (!old.ok) expect(old.errors[0]?.path).toBe('snapshots[0].sample_time');
+  });
+
+  it('applies the same window to the inventory capture time, only when a clock is given', () => {
+    const future = inventoryRequest({ captured_at: at(6 * 60_000) });
+    expect(parseProcessInventory(future, NOW)).toMatchObject({
+      ok: false,
+      code: 'sample_in_future',
+    });
+    expect(
+      parseProcessInventory(
+        inventoryRequest({ captured_at: at(-31 * 86_400_000) }),
+        NOW,
+      ),
+    ).toMatchObject({ ok: false, code: 'sample_too_old' });
+    expect(parseProcessInventory(future).ok).toBe(true);
+  });
+
+  it('accepts an optional collected_ip on both requests and rejects a bad one', () => {
+    expect(
+      topProcessesRequestSchema.safeParse(
+        topRequest({ collected_ip: '10.0.0.5' }),
+      ).success,
+    ).toBe(true);
+    expect(
+      processInventoryRequestSchema.safeParse(
+        inventoryRequest({ collected_ip: '10.0.0.5' }),
+      ).success,
+    ).toBe(true);
+    expect(
+      topProcessesRequestSchema.safeParse(
+        topRequest({ collected_ip: 'not-an-ip' }),
+      ).success,
+    ).toBe(false);
+  });
+});
