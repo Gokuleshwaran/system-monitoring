@@ -370,6 +370,10 @@
           "type": "string",
           "required": true
         },
+        "collected_ip": {
+          "type": "string",
+          "required": false
+        },
         "fast": {
           "type": "array",
           "required": false

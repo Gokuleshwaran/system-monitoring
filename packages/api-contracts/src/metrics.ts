@@ -124,6 +124,8 @@ export const metricsBatchSchema = z
     batch_id: z.uuid(),
     sent_at: utcTimestampSchema,
     reported_ip: ipAddressSchema,
+    /** The machine the samples belong to when it is not the current IP (queued data of an older IP, design 4.1). */
+    collected_ip: ipAddressSchema.optional(),
     fast: z.array(fastSampleSchema).default([]),
     slow: z.array(slowSampleSchema).default([]),
     devices: z.array(deviceSampleSchema).default([]),

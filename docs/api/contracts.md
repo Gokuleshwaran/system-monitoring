@@ -1,6 +1,6 @@
 # API contracts: design document
 
-> **Implementation status:** D1 and D2 (E7-5), A2 and S1 to S4 (E7-8), M1 to M8, A1 and A6 are served by `apps/api` (E6-2 to E6-7, E6-12); all contracts of release 1 are implemented as schemas in `packages/api-contracts` (H1, A1 to A6, D1 to D13, S1 to S5, M1 to M8; E3-2 to E3-11, E6-6, E6-12), with mock data for the web app and shared valid/invalid fixtures (`@smd/api-contracts/fixtures`) replayed by the API and agent tests. CI runs `pnpm check:contracts`, which compares every contract's request and response fields with `packages/api-contracts/contract-baseline.json` and fails on a breaking change unless the version path is bumped (`pnpm contracts:update` records an intended change). No route exists in `apps/api` yet.
+> **Implementation status:** D1 and D2 (E7-5), A2, A3 and S1 to S4 (E7-6, E7-8), M1 to M8, A1 and A6 are served by `apps/api` (E6-2 to E6-7, E6-12); all contracts of release 1 are implemented as schemas in `packages/api-contracts` (H1, A1 to A6, D1 to D13, S1 to S5, M1 to M8; E3-2 to E3-11, E6-6, E6-12), with mock data for the web app and shared valid/invalid fixtures (`@smd/api-contracts/fixtures`) replayed by the API and agent tests. CI runs `pnpm check:contracts`, which compares every contract's request and response fields with `packages/api-contracts/contract-baseline.json` and fails on a breaking change unless the version path is bumped (`pnpm contracts:update` records an intended change). No route exists in `apps/api` yet.
 >
 > **Status: design for review (Jira SMD-23, story E3-1, epic SMD-22).** The product owner approved the recommendations in this document on 2026-12-03 ("go with all recommendations"); the document as a whole counts as approved when its pull request is merged. No route is added to `apps/api` by the contract stories. Section 11 lists the details I chose without an explicit recommendation, so they can be confirmed or changed in review.
 
@@ -97,6 +97,7 @@ Body of every error (RFC 9457):
 | `batch_too_large`                                | 400    | no        | More than 500 samples (or more than 100 top snapshots, or more than 5000 inventory processes).                                    |
 | `sample_in_future`                               | 400    | no        | A sample time later than server time plus 5 minutes.                                                                              |
 | `sample_too_old`                                 | 400    | no        | A sample time older than 30 days.                                                                                                 |
+| `collected_ip_not_held`                          | 400    | no        | `collected_ip` is an IP the agent did not hold over the sample times (design 4.1). The agent drops and counts the batch.          |
 | `top_n_exceeded`                                 | 400    | no        | A top list longer than the machine's configured top-N.                                                                            |
 | `time_range_invalid`                             | 400    | no        | `from` is not before `to`, or a range/window parameter is inconsistent.                                                           |
 | `window_too_large`                               | 400    | no        | An explicit window longer than 30 days, or starting more than 30 days ago.                                                        |
@@ -308,14 +309,15 @@ A heartbeat from a revoked agent is `401 credential_revoked`. A heartbeat update
 
 Request:
 
-| Field         | Type      | Notes                                                       |
-| ------------- | --------- | ----------------------------------------------------------- |
-| `batch_id`    | uuid      | Idempotency key (2.10).                                     |
-| `sent_at`     | timestamp | Transport-only (skew diagnostics).                          |
-| `reported_ip` | IPv4      | The claim of 2.11. Transport-only.                          |
-| `fast`        | array     | CPU and RAM samples (2 s cadence), see below. Default `[]`. |
-| `slow`        | array     | GPU, disk and network totals (5 s cadence). Default `[]`.   |
-| `devices`     | array     | Per-device samples (30 s cadence). Default `[]`.            |
+| Field          | Type      | Notes                                                                                                                                                                                                                                                                           |
+| -------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `batch_id`     | uuid      | Idempotency key (2.10).                                                                                                                                                                                                                                                         |
+| `sent_at`      | timestamp | Transport-only (skew diagnostics).                                                                                                                                                                                                                                              |
+| `reported_ip`  | IPv4      | The claim of 2.11. Transport-only.                                                                                                                                                                                                                                              |
+| `collected_ip` | IPv4      | Optional. The machine the samples belong to when it is not the current IP (queued data of an older IP; default `reported_ip`). Accepted only if `agent_ip_history` shows this agent held it over the first to last sample time, within 5 minutes (`400 collected_ip_not_held`). |
+| `fast`         | array     | CPU and RAM samples (2 s cadence), see below. Default `[]`.                                                                                                                                                                                                                     |
+| `slow`         | array     | GPU, disk and network totals (5 s cadence). Default `[]`.                                                                                                                                                                                                                       |
+| `devices`      | array     | Per-device samples (30 s cadence). Default `[]`.                                                                                                                                                                                                                                |
 
 At least one sample overall (`empty_batch`), at most 500 in total, each `sample_time` within the skew window of 2.9. Every metric field is nullable; `null` means unavailable (R5).
 

@@ -9,8 +9,8 @@ import {
 import type { ErrorCode, IpErrorCode } from './index.js';
 
 describe('error catalog (AC3)', () => {
-  it('lists 45 codes: 36 general ones and the 9 IP reasons', () => {
-    expect(ERROR_CODES).toHaveLength(45);
+  it('lists 46 codes: 37 general ones and the 9 IP reasons', () => {
+    expect(ERROR_CODES).toHaveLength(46);
     expect(IP_ERROR_CODES).toHaveLength(9);
   });
 
