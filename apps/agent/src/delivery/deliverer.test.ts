@@ -294,25 +294,153 @@ describe('credentials and identity (AC5)', () => {
     });
     expect(rig.api.requests).toHaveLength(0);
   });
+});
 
-  it('holds batches of another IP and never rewrites their IP', async () => {
+describe('held batches of an older IP (collected_ip, E7-15)', () => {
+  const OLD = '10.0.0.9';
+  const sentMetrics = () =>
+    rig.api.requests.filter((request) => request.path.endsWith('/metrics'));
+
+  it('sends the current IP first, then the held batch with reported_ip = the current IP and collected_ip = its own', async () => {
+    rig.api.heldIps.add(OLD);
+    // The older IP's samples are queued first, so only the delivery rule (not queue order) puts the current IP first.
     rig.store.appendSamples([
-      ...manySamples(2, T0, '10.0.0.9'),
+      ...manySamples(2, T0, OLD),
       ...manySamples(2, T0 + 60_000),
     ]);
     const steps = await run();
     expect(steps.filter((step) => step.kind === 'acknowledged')).toHaveLength(
-      1,
+      2,
     );
-    expect(
-      rig.api.requests.every((request) => request.body['reported_ip'] === IP),
-    ).toBe(true);
-    expect(rig.store.stats().pendingSamples).toBe(2);
-    // Once the agent is associated with the old IP again, the held rows go out under it.
-    rig.ip = '10.0.0.9';
+    const [first, second] = sentMetrics();
+    expect(first?.body['reported_ip']).toBe(IP);
+    expect(first?.body).not.toHaveProperty('collected_ip');
+    expect(second?.body['reported_ip']).toBe(IP);
+    expect(second?.body['collected_ip']).toBe(OLD);
+    expect(rig.api.stored).toHaveLength(4);
+    expect(rig.store.stats()).toMatchObject({
+      pendingSamples: 0,
+      batchCount: 0,
+    });
+  });
+
+  it('never rewrites the IP of a held batch: its samples are sent exactly as collected', async () => {
+    rig.api.heldIps.add(OLD);
+    rig.store.appendSamples(manySamples(3, T0, OLD));
     await run();
-    expect(rig.api.requests.at(-1)?.body['reported_ip']).toBe('10.0.0.9');
+    const sent = sentMetrics()[0]?.body as {
+      fast: Array<{ sample_time: string }>;
+    };
+    expect(sent.fast.map((sample) => sample.sample_time)).toEqual([
+      iso(T0),
+      iso(T0 + 2000),
+      iso(T0 + 4000),
+    ]);
+    expect(sent['collected_ip' as never]).toBe(OLD);
+  });
+
+  it('sends several older IPs oldest first, one batch per IP, never mixing IPs', async () => {
+    rig.api.heldIps.add('10.0.0.7');
+    rig.api.heldIps.add('10.0.0.8');
+    rig.store.appendSamples([
+      ...manySamples(2, T0, '10.0.0.7'),
+      ...manySamples(2, T0 + 60_000, '10.0.0.8'),
+      ...manySamples(1, T0 + 120_000, '10.0.0.7'),
+    ]);
+    await run();
+    const sent = sentMetrics().map((request) => ({
+      ip: request.body['collected_ip'],
+      samples: (request.body['fast'] as unknown[]).length,
+    }));
+    // The oldest held IP goes first with everything held under it (3 samples), then the next IP.
+    expect(sent).toEqual([
+      { ip: '10.0.0.7', samples: 3 },
+      { ip: '10.0.0.8', samples: 2 },
+    ]);
     expect(rig.store.stats().pendingSamples).toBe(0);
+  });
+
+  it('carries collected_ip on the top-process and inventory streams too', async () => {
+    rig.api.heldIps.add(OLD);
+    rig.store.enqueueSnapshot({
+      kind: 'top',
+      sampleTime: T0,
+      ip: OLD,
+      body: {
+        sample_time: iso(T0),
+        by_cpu: [{ pid: 4, name: 'node', cpu_pct: 1, mem_bytes: 10 }],
+        by_memory: [{ pid: 4, name: 'node', cpu_pct: 1, mem_bytes: 10 }],
+      },
+    });
+    rig.store.enqueueSnapshot({
+      kind: 'inventory',
+      sampleTime: T0,
+      ip: OLD,
+      body: {
+        captured_at: iso(T0),
+        processes: [{ pid: 4, name: 'node', cpu_pct: 1, mem_bytes: 10 }],
+      },
+    });
+    await run('top');
+    await run('inventory');
+    const bodies = rig.api.requests.map((request) => request.body);
+    expect(bodies).toHaveLength(2);
+    for (const body of bodies) {
+      expect(body['reported_ip']).toBe(IP);
+      expect(body['collected_ip']).toBe(OLD);
+    }
+    expect(rig.api.ledger.size).toBe(2);
+  });
+
+  it('drops and counts a held batch the API refuses (collected_ip_not_held) and carries on', async () => {
+    // The server never saw the agent on OLD: the batch can never be accepted and must not block the queue.
+    rig.store.appendSamples([
+      ...manySamples(2, T0, OLD),
+      ...manySamples(2, T0 + 60_000),
+    ]);
+    const steps = await run();
+    expect(steps.map((step) => step.kind)).toEqual([
+      'acknowledged',
+      'rejected',
+      'idle',
+    ]);
+    expect(rig.deliverer.counters.rejectedBatches).toBe(1);
+    expect(rig.store.stats()).toMatchObject({
+      pendingSamples: 0,
+      batchCount: 0,
+      rejectedBatchesTotal: 1,
+    });
+    expect(rig.api.stored).toHaveLength(2);
+    expect(
+      rig.log.some(
+        (line) =>
+          line.level === 'error' &&
+          line.fields?.['code'] === 'collected_ip_not_held',
+      ),
+    ).toBe(true);
+  });
+
+  it('keeps the held data when the attempt fails for a retryable reason, and resends the same batch', async () => {
+    rig.api.heldIps.add(OLD);
+    rig.store.appendSamples(manySamples(2, T0, OLD));
+    rig.api.enqueue({ kind: 'problem', code: 'storage_unavailable' });
+    const first = await rig.deliverer.deliverOnce('metrics');
+    expect(first.kind).toBe('retry');
+    expect(rig.store.stats().batchCount).toBe(1);
+    const retry = await rig.deliverer.deliverOnce('metrics');
+    expect(retry.kind).toBe('acknowledged');
+    const [a, b] = sentMetrics();
+    expect(a?.body['batch_id']).toBe(b?.body['batch_id']);
+    expect(b?.body['collected_ip']).toBe(OLD);
+  });
+
+  it('does not send held data while the agent has no verified IP', async () => {
+    rig.ip = null;
+    rig.store.appendSamples(manySamples(2, T0, OLD));
+    expect(await rig.deliverer.deliverOnce('metrics')).toEqual({
+      kind: 'no_ip',
+    });
+    expect(rig.api.requests).toHaveLength(0);
   });
 });
 

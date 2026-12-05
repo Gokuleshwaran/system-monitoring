@@ -82,6 +82,19 @@ export class BatchBuilder {
       now: this.now().getTime(),
     });
   }
+
+  /**
+   * The oldest batch held under an IP other than `currentIp`, or null. It is sent with
+   * `reported_ip` = the current IP and `collected_ip` = its own IP (`buildRequest`).
+   */
+  nextHeld(stream: BatchStream, currentIp: string): StoredBatch | null {
+    return this.store.nextHeldBatch(stream, {
+      ip: currentIp,
+      limits: limitsFor(stream),
+      newId: this.newId,
+      now: this.now().getTime(),
+    });
+  }
 }
 
 export interface BuiltRequest {
@@ -111,16 +124,25 @@ export interface BuildOptions {
   readonly sentAt: Date;
   /** The `reported_ip` claim (contract 2.11); defaults to the batch's own IP. */
   readonly reportedIp?: string;
+  /**
+   * The IP the batch was collected under. Sent as `collected_ip` only when it differs from `reported_ip` (a held
+   * batch of an older IP); the API treats a missing `collected_ip` as `reported_ip`.
+   */
+  readonly collectedIp?: string;
 }
 
 function envelope(
   batch: StoredBatch,
   options: BuildOptions,
 ): Record<string, unknown> {
+  const reported = options.reportedIp ?? batch.ip;
   return {
     batch_id: batch.batchId,
     sent_at: options.sentAt.toISOString(),
-    reported_ip: options.reportedIp ?? batch.ip,
+    reported_ip: reported,
+    ...(options.collectedIp !== undefined && options.collectedIp !== reported
+      ? { collected_ip: options.collectedIp }
+      : {}),
   };
 }
 

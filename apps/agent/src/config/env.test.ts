@@ -13,6 +13,18 @@ function hooks() {
 }
 
 describe('agent loadEnv', () => {
+  it('takes an optional AGENT_QUEUE_DIR (E7-16)', () => {
+    expect(
+      loadEnv({ API_BASE_URL: 'https://a.example.com' }).AGENT_QUEUE_DIR,
+    ).toBeUndefined();
+    expect(
+      loadEnv({
+        API_BASE_URL: 'https://a.example.com',
+        AGENT_QUEUE_DIR: '/data/q',
+      }).AGENT_QUEUE_DIR,
+    ).toBe('/data/q');
+  });
+
   it('accepts an https API URL and defaults the log level', () => {
     const env = loadEnv({ API_BASE_URL: 'https://api.example.com' });
     expect(env.LOG_LEVEL).toBe('info');

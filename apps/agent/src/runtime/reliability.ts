@@ -44,6 +44,10 @@ export interface ReliabilityDeps {
   /** The server changed the configuration: the scheduler re-reads its intervals here. */
   readonly onConfigApplied?: (changed: readonly string[]) => void;
   readonly onReEnroll?: () => void;
+  /** An admin asked for a credential rotation (the rotation manager handles it). */
+  readonly onRotateRequested?: () => void;
+  /** The credential was revoked: sending has stopped and the data stays queued. */
+  readonly onRevoked?: () => void;
   readonly shutdownDeadlineMs?: number;
   readonly now?: () => Date;
   readonly sleep?: (ms: number) => Promise<void>;
@@ -139,7 +143,13 @@ export function createReliabilityRuntime(
     onClockReading: (reading) => skew.record(reading.skewMs),
     onConfigApplied: (changed) => deps.onConfigApplied?.(changed),
     onReEnroll: () => deps.onReEnroll?.(),
-    onRevoked: () => refs.loop?.revoke(),
+    ...(deps.onRotateRequested
+      ? { onRotateRequested: deps.onRotateRequested }
+      : {}),
+    onRevoked: () => {
+      refs.loop?.revoke();
+      deps.onRevoked?.();
+    },
     onPaused: (reason) => {
       paused = reason;
     },

@@ -6,9 +6,15 @@ import { buildDiagnostics } from './diagnostics.js';
 import { installShutdownHandlers } from './lifecycle/signals.js';
 import { startAgent } from './lifecycle/start.js';
 import { createAgentLogger } from './logging/index.js';
-import { PrimaryIpWatcher, detectPrimaryIp } from './network/primary-ip.js';
+import { detectPrimaryIp } from './network/primary-ip.js';
 import { createPrimaryIpSources } from './network/sources.js';
 import { startCollection } from './collection.js';
+import type { Collection } from './collection.js';
+import { LiveConfig } from './config/live-config.js';
+import { RotationManager } from './credentials/rotation.js';
+import { resolveQueueDirectory } from './queue/directory.js';
+import type { ReliabilityRuntime } from './runtime/reliability.js';
+import { createReliabilityRuntime } from './runtime/reliability.js';
 import { CredentialHolder } from './credentials/holder.js';
 import { createCredentialStore } from './credentials/select.js';
 import { CredentialStoreError } from './credentials/types.js';
@@ -25,6 +31,8 @@ import { runSmoke } from './smoke.js';
 const USAGE =
   'usage: agent [diagnostics | smoke [seconds] | enroll [--token-file PATH | --token-stdin] [--replace]]';
 const DEFAULT_SMOKE_SECONDS = 60;
+/** Shorter than the signal handler's 5 s limit, so a clean stop finishes in time and exits 0. */
+const RUNTIME_SHUTDOWN_DEADLINE_MS = 3000;
 
 /**
  * Starts the agent, prints the read-only diagnostics report with `diagnostics`, or runs the collectors for a
@@ -206,48 +214,89 @@ export async function main(
     );
     process.exit(3);
   }
-  // The delivery and heartbeat loops use this holder (E7 wires them); the credential itself is never logged.
   const credentials = new CredentialHolder(storedCredential);
   logger.log('info', 'credentials', 'Credential loaded', {
     store: credentialStore.kind,
     agent_id: storedCredential.agentId,
   });
-  void credentials;
 
-  // One task per collector group; finished samples go to the queue in E5. Until then they are only counted
-  // in the debug log.
-  startCollection({
+  const trusted = loadTrustedCertificates({ caFile: env.AGENT_CA_FILE });
+  const client = new TransportClient({
+    serverUrl: env.API_BASE_URL,
+    credentials,
+    ca: trusted.certificates,
+    agentVersion: AGENT_VERSION,
+  });
+  // Rotation sees the undecorated transport for its own registration and watches every other request.
+  const rotation = new RotationManager({
+    store: credentialStore,
+    holder: credentials,
+    poster: client,
+    logger,
+  });
+  await rotation.recover();
+
+  // The runtime is created BEFORE collection starts: stop hooks run in reverse, so the collectors stop first and
+  // then the queue is drained of in-flight work and closed. Its in-flight deadline is shorter than the signal
+  // handler's timeout, so a clean stop exits 0.
+  const live = new LiveConfig(config);
+  const started: { collection?: Collection } = {};
+  let runtime: ReliabilityRuntime;
+  try {
+    runtime = createReliabilityRuntime({
+      queueDir: resolveQueueDirectory(process.platform, env),
+      credentials,
+      poster: rotation.decorate(client),
+      config: live,
+      logger,
+      agentVersion: AGENT_VERSION,
+      detectIp: async () => {
+        const found = await detectPrimaryIp(primaryIpSources);
+        return found.ok
+          ? { ok: true, ipv4: found.ipv4, interface: found.interface }
+          : { ok: false, reason: found.reason };
+      },
+      capabilities: () =>
+        started.collection?.assembler.capabilities.heartbeatCapabilities() ?? {
+          gpu_status: 'unsupported',
+          gpu_vendor: null,
+          gpu_count: null,
+          gpu_driver_version: null,
+          has_load_average: false,
+        },
+      system: () => started.collection?.assembler.hostInfo,
+      agent,
+      onRotateRequested: () => void rotation.onRotateRequested(),
+      onReEnroll: () =>
+        logger.log(
+          'error',
+          'enrollment',
+          'Re-enrollment with a new token is required: run "agent enroll --replace"',
+        ),
+      onRevoked: () =>
+        logger.log(
+          'error',
+          'credentials',
+          'This agent was revoked: sending has stopped and collected data stays queued; an admin must issue a new token and "agent enroll --replace" must be run',
+        ),
+      shutdownDeadlineMs: RUNTIME_SHUTDOWN_DEADLINE_MS,
+    });
+  } catch (error) {
+    // The queue could not be created or opened (permissions, a second agent holding it, a newer schema).
+    logger.log(
+      'error',
+      'queue',
+      error instanceof Error ? error.message : 'The queue could not be opened',
+    );
+    await agent.stop();
+    process.exit(1);
+  }
+
+  started.collection = startCollection({
     agent,
     logger,
-    getConfig: () => config,
-    emit: (output) =>
-      logger.log('debug', 'collector', 'Sample assembled', {
-        kind: output.kind,
-      }),
+    getConfig: () => live.get(),
+    emit: runtime.sink,
   });
-
-  // Re-checks the primary IPv4 every heartbeat interval and keeps the process alive; the heartbeat loop (E5)
-  // takes over both. A change is logged here; the API-side handling of a new address is E5/E6.
-  const watcher = new PrimaryIpWatcher(primaryIpSources, logger);
-  let checking = false;
-  const checkIp = async (): Promise<void> => {
-    // One check at a time (the Windows route query can be slow); a failure is logged, never thrown.
-    if (checking) return;
-    checking = true;
-    try {
-      await watcher.check();
-    } catch (error) {
-      logger.log('warn', 'network', 'Primary IPv4 check failed', {
-        error: error instanceof Error ? error.message : 'unknown error',
-      });
-    } finally {
-      checking = false;
-    }
-  };
-  await checkIp();
-  const keepAlive = setInterval(
-    () => void checkIp(),
-    config.intervals_s.heartbeat * 1000,
-  );
-  agent.onStop(() => clearInterval(keepAlive));
+  runtime.start();
 }

@@ -61,8 +61,9 @@ export interface StoredBatch {
 
 export interface NextBatchOptions {
   /**
-   * The IP the agent is currently associated with. Only batches of this IP are returned or built; rows of any
-   * other IP are held (docs/agent/queue-transport-design.md section 6).
+   * The IP the agent is currently associated with. `nextBatch` returns or builds only batches of this IP; rows of
+   * any other IP are held until `nextHeldBatch` delivers them under `collected_ip`
+   * (docs/agent/queue-transport-design.md section 6).
    */
   readonly ip: string;
   readonly limits: BatchLimits;
@@ -135,6 +136,16 @@ export interface QueueStore {
    * oldest pending rows of that IP (same count and size limits, one transaction), or null when nothing is pending.
    */
   nextBatch(stream: BatchStream, options: NextBatchOptions): StoredBatch | null;
+  /**
+   * The oldest batch of the stream held under an IP OTHER than `options.ip` (the IP the agent holds now): the
+   * oldest frozen one, or, when there is none, a new batch built from the oldest pending rows of the oldest other
+   * IP (same limits, one transaction), or null when nothing is held. "Oldest" is the persisted creation order
+   * (`seq`), never the sample time. A batch keeps the IP it was collected under; nothing is rewritten.
+   */
+  nextHeldBatch(
+    stream: BatchStream,
+    options: NextBatchOptions,
+  ): StoredBatch | null;
   /** Deletes an acknowledged batch and its rows. Returns false when the batch is unknown. */
   acknowledgeBatch(batchId: string): boolean;
   /** Marks a batch in flight and counts the attempt. The rows stay until the API acknowledges them. */

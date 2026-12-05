@@ -159,6 +159,32 @@ export class SqliteQueueStore implements QueueStore {
     return this.buildBatch(stream, options);
   }
 
+  nextHeldBatch(
+    stream: BatchStream,
+    options: NextBatchOptions,
+  ): StoredBatch | null {
+    this.assertOpen();
+    const frozen = this.db
+      .prepare(
+        'SELECT * FROM batches WHERE stream = ? AND ip <> ? ORDER BY seq LIMIT 1',
+      )
+      .get(stream, options.ip) as unknown as BatchRow | undefined;
+    if (frozen !== undefined) return this.loadBatch(frozen);
+
+    // No frozen batch is held: freeze the oldest pending rows of the oldest other IP (never mixing IPs).
+    const { table, kind } = source(stream);
+    const oldest = this.db
+      .prepare(
+        `SELECT ip FROM ${table} WHERE batch_id IS NULL AND ip <> ?${
+          kind === null ? '' : ' AND kind = ?'
+        } ORDER BY seq LIMIT 1`,
+      )
+      .get(...[options.ip, ...(kind === null ? [] : [kind])]) as unknown as
+      { ip: string } | undefined;
+    if (oldest === undefined) return null;
+    return this.buildBatch(stream, { ...options, ip: oldest.ip });
+  }
+
   acknowledgeBatch(batchId: string): boolean {
     this.assertOpen();
     const row = this.db

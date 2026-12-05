@@ -92,10 +92,17 @@ export class Deliverer {
     const { store, logger } = this.deps;
     const ip = this.deps.getIp();
     if (ip === null) return { kind: 'no_ip' };
-    const batch = this.deps.builder.next(stream, ip);
+    // The current IP first; then what was collected under an older IP, oldest first, sent as the current IP
+    // reporting data it collected under its own (`collected_ip`). A batch never changes the IP it carries.
+    const current = this.deps.builder.next(stream, ip);
+    const batch = current ?? this.deps.builder.nextHeld(stream, ip);
     if (batch === null) return { kind: 'idle' };
+    const held = current === null;
 
-    const request = buildRequest(batch, { sentAt: this.now() });
+    const request = buildRequest(batch, {
+      sentAt: this.now(),
+      ...(held ? { reportedIp: ip, collectedIp: batch.ip } : {}),
+    });
     if (!request.ok) {
       // A stored batch that can never be valid must not block the queue: drop and count it. Paths only.
       store.rejectBatch(batch.batchId);

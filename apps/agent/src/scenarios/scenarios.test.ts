@@ -205,13 +205,13 @@ describe('overflow (AC4)', () => {
 });
 
 describe('IP change (AC5)', () => {
-  it('holds the old IP batches, never rewrites them, and delivers new data under the new IP', async () => {
+  it('delivers the current IP first, then the batches held under the old IP with collected_ip, never rewriting them', async () => {
     world = new World({ ip: '10.0.0.11' });
     await verified(world);
     world.api.default = { kind: 'drop' };
     world.collect(30); // collected while the host was 10.0.0.11 and the API unreachable
     // Three ticks offline: the API is back exactly on a heartbeat tick, so the heartbeat re-associates the
-    // agent before any data is sent (data sent while still associated with the old IP would be fine too).
+    // agent before any data is sent.
     await world.tick();
     await world.tick();
     await world.tick();
@@ -222,24 +222,57 @@ describe('IP change (AC5)', () => {
     world.api.default = { kind: 'ok' };
     await world.tickUntil(() => world.identity.verifiedIp === '10.0.0.50');
     expect(world.api.heartbeats.at(-1)?.['reported_ip']).toBe('10.0.0.50');
-    await world.tickUntil(() => world.api.stored.length === 10);
-    // Only the new-IP samples were sent, and under the new IP.
-    const dataRequests = world.api.requests.filter(
+    // Nothing is lost: the 10 new samples and the 30 old ones all arrive.
+    await world.tickUntil(() => world.api.stored.length === 40);
+    const accepted = world.api.requests.filter(
       (r) => r.path.endsWith('/metrics') && r.behavior === 'ok',
     );
+    // Every request is made as the current IP; only the older data says where it was collected.
+    expect(accepted.every((r) => r.body['reported_ip'] === '10.0.0.50')).toBe(
+      true,
+    );
+    const first = accepted[0];
+    expect(first?.body).not.toHaveProperty('collected_ip');
+    const heldRequests = accepted.filter((r) => 'collected_ip' in r.body);
+    expect(heldRequests.length).toBeGreaterThan(0);
     expect(
-      dataRequests.every((r) => r.body['reported_ip'] === '10.0.0.50'),
+      heldRequests.every((r) => r.body['collected_ip'] === '10.0.0.11'),
     ).toBe(true);
-    // The old ones are still queued under their own IP: held, not lost, not rewritten.
+    // The current IP's data went first.
+    expect(accepted.indexOf(heldRequests[0] as never)).toBeGreaterThan(0);
+    // The queue is empty and the held data is not resent.
     const stats = world.store.stats();
-    expect(stats.pendingSamples + stats.batchCount).toBeGreaterThan(0);
+    expect(stats.pendingSamples + stats.batchCount).toBe(0);
     const before = world.api.requests.length;
     for (let tick = 0; tick < 20; tick += 1) await world.tick();
-    // No retry storm for the held data: only heartbeats go out.
-    const extra = world.api.requests
-      .slice(before)
-      .filter((r) => r.path.endsWith('/metrics'));
-    expect(extra).toHaveLength(0);
+    expect(
+      world.api.requests
+        .slice(before)
+        .filter((r) => r.path.endsWith('/metrics')),
+    ).toHaveLength(0);
+  });
+
+  it('drops and counts held data the server refuses (collected_ip_not_held) without blocking new data', async () => {
+    world = new World({ ip: '10.0.0.11' });
+    await verified(world);
+    world.api.default = { kind: 'drop' };
+    world.collect(6); // collected under 10.0.0.11 while the API was unreachable
+    await world.tick();
+    await world.tick();
+    await world.tick();
+    // The server's history does not list that address (it never saw the agent there): it will refuse the batch.
+    world.api.heldIps.delete('10.0.0.11');
+    world.detectedIp = '10.0.0.50';
+    world.identity.setDetected('10.0.0.50');
+    world.collect(4);
+    world.api.default = { kind: 'ok' };
+    await world.tickUntil(() => world.api.stored.length === 4);
+    for (let tick = 0; tick < 10; tick += 1) await world.tick();
+    // Only the new data arrived; the refused batch was dropped and counted, nothing is stuck in the queue.
+    expect(world.api.stored).toHaveLength(4);
+    const stats = world.store.stats();
+    expect(stats.pendingSamples + stats.batchCount).toBe(0);
+    expect(stats.rejectedBatchesTotal).toBeGreaterThanOrEqual(1);
   });
 
   it('answers a 409 agent_ip_mismatch with a heartbeat and a re-association, without looping', async () => {
@@ -258,16 +291,16 @@ describe('IP change (AC5)', () => {
     expect(mismatches).toBeLessThanOrEqual(3);
     world.identity.setDetected('10.0.0.77');
     world.collect(4);
-    await world.tickUntil(() => world.api.stored.length === 4);
+    // The 5 samples collected under 10.0.0.11 are delivered under collected_ip once the agent is re-associated.
+    await world.tickUntil(() => world.api.stored.length === 9);
     for (let tick = 0; tick < 30; tick += 1) await world.tick();
-    // The five old-IP samples are held (option C), never sent under the wrong address.
-    expect(world.api.stored).toHaveLength(4);
-    const held = world.store.stats();
-    expect(held.pendingSamples + held.batchCount).toBeGreaterThan(0);
+    expect(world.api.stored).toHaveLength(9);
+    const left = world.store.stats();
+    expect(left.pendingSamples + left.batchCount).toBe(0);
     const sent = world.api.requests.filter((r) =>
       r.path.endsWith('/metrics'),
     ).length;
-    expect(sent).toBeLessThanOrEqual(mismatches + 3);
+    expect(sent).toBeLessThanOrEqual(mismatches + 4);
   });
 });
 

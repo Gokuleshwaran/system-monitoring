@@ -62,12 +62,17 @@ Identity is the machine IP; the credential only authenticates an installation (`
 
 ## 5. Environment
 
-| Variable                | Meaning                                                                 |
-| ----------------------- | ----------------------------------------------------------------------- |
-| `API_BASE_URL`          | Required, `https://` only                                               |
-| `AGENT_CA_FILE`         | Optional PEM file of extra trusted CA certificates (a private CA)       |
-| `AGENT_CREDENTIAL_DIR`  | Linux and Docker: where the agent keeps the file it writes              |
-| `AGENT_CREDENTIAL_FILE` | Linux and Docker: a mounted read-only credential file (a Docker secret) |
-| `CREDENTIALS_DIRECTORY` | Set by systemd for a unit with `LoadCredential=`; not set by hand       |
+| Variable                | Meaning                                                                                                                                                                                               |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `API_BASE_URL`          | Required, `https://` only                                                                                                                                                                             |
+| `AGENT_CA_FILE`         | Optional PEM file of extra trusted CA certificates (a private CA)                                                                                                                                     |
+| `AGENT_CREDENTIAL_DIR`  | Linux and Docker: where the agent keeps the file it writes                                                                                                                                            |
+| `AGENT_QUEUE_DIR`       | Where the local SQLite queue lives (default `/var/lib/smd-agent/queue`, Windows `%ProgramData%\SmdAgent\queue`); created owner-only, and the agent refuses to start if it cannot be created or opened |
+| `AGENT_CREDENTIAL_FILE` | Linux and Docker: a mounted read-only credential file (a Docker secret)                                                                                                                               |
+| `CREDENTIALS_DIRECTORY` | Set by systemd for a unit with `LoadCredential=`; not set by hand                                                                                                                                     |
 
 The Windows location is fixed (`%ProgramData%\SmdAgent\credentials`) and is not configurable: the directory restriction is a fixed `icacls` call on the agent's command allow-list, and nothing from the environment or a config file ever becomes part of a command.
+
+## Running the agent (E7-16)
+
+`agent` (no command) assembles the whole runtime in this order: environment and credential store (exit 1, or 3 when not enrolled), credential holder, HTTPS transport, rotation manager (`recover()` keeps a pending credential left by a crash), the reliability runtime (queue, delivery loop, heartbeat), collectors write into the queue, start. On a stop signal the collectors stop first, then the heartbeat and delivery loop; a request in flight gets 3 seconds, then its batch stays queued and is sent again, with the same batch id, at the next start. A revoked agent stops sending, keeps its data queued and logs that an admin must issue a new token and run `agent enroll --replace`.

@@ -287,6 +287,86 @@ describe('contract validation (AC4)', () => {
     expect(built.itemCount).toBe(3);
   });
 
+  it('adds collected_ip only when it differs from reported_ip, and the result still satisfies the contract', () => {
+    store.appendSamples([fast(T0, '10.0.0.9')]);
+    const held = new BatchBuilder(store).nextHeld('metrics', IP);
+    expect(held?.ip).toBe('10.0.0.9');
+    const sendHeld = buildRequest(held as NonNullable<typeof held>, {
+      sentAt,
+      reportedIp: IP,
+      collectedIp: '10.0.0.9',
+    });
+    expect(sendHeld.ok).toBe(true);
+    if (!sendHeld.ok) return;
+    const body = JSON.parse(sendHeld.bodyText) as Record<string, unknown>;
+    expect(body['reported_ip']).toBe(IP);
+    expect(body['collected_ip']).toBe('10.0.0.9');
+    expect(parseMetricsBatch(body, now).ok).toBe(true);
+
+    // The same IP twice is no news: the field stays out, so a current-IP request is byte-for-byte as before.
+    const same = buildRequest(held as NonNullable<typeof held>, {
+      sentAt,
+      reportedIp: '10.0.0.9',
+      collectedIp: '10.0.0.9',
+    });
+    expect(same.ok && JSON.parse(same.bodyText)).not.toHaveProperty(
+      'collected_ip',
+    );
+    const plain = buildRequest(held as NonNullable<typeof held>, { sentAt });
+    expect(plain.ok && JSON.parse(plain.bodyText)).not.toHaveProperty(
+      'collected_ip',
+    );
+  });
+
+  it('adds collected_ip to the top-process and inventory requests too', () => {
+    store.enqueueSnapshot({
+      kind: 'top',
+      sampleTime: T0,
+      ip: '10.0.0.9',
+      body: {
+        sample_time: iso(T0),
+        by_cpu: [{ pid: 4, name: 'node', cpu_pct: 1, mem_bytes: 10 }],
+        by_memory: [{ pid: 4, name: 'node', cpu_pct: 1, mem_bytes: 10 }],
+      },
+    });
+    store.enqueueSnapshot({
+      kind: 'inventory',
+      sampleTime: T0,
+      ip: '10.0.0.9',
+      body: {
+        captured_at: iso(T0),
+        processes: [{ pid: 4, name: 'node', cpu_pct: 1, mem_bytes: 10 }],
+      },
+    });
+    const builder = new BatchBuilder(store);
+    for (const stream of ['top', 'inventory'] as const) {
+      const batch = builder.nextHeld(stream, IP);
+      const built = buildRequest(batch as NonNullable<typeof batch>, {
+        sentAt,
+        reportedIp: IP,
+        collectedIp: '10.0.0.9',
+      });
+      expect(built.ok, stream).toBe(true);
+      if (!built.ok) continue;
+      const body = JSON.parse(built.bodyText) as Record<string, unknown>;
+      expect(body['reported_ip']).toBe(IP);
+      expect(body['collected_ip']).toBe('10.0.0.9');
+    }
+  });
+
+  it('next serves only the current IP and nextHeld only the other IPs, whichever side is asked', () => {
+    store.appendSamples([fast(T0, IP), fast(T0 + 2000, '10.0.0.9')]);
+    const builder = new BatchBuilder(store);
+    expect(builder.nextHeld('metrics', IP)?.ip).toBe('10.0.0.9');
+    const current = builder.next('metrics', IP);
+    expect(current?.ip).toBe(IP);
+    expect(current?.items).toHaveLength(1);
+    // Asking from the other side swaps the roles, so the same rows are "held" only relative to the current IP.
+    expect(builder.nextHeld('metrics', '10.0.0.9')?.ip).toBe(IP);
+    store.acknowledgeBatch((current as NonNullable<typeof current>).batchId);
+    expect(builder.nextHeld('metrics', '10.0.0.77')?.ip).toBeDefined();
+  });
+
   it('regenerates sent_at on every attempt but keeps batch id and samples', () => {
     store.appendSamples([fast(T0)]);
     const batch = new BatchBuilder(store).next('metrics', IP);

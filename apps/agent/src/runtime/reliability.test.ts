@@ -60,6 +60,8 @@ function runtime(
     shutdownDeadlineMs?: number;
     config?: LiveConfig;
     detect?: () => Promise<{ ok: true; ipv4: string; interface: string }>;
+    onRotateRequested?: () => void;
+    onRevoked?: () => void;
   } = {},
 ): ReliabilityRuntime {
   const created = createReliabilityRuntime({
@@ -77,6 +79,10 @@ function runtime(
     now: () => SERVER_NOW,
     minGapMs: 0,
     shutdownDeadlineMs: overrides.shutdownDeadlineMs ?? 2000,
+    ...(overrides.onRotateRequested
+      ? { onRotateRequested: overrides.onRotateRequested }
+      : {}),
+    ...(overrides.onRevoked ? { onRevoked: overrides.onRevoked } : {}),
   });
   started.push(created);
   return created;
@@ -140,6 +146,25 @@ describe('the pieces work together (AC1)', () => {
     expect(
       rt.status().queue.pendingSamples + rt.status().queue.batchCount,
     ).toBeGreaterThan(0);
+  });
+
+  it('tells the owner when the heartbeat asks for a credential rotation (E7-16)', async () => {
+    let asked = 0;
+    api.rotateCredential = true;
+    const rt = runtime({ onRotateRequested: () => (asked += 1) });
+    rt.start();
+    await until(() => asked > 0);
+    expect(asked).toBeGreaterThan(0);
+  });
+
+  it('tells the owner once sending stopped because the credential was revoked (E7-16)', async () => {
+    let revoked = 0;
+    const rt = runtime({ onRevoked: () => (revoked += 1) });
+    rt.start();
+    await until(() => rt.identity.verifiedIp !== null);
+    api.default = { kind: 'problem', code: 'credential_revoked' };
+    await until(() => revoked > 0);
+    expect(rt.status().delivery.state).toBe('revoked');
   });
 
   it('re-reads the scheduler intervals when the server changes the configuration', async () => {

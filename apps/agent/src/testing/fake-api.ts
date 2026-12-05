@@ -81,6 +81,11 @@ export class FakeApi implements Poster {
    * requests that claim another IP get `409 agent_ip_mismatch`; a heartbeat re-associates.
    */
   associatedIp: string | undefined;
+  /**
+   * Every IP the agent has held (the server's `agent_ip_history`). A data request may carry data collected under
+   * an older IP (`collected_ip`) only if the agent held that IP, otherwise `400 collected_ip_not_held`.
+   */
+  readonly heldIps = new Set<string>();
   /** The configuration the heartbeat serves, and its version. */
   serverConfig: { version: number; config: AgentConfig } = {
     version: 1,
@@ -207,6 +212,13 @@ export class FakeApi implements Poster {
     ) {
       return this.invalid(path, requestId, 'agent_ip_mismatch');
     }
+    const collectedIp = body['collected_ip'] ?? body['reported_ip'];
+    if (
+      collectedIp !== body['reported_ip'] &&
+      !this.heldIps.has(String(collectedIp))
+    ) {
+      return this.invalid(path, requestId, 'collected_ip_not_held');
+    }
     const batchId = String(body['batch_id']);
 
     const existing = this.ledger.get(batchId);
@@ -283,6 +295,7 @@ export class FakeApi implements Poster {
       this.associatedIp !== undefined &&
       this.associatedIp !== request.reported_ip;
     this.associatedIp = request.reported_ip;
+    this.heldIps.add(request.reported_ip);
     const current = this.serverConfig;
     return {
       status: 200,
