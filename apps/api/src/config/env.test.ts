@@ -3,7 +3,8 @@ import { loadEnv } from './env.js';
 
 const valid = {
   SUPABASE_URL: 'https://example.supabase.co',
-  SUPABASE_SERVICE_ROLE_KEY: 'placeholder-service-role-key',
+  DATABASE_URL:
+    'postgresql://smd_api:placeholder-password@127.0.0.1:54322/postgres',
 };
 
 function hooks() {
@@ -26,10 +27,10 @@ describe('api loadEnv', () => {
 
   it('exits non-zero naming a missing variable, without printing secrets', () => {
     const h = hooks();
-    const { SUPABASE_SERVICE_ROLE_KEY: _omit, ...rest } = valid;
+    const { DATABASE_URL: _omit, ...rest } = valid;
     void _omit;
     expect(() => loadEnv(rest, h)).toThrowError('exit:1');
-    expect(h.reported[0]).toContain('SUPABASE_SERVICE_ROLE_KEY');
+    expect(h.reported[0]).toContain('DATABASE_URL');
   });
 
   it('fails validation for a non-numeric port', () => {
@@ -40,14 +41,14 @@ describe('api loadEnv', () => {
     expect(h.reported[0]).toContain('API_PORT');
   });
 
-  it('does not echo the service-role key when other values are invalid', () => {
+  it('does not echo the database password when other values are invalid', () => {
     const h = hooks();
-    const secret = 'super-secret-service-role-value';
+    const secret = 'super-secret-database-password';
     expect(() =>
       loadEnv(
         {
           SUPABASE_URL: 'not-a-url',
-          SUPABASE_SERVICE_ROLE_KEY: secret,
+          DATABASE_URL: `postgresql://smd_api:${secret}@127.0.0.1:5432/postgres`,
         },
         h,
       ),

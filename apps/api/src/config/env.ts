@@ -46,8 +46,12 @@ export const envSchema = z.object({
     .default('info'),
   WEB_ORIGINS: webOriginsSchema,
   SUPABASE_URL: z.url(),
-  // Read by apps/api only. Never expose to the browser or the agent. Replaced by DATABASE_URL in E7-3 (decision R).
-  SUPABASE_SERVICE_ROLE_KEY: z.string().min(1, 'must not be empty'),
+  // Secret: the pooler connection of the least-privilege role `smd_api` (decision R). The API holds no
+  // Supabase admin key. Never log it, never commit it.
+  DATABASE_URL: z.string().min(1, 'must not be empty'),
+  // Optional PEM file with the CA that signed the pooler's certificate; verification is never switched off.
+  DATABASE_CA_FILE: z.string().min(1).optional(),
+  DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(20).default(10),
 });
 
 export type Env = z.output<typeof envSchema>;

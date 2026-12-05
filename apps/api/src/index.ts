@@ -1,5 +1,6 @@
 import { createApp } from './app.js';
 import { loadEnv } from './config/env.js';
+import { connectDatabase } from './db/connect.js';
 import { createLogger } from './logging/logger.js';
 import { healthRoutes } from './routes/health.js';
 import { installShutdownHandlers, startServer } from './server.js';
@@ -8,11 +9,13 @@ import { installShutdownHandlers, startServer } from './server.js';
 const env = loadEnv();
 const logger = createLogger({ level: env.LOG_LEVEL });
 
-// Readiness checks the database from E7-3; until then the API has nothing to wait for.
+// The pool connects lazily: the API starts even when the database is down, and `ready` says so (503).
+const db = connectDatabase(env);
+
 const { app, routes } = createApp({
   logger,
   webOrigins: env.WEB_ORIGINS,
-  routes: [...healthRoutes({ isReady: () => Promise.resolve(true) })],
+  routes: [...healthRoutes({ isReady: () => db.ping() })],
 });
 logger.info(
   {
@@ -22,5 +25,11 @@ logger.info(
   'API configuration loaded',
 );
 
-const running = await startServer({ app, port: env.API_PORT, logger });
+const running = await startServer({
+  app,
+  port: env.API_PORT,
+  logger,
+  // The pool closes after the last request has finished.
+  onClose: () => db.close(),
+});
 installShutdownHandlers(running, logger);

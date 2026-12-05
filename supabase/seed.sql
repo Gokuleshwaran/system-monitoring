@@ -3,6 +3,10 @@
 -- Runs ONLY on `supabase db reset` against the local database. Never run it against dev or prod.
 -- Keep it idempotent, and free of secrets and of real machine data.
 
+-- SMD-79 (E7-3): a known password for the API's database role, for LOCAL development and CI only. This file never
+-- runs on dev or prod (`db push` skips it), where an administrator sets a generated password instead.
+alter role smd_api password 'smd_api_dev_only';
+
 -- SMD-12 (E2-3): fictional machines on private addresses. The last row shows that a host which
 -- changed IP gets a new row while the old row stays (IP is the key; no history is migrated).
 insert into app.machines

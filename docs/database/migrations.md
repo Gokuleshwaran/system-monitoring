@@ -12,7 +12,7 @@ The CLI is a pinned devDependency (`supabase@3.4.0`). Run it with `pnpm exec sup
 | dev         | Supabase cloud project `System-monitoring-dashboard` (ref `fcyemcgmzdmkfrcdrhrg`, Postgres 17) | The release pipeline or an admin, via `supabase db push` |
 | prod        | Not created yet                                                                                | Only the gated release step, after dev is verified       |
 
-The `SUPABASE_SERVICE_ROLE_KEY` is only ever read by `apps/api`. It never appears in a committed file, in `apps/web` or in `apps/agent` (ESLint blocks it there).
+The service-role key (`SUPABASE_SERVICE_ROLE_KEY`) is used by **no** runtime since the E7-1 decision: the API connects as the least-privilege role `smd_api` (see `docs/api/backend-design.md`). The key never appears in a committed file, in `apps/web`, in `apps/agent` or in `apps/api` (ESLint and `pnpm check:service-role` block it).
 
 ## Migration naming convention
 
@@ -94,13 +94,21 @@ Also check in the Dashboard (Settings, API) that `app` is **not** in the exposed
 | Variable                    | Where it is used                     | Secret  | Notes                                                                              |
 | --------------------------- | ------------------------------------ | ------- | ---------------------------------------------------------------------------------- |
 | `SUPABASE_URL`              | `apps/api` runtime                   | no      | Project URL. See the README environment table.                                     |
-| `SUPABASE_SERVICE_ROLE_KEY` | `apps/api` runtime only              | **yes** | Never in the browser, the agent or committed files.                                |
+| `SUPABASE_SERVICE_ROLE_KEY` | nothing                              | no      | Not used by the API since E7-3. Never in a committed file or an app.               |
 | `SUPABASE_ACCESS_TOKEN`     | CLI `login` and `link`, release step | **yes** | Personal or CI token. Store in GitHub Environments, never in the repository.       |
 | `SUPABASE_DB_PASSWORD`      | `db push --password` in the pipeline | **yes** | Per environment, in GitHub Environments.                                           |
 | Project reference           | `supabase link --project-ref`        | no      | One per environment (dev, prod). Keep it with the pipeline settings.               |
 | `DATABASE_URL`              | `apps/api` runtime (decided E7-1)    | **yes** | Pooler connection as the `smd_api` role. Replaces the service-role key in the API. |
 
 The local stack prints its own URLs and demo keys with `supabase status`. Do not copy them into committed files.
+
+### The API's database role (`smd_api`, E7-3)
+
+The migration `create_api_role` creates the login role `smd_api` **without a password**. It can read what the dashboard and authentication need and write nothing directly (writes go through `security definer` functions that later stories grant one by one).
+
+- **Local and CI:** `supabase/seed.sql` sets the known development password `smd_api_dev_only` on `db reset` (the seed never runs on dev or prod). Connection string: `postgresql://smd_api:smd_api_dev_only@127.0.0.1:54322/postgres`. The API integration tests use it: `DATABASE_URL=... pnpm --filter @smd/api test:integration`.
+- **Dev and prod:** an administrator sets a generated password once per environment, outside the repository: `alter role smd_api password '<generated>';` (SQL editor or `psql` as the project owner), and puts the pooler connection string in the host's secrets as `DATABASE_URL`. With the Supabase pooler the user is `smd_api.<project-ref>`. TLS verification is always on; the pooler's CA can be given with `DATABASE_CA_FILE`.
+- **Rotation:** run `alter role smd_api password '<new>'` and update the secret; restart the API.
 
 ## Extension availability (pg_cron)
 

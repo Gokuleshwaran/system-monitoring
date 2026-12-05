@@ -1,0 +1,22 @@
+// The repositories of the API (E7-3): one module per aggregate, each taking a `Queryable` so that the same code
+// runs on the pool or inside a transaction. The remaining aggregates (metrics, processes, configuration, alerts)
+// arrive with the endpoints that need them (E7-5 onwards); nothing is written here before it has a consumer.
+import type { Queryable } from '../db/database.js';
+import { AgentRepository } from './agents.js';
+import { MachineRepository } from './machines.js';
+
+export interface Repositories {
+  readonly machines: MachineRepository;
+  readonly agents: AgentRepository;
+}
+
+export function createRepositories(db: Queryable): Repositories {
+  return {
+    machines: new MachineRepository(db),
+    agents: new AgentRepository(db),
+  };
+}
+
+export { AgentRepository, MachineRepository };
+export type { AgentAuthRecord } from './agents.js';
+export type { MachineRow } from './machines.js';

@@ -3,10 +3,11 @@
 // Two rules:
 //   1. Key VALUES (an `sb_secret_...` key, or a JWT whose role is service_role) are never allowed in
 //      any file, anywhere.
-//   2. The key NAME (SUPABASE_SERVICE_ROLE_KEY and spelling variants) may appear only in apps/api,
-//      in documentation and project instructions, in supabase/ (config and migrations), in .env.example
-//      placeholders at the repository root, and in the tooling that enforces this rule.
-//      It must never appear in apps/web, apps/agent or the shared packages.
+//   2. The key NAME (SUPABASE_SERVICE_ROLE_KEY and spelling variants) may appear only in documentation
+//      and project instructions, in supabase/ (config and migrations), in .env.example placeholders at the
+//      repository root, and in the tooling that enforces this rule.
+//      It must never appear in apps/api (the API connects as the smd_api role, decision R), apps/web,
+//      apps/agent or the shared packages.
 //
 // Usage: node infrastructure/scripts/check-service-role-key.mjs [rootDir]
 // Scans the files git tracks plus new files that are not ignored. Matched values are never printed.
@@ -19,7 +20,6 @@ const root = resolve(process.argv[2] ?? '.');
 
 // Paths (relative, with forward slashes) where mentioning the key NAME is fine.
 const NAME_ALLOWED = [
-  'apps/api/',
   'docs/',
   '.claude/',
   'supabase/',

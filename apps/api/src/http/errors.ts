@@ -15,6 +15,11 @@ import type {
   Response,
 } from 'express';
 import { ZodError } from 'zod';
+import {
+  DatabaseError,
+  DatabaseUnavailableError,
+  QueryTimeoutError,
+} from '../db/errors.js';
 import type { Logger } from '../logging/logger.js';
 
 export interface ApiErrorOptions {
@@ -121,6 +126,26 @@ export function errorHandler(logger: Logger): ErrorRequestHandler {
           instance: instanceOf(req),
         }),
       );
+      return;
+    }
+    // The database could not be reached or timed out: nothing was committed, so the caller may try again.
+    if (
+      error instanceof DatabaseUnavailableError ||
+      error instanceof QueryTimeoutError
+    ) {
+      logger.error(
+        { request_id: req.id, route: instanceOf(req), error },
+        'Database unavailable',
+      );
+      sendApiError(req, res, 'storage_unavailable', { retryAfterSeconds: 5 });
+      return;
+    }
+    if (error instanceof DatabaseError) {
+      logger.error(
+        { request_id: req.id, route: instanceOf(req), error, code: error.code },
+        'Database error',
+      );
+      sendApiError(req, res, 'internal_error');
       return;
     }
     const code = bodyParserCode(error);
