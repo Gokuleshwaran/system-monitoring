@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { loadEnv } from '../config/env';
-import { ApiClientProvider } from '../lib/api';
+import { AuthProvider } from '../lib/auth';
 import '../styles/tokens.css';
 import '../styles/globals.css';
 
@@ -16,9 +16,13 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <a className="skip-link" href="#main">
           Skip to main content
         </a>
-        <ApiClientProvider baseUrl={env.NEXT_PUBLIC_API_BASE_URL}>
+        <AuthProvider
+          baseUrl={env.NEXT_PUBLIC_API_BASE_URL}
+          supabaseUrl={env.NEXT_PUBLIC_SUPABASE_URL}
+          supabaseAnonKey={env.NEXT_PUBLIC_SUPABASE_ANON_KEY}
+        >
           {children}
-        </ApiClientProvider>
+        </AuthProvider>
       </body>
     </html>
   );

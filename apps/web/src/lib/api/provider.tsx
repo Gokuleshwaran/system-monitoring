@@ -17,6 +17,8 @@ export interface ApiClientProviderProps {
   readonly onUnauthorized?: () => void;
   /** Replaces the client entirely (tests). */
   readonly client?: ApiClient;
+  /** The fetch implementation (tests). */
+  readonly fetch?: typeof fetch;
   readonly children: ReactNode;
 }
 
@@ -26,7 +28,7 @@ export function ApiClientProvider(props: ApiClientProviderProps) {
   getToken.current = props.getToken;
   onUnauthorized.current = props.onUnauthorized;
 
-  const { baseUrl, client: given } = props;
+  const { baseUrl, client: given, fetch: fetchImpl } = props;
   const client = useMemo(
     () =>
       given ??
@@ -34,8 +36,9 @@ export function ApiClientProvider(props: ApiClientProviderProps) {
         baseUrl,
         getToken: () => getToken.current?.() ?? null,
         onUnauthorized: () => onUnauthorized.current?.(),
+        ...(fetchImpl ? { fetch: fetchImpl } : {}),
       }),
-    [baseUrl, given],
+    [baseUrl, given, fetchImpl],
   );
 
   // A fresh cache per provider: nothing leaks between sessions or tests.
