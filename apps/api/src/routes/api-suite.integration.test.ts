@@ -183,9 +183,20 @@ describe('API suite (E7-14)', () => {
     '%s answers a viewer and an admin with a body that satisfies its contract',
     async (_name, contract) => {
       const machine = await seedMachine();
-      const path = contract.path.replace('{ip}', machine.ip);
+      const path = `${contract.path.replace('{ip}', machine.ip)}${
+        contract.path.endsWith('/metrics/history') ? '?range=1h' : ''
+      }`;
+      const adminOnly = !contract.roles.includes('viewer');
       for (const who of [ADMIN, VIEWER]) {
         const response = await asUser('GET', path, who);
+        if (adminOnly && who === VIEWER) {
+          // The role matrix in miniature: a viewer is refused on an admin route, as a problem document.
+          expect(response.status, `${path} as viewer`).toBe(403);
+          expect(response.headers.get('content-type')).toContain(
+            PROBLEM_CONTENT_TYPE,
+          );
+          continue;
+        }
         // A machine with only one fast sample has no top-process or inventory data yet: a documented 404.
         expect([200, 404], `${path} as ${who}`).toContain(response.status);
         if (response.status === 200) {
