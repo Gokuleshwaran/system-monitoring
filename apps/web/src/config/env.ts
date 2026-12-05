@@ -16,7 +16,7 @@ const optional = <T extends z.ZodType>(schema: T) =>
 export const envSchema = z
   .object({
     NEXT_PUBLIC_API_BASE_URL: z.url().default('http://localhost:4000'),
-    /** Supabase Auth in the browser (sign-in only): the project URL and the public anon key. Never a service-role key. */
+    /** Supabase Auth in the browser (sign-in only): the project URL and the public anon key (public values only). */
     NEXT_PUBLIC_SUPABASE_URL: optional(z.url()),
     NEXT_PUBLIC_SUPABASE_ANON_KEY: optional(z.string().min(20)),
   })
