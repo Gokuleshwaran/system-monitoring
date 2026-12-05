@@ -301,3 +301,56 @@ export function isIpInCidr(ip: string, cidr: string): boolean {
   if (base === null) return false;
   return (address & cidrMask(network.prefix)) >>> 0 === base;
 }
+
+// ---------------------------------------------------------------------------------------------------------
+// Trusted reverse proxies (E6-11): the addresses the API believes when they say a request came in over HTTPS or from
+// which client. Written as IPv4 addresses or networks; loopback and private ranges are normal here (a proxy on the
+// same host or network), but a very wide network is refused because trusting it lets anyone in it forge the
+// forwarded headers.
+// ---------------------------------------------------------------------------------------------------------
+
+export const TRUSTED_PROXY_MIN_PREFIX = 16;
+
+export type ProxyParseResult =
+  | { readonly ok: true; readonly cidr: string }
+  | { readonly ok: false; readonly message: string };
+
+/** `10.0.0.5` or `10.0.0.0/24`; the result always has a prefix (a single address becomes `/32`). */
+export function parseTrustedProxy(input: unknown): ProxyParseResult {
+  if (typeof input !== 'string' || input.length === 0 || input.length > 18) {
+    return { ok: false, message: 'Not a valid IPv4 address or network.' };
+  }
+  if (input.includes(':')) {
+    return { ok: false, message: 'IPv6 proxies are not supported yet.' };
+  }
+  const [address, prefixText, ...rest] = input.split('/');
+  if (rest.length > 0) {
+    return { ok: false, message: 'Not a valid IPv4 address or network.' };
+  }
+  const number = ipv4ToNumber(address ?? '');
+  if (number === null) {
+    return { ok: false, message: 'Not a valid IPv4 address or network.' };
+  }
+  const prefix = prefixText === undefined ? 32 : Number(prefixText);
+  if (
+    prefixText !== undefined &&
+    (!/^[0-9]{1,2}$/.test(prefixText) ||
+      (prefixText.length > 1 && prefixText.startsWith('0')))
+  ) {
+    return { ok: false, message: 'Not a valid prefix length.' };
+  }
+  if (prefix < TRUSTED_PROXY_MIN_PREFIX || prefix > 32) {
+    return {
+      ok: false,
+      message: `Trust at most a /${TRUSTED_PROXY_MIN_PREFIX} network: the prefix must be from ${TRUSTED_PROXY_MIN_PREFIX} to 32.`,
+    };
+  }
+  if ((number & cidrMask(prefix)) >>> 0 !== number) {
+    return {
+      ok: false,
+      message:
+        'The address has bits set outside the prefix; give the network address.',
+    };
+  }
+  return { ok: true, cidr: `${address}/${prefix}` };
+}

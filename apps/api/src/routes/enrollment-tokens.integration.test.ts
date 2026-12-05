@@ -240,15 +240,29 @@ describe('M2 list tokens', () => {
   });
 
   it('filters by status and shows the seeded used and expired tokens', async () => {
-    const used = listTokensResponseSchema.parse(
-      await (
-        await call(
-          'GET',
-          '/api/v1/admin/enrollment-tokens?status=used&limit=100',
-          SEEDED_ADMIN,
-        )
-      ).json(),
-    );
+    // Other tests leave many used tokens behind, so walk the pages until the seeded one turns up.
+    const used = {
+      items: [] as Array<ReturnType<typeof enrollmentTokenItemSchema.parse>>,
+    };
+    let cursor: string | null = null;
+    for (let pageNumber = 0; pageNumber < 200; pageNumber += 1) {
+      const page = listTokensResponseSchema.parse(
+        await (
+          await call(
+            'GET',
+            `/api/v1/admin/enrollment-tokens?status=used&limit=100${cursor === null ? '' : `&cursor=${cursor}`}`,
+            SEEDED_ADMIN,
+          )
+        ).json(),
+      );
+      used.items.push(...page.items);
+      cursor = page.next_cursor;
+      if (
+        cursor === null ||
+        page.items.some((item) => item.id === SEEDED_USED_TOKEN)
+      )
+        break;
+    }
     const seeded = used.items.find((item) => item.id === SEEDED_USED_TOKEN);
     expect(seeded).toMatchObject({
       status: 'used',
@@ -305,7 +319,10 @@ describe('M3 revoke a token', () => {
     expect(first.status).toBe(200);
     const item = enrollmentTokenItemSchema.parse(await first.json());
     expect(item.status).toBe('expired');
-    expect(new Date(item.expires_at).getTime()).toBeLessThanOrEqual(Date.now());
+    // The database clock and this process's clock can differ by a little (a container), so allow a margin.
+    expect(new Date(item.expires_at).getTime()).toBeLessThanOrEqual(
+      Date.now() + 5_000,
+    );
     const second = await revoke(SEEDED_ADMIN, issued.id);
     expect(second.status).toBe(200);
     const audits = await owner.query(

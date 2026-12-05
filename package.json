@@ -7,10 +7,11 @@
   "scripts": {
     "prepare": "husky",
     "build": "pnpm -r --if-present build",
-    "lint": "eslint . && pnpm check:strict && pnpm check:service-role && pnpm typecheck",
+    "lint": "eslint . && pnpm check:strict && pnpm check:service-role && pnpm check:secrets && pnpm typecheck",
     "typecheck": "pnpm -r --if-present typecheck",
     "check:strict": "node infrastructure/scripts/check-strict.mjs",
     "check:service-role": "node infrastructure/scripts/check-service-role-key.mjs",
+    "check:secrets": "node infrastructure/scripts/check-secrets.mjs",
     "check:bundle": "node infrastructure/scripts/check-browser-bundle.mjs",
     "check:contracts": "node infrastructure/scripts/check-contract-schemas.mjs",
     "contracts:update": "node infrastructure/scripts/check-contract-schemas.mjs --update",

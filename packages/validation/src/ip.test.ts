@@ -7,6 +7,7 @@ import {
   ipPathParamSchema,
   isIpInCidr,
   parseBoundCidr,
+  parseTrustedProxy,
   parseMachineIp,
 } from './index.js';
 
@@ -171,5 +172,48 @@ describe('bound networks (E6-2)', () => {
     expect(isIpInCidr('192.168.255.255', '192.168.0.0/16')).toBe(true);
     expect(isIpInCidr('10.20.5.9', 'not a network')).toBe(false);
     expect(isIpInCidr('not an ip', '10.0.0.0/8')).toBe(false);
+  });
+});
+
+describe('trusted proxies (E6-11)', () => {
+  it('accepts an address or a network of /16 or smaller and canonicalises to a CIDR', () => {
+    expect(parseTrustedProxy('127.0.0.1')).toEqual({
+      ok: true,
+      cidr: '127.0.0.1/32',
+    });
+    expect(parseTrustedProxy('10.0.0.5')).toEqual({
+      ok: true,
+      cidr: '10.0.0.5/32',
+    });
+    expect(parseTrustedProxy('10.1.0.0/16')).toEqual({
+      ok: true,
+      cidr: '10.1.0.0/16',
+    });
+    expect(parseTrustedProxy('192.168.1.0/24')).toEqual({
+      ok: true,
+      cidr: '192.168.1.0/24',
+    });
+  });
+
+  it('refuses a wide network, junk, IPv6, and a network with host bits', () => {
+    for (const bad of [
+      '',
+      '0.0.0.0/0',
+      '10.0.0.0/8',
+      '10.0.0.0/15',
+      '*',
+      'true',
+      'loopback',
+      '10.0.0',
+      '010.0.0.1',
+      '10.0.0.5/24',
+      '10.0.0.0/33',
+      '10.0.0.0/016',
+      '10.0.0.0/24/1',
+      '::1',
+    ]) {
+      expect(parseTrustedProxy(bad), bad).toMatchObject({ ok: false });
+    }
+    expect(parseTrustedProxy(42)).toMatchObject({ ok: false });
   });
 });

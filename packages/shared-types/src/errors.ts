@@ -162,6 +162,14 @@ export const ERROR_CATALOG = {
     fixedDetail: true,
   },
 
+  // Plain HTTP reached the API where HTTPS is required (E6-11). Nothing was processed.
+  https_required: {
+    status: 426,
+    retryable: false,
+    title: 'HTTPS required',
+    detail: 'This API is only served over HTTPS.',
+    fixedDetail: true,
+  },
   forbidden: {
     status: 403,
     retryable: false,

@@ -1,5 +1,7 @@
 import { createApp } from './app.js';
-import { dashboardGuards } from './auth/guards.js';
+import { compose } from './compose.js';
+import { createRateLimits } from './security/limits.js';
+import { createSecurityAudit } from './security/security-audit.js';
 import {
   createTokenVerifier,
   issuerFor,
@@ -9,14 +11,6 @@ import { loadEnv } from './config/env.js';
 import { connectDatabase } from './db/connect.js';
 import { createLogger } from './logging/logger.js';
 import { createRepositories } from './repositories/index.js';
-import { agentGuard } from './auth/agent-guard.js';
-import { enrollmentGuard } from './auth/enrollment-guard.js';
-import { agentAdminRoutes } from './routes/agent-admin.js';
-import { credentialRotationRoutes } from './routes/credential-rotation.js';
-import { enrollRoutes } from './routes/enroll.js';
-import { enrollmentTokenRoutes } from './routes/enrollment-tokens.js';
-import { healthRoutes } from './routes/health.js';
-import { meRoutes } from './routes/me.js';
 import { installShutdownHandlers, startServer } from './server.js';
 
 // Fails fast (exit code 1) if the environment is invalid.
@@ -35,23 +29,29 @@ const verifier = createTokenVerifier({
       : { kind: 'secret', secret: env.SUPABASE_JWT_SECRET },
 });
 
+const limits = createRateLimits();
+const audit = createSecurityAudit({
+  sink: repositories.securityEvents,
+  logger,
+});
+const { routes: routeDefinitions, guards } = compose({
+  repositories,
+  verifier,
+  limits,
+  audit,
+  isReady: () => db.ping(),
+});
 const { app, routes } = createApp({
   logger,
   webOrigins: env.WEB_ORIGINS,
-  routes: [
-    ...healthRoutes({ isReady: () => db.ping() }),
-    ...meRoutes(),
-    ...enrollmentTokenRoutes({ tokens: repositories.enrollmentTokens }),
-    ...enrollRoutes({ agents: repositories.agents }),
-    ...agentAdminRoutes({ agents: repositories.agentAdmin }),
-    ...credentialRotationRoutes({ agents: repositories.agents }),
-  ],
-  guards: {
-    ...dashboardGuards({ verifier, profiles: repositories.profiles }),
-    ...agentGuard({ agents: repositories.agents }),
-    enrollment: enrollmentGuard(),
-  },
+  requireHttps: env.REQUIRE_HTTPS,
+  trustedProxies: env.TRUSTED_PROXIES,
+  routes: routeDefinitions,
+  guards,
 });
+// Counts of throttling events that were only aggregated are written once their minute is over.
+const flushTimer = setInterval(() => void audit.flush(), 30_000);
+flushTimer.unref();
 logger.info(
   {
     env: env.NODE_ENV,
@@ -65,6 +65,10 @@ const running = await startServer({
   port: env.API_PORT,
   logger,
   // The pool closes after the last request has finished.
-  onClose: () => db.close(),
+  onClose: async () => {
+    clearInterval(flushTimer);
+    await audit.flush();
+    await db.close();
+  },
 });
 installShutdownHandlers(running, logger);

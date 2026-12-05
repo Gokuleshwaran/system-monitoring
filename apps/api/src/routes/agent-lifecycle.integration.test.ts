@@ -26,6 +26,8 @@ import { enrollmentTokenRoutes } from './enrollment-tokens.js';
 import { CREDENTIAL_PREFIX, generateSecret } from '../security/secrets.js';
 import { startTestApp } from '../testing/test-app.js';
 import type { TestApp } from '../testing/test-app.js';
+import { testSecurity } from '../testing/security.js';
+import { freshNet } from '../testing/networks.js';
 
 const url = process.env['DATABASE_URL'];
 if (url === undefined)
@@ -39,8 +41,6 @@ let db: Database;
 let owner: pg.Pool;
 let app: TestApp;
 let sign: (subject: string) => Promise<string>;
-let netCounter = 0;
-const base = 100 + Math.floor(Math.random() * 100);
 
 beforeAll(async () => {
   db = createDatabase(buildPoolConfig({ url, nodeEnv: 'test', poolMax: 4 }));
@@ -65,7 +65,7 @@ beforeAll(async () => {
   app = await startTestApp({
     routes: [
       ...enrollmentTokenRoutes({ tokens: repositories.enrollmentTokens }),
-      ...enrollRoutes({ agents: repositories.agents }),
+      ...enrollRoutes({ agents: repositories.agents, ...testSecurity() }),
       ...agentAdminRoutes({ agents: repositories.agentAdmin }),
       ...credentialRotationRoutes({ agents: repositories.agents }),
       // Stands in for the heartbeat (E7): shows what the agent guard attached.
@@ -90,8 +90,8 @@ beforeAll(async () => {
         }),
         profiles: repositories.profiles,
       }),
-      ...agentGuard({ agents: repositories.agents }),
-      enrollment: enrollmentGuard(),
+      ...agentGuard({ agents: repositories.agents, ...testSecurity() }),
+      enrollment: enrollmentGuard(testSecurity()),
     },
   });
 });
@@ -114,7 +114,7 @@ async function enrollAgent(): Promise<{
   ip: string;
   net: string;
 }> {
-  const net = `10.${base}.${(netCounter += 1) + Math.floor(Math.random() * 100)}`;
+  const net = await freshNet(owner);
   const issued = await fetch(`${app.url}/api/v1/admin/enrollment-tokens`, {
     method: 'POST',
     headers: {

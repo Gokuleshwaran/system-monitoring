@@ -20,6 +20,8 @@ import { startTestApp } from '../testing/test-app.js';
 import type { TestApp } from '../testing/test-app.js';
 import { enrollRoutes } from './enroll.js';
 import { enrollmentTokenRoutes } from './enrollment-tokens.js';
+import { testSecurity } from '../testing/security.js';
+import { freshNet } from '../testing/networks.js';
 
 const url = process.env['DATABASE_URL'];
 if (url === undefined)
@@ -32,11 +34,6 @@ let db: Database;
 let owner: pg.Pool;
 let app: TestApp;
 let sign: (subject: string) => Promise<string>;
-
-// Each test uses its own /24 inside 10.150.x.0 so that runs never collide with earlier runs in the same database.
-const run = Math.floor(Math.random() * 200) + 20;
-let nextNet = 0;
-const network = () => `10.${150 + (run % 50)}.${(run * 7 + nextNet++) % 250}`;
 
 async function issue(cidr: string, hours = 1): Promise<string> {
   const response = await fetch(`${app.url}/api/v1/admin/enrollment-tokens`, {
@@ -92,7 +89,7 @@ beforeAll(async () => {
   app = await startTestApp({
     routes: [
       ...enrollmentTokenRoutes({ tokens: repositories.enrollmentTokens }),
-      ...enrollRoutes({ agents: repositories.agents }),
+      ...enrollRoutes({ agents: repositories.agents, ...testSecurity() }),
     ],
     guards: {
       ...dashboardGuards({
@@ -105,7 +102,7 @@ beforeAll(async () => {
         }),
         profiles: repositories.profiles,
       }),
-      enrollment: enrollmentGuard(),
+      enrollment: enrollmentGuard(testSecurity()),
     },
   });
 });
@@ -118,7 +115,7 @@ afterAll(async () => {
 
 describe('A1 enroll', () => {
   it('enrolls with a valid token: credential returned once, only its hash stored, machine and history created', async () => {
-    const net = network();
+    const net = await freshNet(owner);
     const token = await issue(`${net}.0/24`);
     const response = await enroll(token, `${net}.5`, {
       hostname: 'lab-host',
@@ -165,7 +162,7 @@ describe('A1 enroll', () => {
   });
 
   it('lets exactly one of many concurrent redemptions win', async () => {
-    const net = network();
+    const net = await freshNet(owner);
     const token = await issue(`${net}.0/24`);
     const responses = await Promise.all(
       Array.from({ length: 8 }, (_, i) => enroll(token, `${net}.${10 + i}`)),
@@ -187,7 +184,7 @@ describe('A1 enroll', () => {
 
   it('serializes redemptions of one token even when they are forced to overlap', async () => {
     // Hold the token row from another connection so that every request is inside the function at the same time.
-    const net = network();
+    const net = await freshNet(owner);
     const token = await issue(`${net}.0/24`);
     const client = await owner.connect();
     const pending: Array<Promise<Response>> = [];
@@ -219,7 +216,7 @@ describe('A1 enroll', () => {
   });
 
   it('refuses a used token with 409, an unknown token with 401, and a malformed one with 401', async () => {
-    const net = network();
+    const net = await freshNet(owner);
     const token = await issue(`${net}.0/24`);
     expect((await enroll(token, `${net}.5`)).status).toBe(201);
     const again = await enroll(token, `${net}.6`);
@@ -234,7 +231,7 @@ describe('A1 enroll', () => {
   });
 
   it('refuses a revoked token with 410', async () => {
-    const net = network();
+    const net = await freshNet(owner);
     const token = await issue(`${net}.0/24`);
     const list = await fetch(
       `${app.url}/api/v1/admin/enrollment-tokens?limit=1`,
@@ -257,8 +254,8 @@ describe('A1 enroll', () => {
   });
 
   it('refuses an IP outside the token network with 403 and leaves the token usable', async () => {
-    const net = network();
-    const other = network();
+    const net = await freshNet(owner);
+    const other = await freshNet(owner);
     const token = await issue(`${net}.0/24`);
     const refused = await enroll(token, `${other}.5`);
     expect(refused.status).toBe(403);
@@ -277,7 +274,7 @@ describe('A1 enroll', () => {
   });
 
   it('refuses an IP held by another active agent with 409 and creates nothing', async () => {
-    const net = network();
+    const net = await freshNet(owner);
     const first = await issue(`${net}.0/24`);
     const second = await issue(`${net}.0/24`);
     expect((await enroll(first, `${net}.5`)).status).toBe(201);

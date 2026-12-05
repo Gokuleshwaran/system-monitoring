@@ -13,6 +13,9 @@ import { defineRoute } from '../http/routes.js';
 import type { RouteDefinition } from '../http/routes.js';
 import { parseInput } from '../http/validate.js';
 import type { AgentRepository } from '../repositories/agents.js';
+import type { RateLimits } from '../security/limits.js';
+import type { SecurityAudit } from '../security/security-audit.js';
+import { sourceOf } from '../auth/enrollment-guard.js';
 import {
   CREDENTIAL_PREFIX,
   TOKEN_PREFIX,
@@ -33,6 +36,8 @@ const HOST_FIELDS = [
 
 export function enrollRoutes(deps: {
   readonly agents: AgentRepository;
+  readonly limits: RateLimits;
+  readonly audit: SecurityAudit;
   readonly now?: () => Date;
 }): RouteDefinition[] {
   const now = deps.now ?? (() => new Date());
@@ -46,6 +51,17 @@ export function enrollRoutes(deps: {
         if (!hasSecretShape(input.enrollment_token, TOKEN_PREFIX)) {
           throw new ApiError('enrollment_token_invalid');
         }
+        // Failed attempts on one token are limited: after five the token is refused for ten minutes, whatever the
+        // caller sends. Keyed by the token's digest, so no secret is kept in memory.
+        const tokenKey = sha256Hex(input.enrollment_token);
+        const waiting = deps.limits.enrollmentToken.blocked(tokenKey);
+        if (waiting > 0) {
+          deps.audit.note('enrollment.throttled', {
+            sourceIp: sourceOf(req),
+            requestId: req.id,
+          });
+          throw new ApiError('rate_limited', { retryAfterSeconds: waiting });
+        }
         const credential = generateSecret(CREDENTIAL_PREFIX);
         const host: Record<string, string | number | boolean> = {};
         for (const field of HOST_FIELDS) {
@@ -53,7 +69,7 @@ export function enrollRoutes(deps: {
           if (value !== undefined) host[field] = value;
         }
         const result = await deps.agents.redeem({
-          tokenHash: sha256Hex(input.enrollment_token),
+          tokenHash: tokenKey,
           credentialHash: credential.hash,
           reportedIp: input.reported_ip,
           agentVersion: input.agent_version,
@@ -61,6 +77,11 @@ export function enrollRoutes(deps: {
           host,
           requestId: req.id,
         });
+        if (result.outcome === 'enrolled') {
+          deps.limits.enrollmentToken.reset(tokenKey);
+        } else {
+          deps.limits.enrollmentToken.hit(tokenKey);
+        }
         switch (result.outcome) {
           case 'invalid':
             throw new ApiError('enrollment_token_invalid');

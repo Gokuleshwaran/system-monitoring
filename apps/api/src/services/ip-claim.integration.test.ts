@@ -8,6 +8,7 @@ import { createRepositories } from '../repositories/index.js';
 import type { Repositories } from '../repositories/index.js';
 import { sha256Hex } from '../security/secrets.js';
 import { claimAgentIp } from './ip-claim.js';
+import { freshNet } from '../testing/networks.js';
 
 const url = process.env['DATABASE_URL'];
 if (url === undefined)
@@ -16,9 +17,9 @@ if (url === undefined)
 let db: Database;
 let owner: pg.Pool;
 let repos: Repositories;
-const net = `10.${100 + Math.floor(Math.random() * 100)}.${Math.floor(Math.random() * 250)}`;
+let net: string;
 
-beforeAll(() => {
+beforeAll(async () => {
   db = createDatabase(buildPoolConfig({ url, nodeEnv: 'test', poolMax: 4 }));
   owner = new pg.Pool({
     connectionString:
@@ -27,6 +28,7 @@ beforeAll(() => {
     max: 2,
   });
   repos = createRepositories(db);
+  net = await freshNet(owner);
 });
 
 afterAll(async () => {

@@ -4,7 +4,7 @@
 import express from 'express';
 import type { Express, RequestHandler } from 'express';
 import { corsFor } from './http/cors.js';
-import { errorHandler, notFound } from './http/errors.js';
+import { errorHandler, notFound, sendApiError } from './http/errors.js';
 import { requestId } from './http/request-id.js';
 import { RouteRegistry } from './http/routes.js';
 import type { Guards, RouteDefinition, RouteInfo } from './http/routes.js';
@@ -17,6 +17,10 @@ export interface AppDeps {
   readonly routes: readonly RouteDefinition[];
   /** Guard implementations; `public` is always available. Mounting fails when a route needs one that is missing. */
   readonly guards?: Guards;
+  /** Refuse plain HTTP (`426 https_required`), except the health probes. Default false; `index.ts` sets it from env. */
+  readonly requireHttps?: boolean;
+  /** Proxies whose `X-Forwarded-Proto` and `X-Forwarded-For` are believed. Empty trusts none (the default). */
+  readonly trustedProxies?: readonly string[];
 }
 
 export interface BuiltApp {
@@ -29,11 +33,39 @@ const publicGuard: RequestHandler = (_req, _res, next) => {
   next();
 };
 
-const securityHeaders: RequestHandler = (_req, res, next) => {
+// Headers of an API that only ever answers JSON: nothing may be sniffed, framed, cached, or used as a referrer.
+const securityHeaders: RequestHandler = (req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'none'; frame-ancestors 'none'",
+  );
+  // HSTS is only meaningful (and only sent) on a secure connection.
+  if (req.secure) {
+    res.setHeader(
+      'Strict-Transport-Security',
+      'max-age=31536000; includeSubDomains',
+    );
+  }
   next();
 };
+
+/** The health probes of a load balancer or orchestrator are plain HTTP inside the network and carry no data. */
+const HTTP_ALLOWED_PATHS = new Set(['/api/v1/health', '/api/v1/ready']);
+
+function httpsOnly(): RequestHandler {
+  return (req, res, next) => {
+    if (req.secure || HTTP_ALLOWED_PATHS.has(req.path)) {
+      next();
+      return;
+    }
+    // Nothing was read or processed: the request, a credential in it included, was already exposed.
+    sendApiError(req, res, 'https_required');
+  };
+}
 
 function requestLogger(logger: Logger): RequestHandler {
   return (req, res, next) => {
@@ -60,10 +92,14 @@ export function createApp(deps: AppDeps): BuiltApp {
   const app = express();
   app.disable('x-powered-by');
   app.disable('etag');
+  // Only the listed proxies are believed about the protocol and the client address. With none listed, `req.secure`
+  // is true only for a connection the server itself terminated with TLS, and `req.ip` is the socket's peer.
+  app.set('trust proxy', [...(deps.trustedProxies ?? [])]);
 
   app.use(requestId());
   app.use(securityHeaders);
   app.use(requestLogger(deps.logger));
+  if (deps.requireHttps === true) app.use(httpsOnly());
 
   const registry = new RouteRegistry();
   for (const route of deps.routes) registry.add(route);

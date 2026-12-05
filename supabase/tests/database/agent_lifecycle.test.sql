@@ -40,14 +40,14 @@ select is((select details ->> 'mode' from app.audit_log where action = 'credenti
 select is(app.register_next_credential('00000000-0000-0000-0000-00000000fb03', repeat('b', 64), null) ->> 'outcome', 'not_requested', 'an agent cannot rotate unasked');
 select is(app.request_rotation('10.70.0.3', '00000000-0000-0000-0000-00000000fa01', 'req-ask') ->> 'rotation', 'requested', 'an admin requests a rotation');
 select is(app.request_rotation('10.70.0.3', '00000000-0000-0000-0000-00000000fa01', 'req-ask-2') ->> 'outcome', 'requested', 'asking again is fine');
-select is((select count(*)::int from app.audit_log where action = 'credential.rotation_requested'), 1, 'and audited once');
+select is((select count(*)::int from app.audit_log where action = 'credential.rotation_requested' and details ->> 'agent_id' = '00000000-0000-0000-0000-00000000fb03'), 1, 'and audited once');
 select is(app.register_next_credential('00000000-0000-0000-0000-00000000fb03', repeat('3', 64), null) ->> 'outcome', 'same_as_current', 'the next credential must differ from the current one');
 create temp table reg1 on commit drop as select app.register_next_credential('00000000-0000-0000-0000-00000000fb03', repeat('b', 64), 'req-reg') as j;
 select is((select j ->> 'outcome' from reg1), 'registered', 'the agent registers the hash of its new credential');
 select ok((select next_credential_expires_at between now() + interval '9 minutes' and now() + interval '11 minutes' from app.agents where agent_id = '00000000-0000-0000-0000-00000000fb03'), 'valid for 10 minutes');
 select is((select credential_hash from app.agents where agent_id = '00000000-0000-0000-0000-00000000fb03'), repeat('3', 64), 'the current credential still works meanwhile');
 select is(app.register_next_credential('00000000-0000-0000-0000-00000000fb03', repeat('b', 64), null) -> 'rotation_expires_at', (select j -> 'rotation_expires_at' from reg1), 'the same hash again changes nothing');
-select is((select count(*)::int from app.audit_log where action = 'credential.rotation_pending'), 1, 'and is not audited again');
+select is((select count(*)::int from app.audit_log where action = 'credential.rotation_pending' and actor_agent_id = '00000000-0000-0000-0000-00000000fb03'), 1, 'and is not audited again');
 select is(app.request_rotation('10.70.0.3', '00000000-0000-0000-0000-00000000fa01', null) ->> 'rotation', 'pending', 'the admin sees it as pending');
 select is(app.register_next_credential('00000000-0000-0000-0000-00000000fb03', repeat('c', 64), null) ->> 'outcome', 'registered', 'a different hash replaces the pending one');
 select is((select (details ->> 'replaced_pending')::boolean from app.audit_log where action = 'credential.rotation_pending' order by id desc limit 1), true, 'the replacement is audited as such');

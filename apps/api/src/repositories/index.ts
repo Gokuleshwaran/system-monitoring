@@ -3,16 +3,20 @@
 // arrive with the endpoints that need them (E7-5 onwards); nothing is written here before it has a consumer.
 import type { Queryable } from '../db/database.js';
 import { AgentAdminRepository } from './agent-admin.js';
+import { AuditRepository } from './audit.js';
 import { AgentRepository } from './agents.js';
 import { EnrollmentTokenRepository } from './enrollment-tokens.js';
 import { MachineRepository } from './machines.js';
 import { ProfileRepository } from './profiles.js';
+import { SecurityEventRepository } from './security-events.js';
 
 export interface Repositories {
   readonly machines: MachineRepository;
   readonly agents: AgentRepository;
   readonly profiles: ProfileRepository;
   readonly agentAdmin: AgentAdminRepository;
+  readonly securityEvents: SecurityEventRepository;
+  readonly audit: AuditRepository;
   readonly enrollmentTokens: EnrollmentTokenRepository;
 }
 
@@ -22,16 +26,20 @@ export function createRepositories(db: Queryable): Repositories {
     agents: new AgentRepository(db),
     profiles: new ProfileRepository(db),
     agentAdmin: new AgentAdminRepository(db),
+    securityEvents: new SecurityEventRepository(db),
+    audit: new AuditRepository(db),
     enrollmentTokens: new EnrollmentTokenRepository(db),
   };
 }
 
 export {
   AgentAdminRepository,
+  AuditRepository,
   AgentRepository,
   EnrollmentTokenRepository,
   MachineRepository,
   ProfileRepository,
+  SecurityEventRepository,
 };
 export type { AgentAuthRecord } from './agents.js';
 export type { MachineRow } from './machines.js';

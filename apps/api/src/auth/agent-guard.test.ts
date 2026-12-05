@@ -10,6 +10,7 @@ import {
 import { startTestApp } from '../testing/test-app.js';
 import type { TestApp } from '../testing/test-app.js';
 import { agentGuard } from './agent-guard.js';
+import { testSecurity } from '../testing/security.js';
 
 const ACTIVE_ID = 'b1000000-0000-4000-8000-000000000001';
 const REVOKED_ID = 'b1000000-0000-4000-8000-000000000002';
@@ -67,6 +68,7 @@ beforeAll(async () => {
       }),
     ],
     guards: agentGuard({
+      ...testSecurity(),
       agents: {
         findAuthRecord: (id) => {
           lookups += 1;
