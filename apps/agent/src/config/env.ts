@@ -27,6 +27,8 @@ export const envSchema = logEnvSchema.extend({
   }),
   /** An extra PEM file of trusted CA certificates (a private CA), added to the operating system's store. */
   AGENT_CA_FILE: z.string().min(1).optional(),
+  /** Where the local SQLite queue is kept (E7-16). Without it a per-OS default is used. */
+  AGENT_QUEUE_DIR: z.string().min(1).optional(),
 });
 
 export type Env = z.output<typeof envSchema>;
