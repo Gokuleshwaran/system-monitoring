@@ -1,6 +1,6 @@
 # Frontend design gate (E8-1, SMD-92)
 
-Status: **proposed, awaiting approval.** Nothing in this document is built. No dependency is installed and no UI code exists until the owner approves or changes the decisions in section 3 (`CLAUDE.md` section 13). Once approved, the decisions move to `.claude/OPEN_DECISIONS.md` as a closed section and the stories SMD-93 onward start.
+Status: **approved on 2026-12-06 (all recommendations in section 3).** Recorded as section U of `.claude/OPEN_DECISIONS.md`. Stories SMD-93 onward build on it; a change to a decision needs a new approval.
 
 ## 1. Current agreed baseline (not reopened here)
 
