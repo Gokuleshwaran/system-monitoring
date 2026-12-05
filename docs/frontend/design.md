@@ -176,3 +176,15 @@ Code is in `apps/web/src/lib/auth`, `src/app/login` and the route group `src/app
 - The login form shows one message for any wrong credential, clears the password field after a failed attempt, and has labelled fields with autocomplete attributes.
 - **Not verified here:** a real sign-in against Supabase Auth (the local and CI stacks run without the Auth container and no project settings exist in the repo) and a real `/me` call from the browser (needs `WEB_ORIGINS` to contain the web origin). Unit tests use the fake `AuthClient` and a fake `fetch`. The Playwright smoke test checks the not-configured states only.
 - Known limit: the token lives in the Supabase client's browser storage, as decided in D4; a strict Content-Security-Policy is planned for E10.
+
+## 11. As built: layout and navigation (E8-5, SMD-96)
+
+Code is in `apps/web/src/components/app-shell`; the guarded route group `src/app/(dashboard)` renders every page inside it.
+
+- **Shell:** a top bar (menu button below 48 rem, brand, machine in context, global last-updated indicator, user menu with Sign out), a sidebar with the primary navigation, and the `main` landmark (`id="main"`) that the skip link targets. Pages no longer render their own `main`.
+- **Role-aware navigation:** each item names the contract endpoint behind its page, and `navItemsFor(role)` keeps it only if `roleMatrix()` of `@smd/api-contracts` allows that role to call it. A viewer sees no administration group. An item also needs `built: true`, switched on by the story that adds the page, so the menu never links to a page that does not exist yet (today only Machines is built). `/admin/*` is wrapped in `AdminOnly`: a viewer sees "Administrators only" and none of the content; the API still answers 403.
+- **Machine in context:** read only from the URL (`/machines/<ip>/...`, design decision D7) with `decodeIpFromPath`; an address that does not decode counts as no machine. SMD-98 adds the selector itself.
+- **Last updated:** pages call `useReportLastUpdated(date)`; the shell shows the newest report as "3 s ago" (ticks every second) or "no data yet". Nothing reports yet; the data pages (E8-8 onward) will.
+- **Themes:** light and dark follow the operating system through the CSS variables (decision D1). There is no manual theme switch; that would be an addition to the approved design and needs a decision.
+- **Current page** is marked with `aria-current="page"`, bold and underlined (not colour alone). Responsive behaviour is finished in E8-19.
+- **Not verified here:** the shell in a real signed-in browser session (no Supabase Auth available, see section 10); tests render it with a fake session and a fake `/me`.

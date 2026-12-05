@@ -1,9 +1,4 @@
-import styles from './page.module.css';
-
+// The shell provides the main landmark; the machine inventory (E8-6) fills this page.
 export default function HomePage() {
-  return (
-    <main id="main" className={styles.main}>
-      <h1>System Monitoring Dashboard</h1>
-    </main>
-  );
+  return <h1>System Monitoring Dashboard</h1>;
 }

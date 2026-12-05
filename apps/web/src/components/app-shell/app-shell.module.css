@@ -1,0 +1,118 @@
+.shell {
+  display: grid;
+  grid-template-columns: 15rem 1fr;
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    'topbar topbar'
+    'sidebar content';
+  min-height: 100vh;
+}
+
+.topbar {
+  grid-area: topbar;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.topbar p {
+  margin: 0;
+}
+
+.brand {
+  font-weight: 600;
+}
+
+.machine {
+  color: var(--color-text-muted);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.menuButton {
+  display: none;
+}
+
+.userMenu summary {
+  cursor: pointer;
+}
+
+.userMenu span {
+  color: var(--color-text-muted);
+}
+
+.sidebar {
+  grid-area: sidebar;
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-border);
+}
+
+.navHeading {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.navList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.navLink {
+  display: block;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.navLink:hover {
+  background: var(--color-bg);
+}
+
+/* The current page is marked by weight and an underline as well as colour, so it is not colour alone. */
+.navLink[aria-current='page'] {
+  font-weight: 700;
+  text-decoration: underline;
+  color: var(--color-accent);
+}
+
+.content {
+  grid-area: content;
+  min-width: 0;
+  max-width: var(--content-max);
+  padding: var(--space-6) var(--space-4);
+}
+
+@media (max-width: 48rem) {
+  .shell {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      'topbar'
+      'sidebar'
+      'content';
+  }
+
+  .menuButton {
+    display: inline-block;
+  }
+
+  .sidebar {
+    border-right: 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .sidebar[data-open='false'] {
+    display: none;
+  }
+}
