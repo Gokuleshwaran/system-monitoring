@@ -113,6 +113,8 @@ Options:
 
 **Recommendation: C.** It matches the intent of the ticket's proposal and of decision C, costs nothing now (the tag and the hold are small), and leaves the policy to E7 with the proper approval. Until E7 is built nothing is live, so holding is harmless. The additive contract field and its versioning note are then proposed in E7-1. **I need your decision, because option A or B would change what E5-5 builds.**
 
+**As built (E7-15, SMD-173).** Option C is now complete on the agent side; the server rule (decision R, `docs/api/backend-design.md` section 4.1) was built in E7-6 and E7-7. Delivery per stream: the batch of the **current verified IP** goes first; when there is none, the **oldest held batch** (oldest by persisted creation order, `queue.nextHeldBatch`) is sent with `reported_ip` = the current verified IP and `collected_ip` = the batch's own IP. Batches stay single-IP and a batch never changes the IP it carries. `collected_ip` is sent only when it differs from `reported_ip`, so a current-IP request is byte for byte what it was before. A `400 collected_ip_not_held` is a recognized permanent refusal: the batch is dropped and counted (`rejected_batches_total`), logged with its code and request id, and the queue goes on. Held batches are still bounded by the queue's age and size limits and are sent only while the agent has a verified IP.
+
 ## 7. Overflow and gaps (E5-7)
 
 - **Triggers:** used size above `queue.max_bytes`, or a sample older than `queue.max_age_hours` (by `sample_time`). Both are checked after each batch build and each collection transaction.

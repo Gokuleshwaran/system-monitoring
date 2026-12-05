@@ -328,3 +328,87 @@ describe.runIf(process.platform === 'win32')('permissions on Windows', () => {
     expect(store.report.permissions).toBe('inherited-from-directory');
   });
 });
+
+describe('held batches of other IPs (nextHeldBatch, E7-15)', () => {
+  const limits = { maxItems: 500, maxBodyBytes: 900_000 };
+  const options = (ip: string, now = 1_000) => ({
+    ip,
+    limits,
+    newId: (() => {
+      let n = 0;
+      return () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
+    })(),
+    now,
+  });
+
+  it('returns nothing when everything queued belongs to the current IP', () => {
+    const store = track(openQueue({ dir }));
+    store.appendSamples([fast(1000), fast(2000)]);
+    expect(store.nextHeldBatch('metrics', options('10.0.0.11'))).toBeNull();
+    expect(store.stats().batchCount).toBe(0);
+  });
+
+  it('freezes the oldest other IP into a batch that keeps its own IP and never mixes IPs', () => {
+    const store = track(openQueue({ dir }));
+    store.appendSamples([
+      fast(1000, '10.0.0.7'),
+      fast(2000, '10.0.0.8'),
+      fast(3000, '10.0.0.7'),
+      fast(4000, '10.0.0.11'),
+    ]);
+    const held = store.nextHeldBatch('metrics', options('10.0.0.11'));
+    expect(held?.ip).toBe('10.0.0.7');
+    expect(held?.items.map((item) => item.sampleTime)).toEqual([1000, 3000]);
+    // The current IP's row was not touched.
+    expect(store.stats().pendingSamples).toBe(2);
+  });
+
+  it('returns the same frozen batch again until it is settled (same id, same items)', () => {
+    const store = track(openQueue({ dir }));
+    store.appendSamples([fast(1000, '10.0.0.7')]);
+    const a = store.nextHeldBatch('metrics', options('10.0.0.11'));
+    const b = store.nextHeldBatch('metrics', options('10.0.0.11', 9_999));
+    expect(b?.batchId).toBe(a?.batchId);
+    expect(b?.items).toEqual(a?.items);
+  });
+
+  it('takes the older frozen batch first, then the next IP', () => {
+    const store = track(openQueue({ dir }));
+    store.appendSamples([fast(1000, '10.0.0.8')]);
+    const first = store.nextHeldBatch('metrics', options('10.0.0.11'));
+    store.appendSamples([fast(2000, '10.0.0.7')]);
+    // 10.0.0.8 was frozen first, so it stays first even though 10.0.0.7 sorts lower.
+    expect(store.nextHeldBatch('metrics', options('10.0.0.11'))?.batchId).toBe(
+      first?.batchId,
+    );
+    store.acknowledgeBatch(first?.batchId as string);
+    expect(store.nextHeldBatch('metrics', options('10.0.0.11'))?.ip).toBe(
+      '10.0.0.7',
+    );
+  });
+
+  it('survives a restart: a frozen held batch is still there with the same id', () => {
+    const first = openQueue({ dir });
+    first.appendSamples([fast(1000, '10.0.0.7')]);
+    const before = first.nextHeldBatch('metrics', options('10.0.0.11'));
+    first.close();
+    const second = track(openQueue({ dir }));
+    expect(second.nextHeldBatch('metrics', options('10.0.0.11'))?.batchId).toBe(
+      before?.batchId,
+    );
+  });
+
+  it('holds the streams apart: a held top snapshot is not returned for metrics', () => {
+    const store = track(openQueue({ dir }));
+    store.enqueueSnapshot({
+      kind: 'top',
+      sampleTime: 1000,
+      ip: '10.0.0.7',
+      body: { sample_time: new Date(1000).toISOString() },
+    });
+    expect(store.nextHeldBatch('metrics', options('10.0.0.11'))).toBeNull();
+    expect(store.nextHeldBatch('top', options('10.0.0.11'))?.ip).toBe(
+      '10.0.0.7',
+    );
+  });
+});
