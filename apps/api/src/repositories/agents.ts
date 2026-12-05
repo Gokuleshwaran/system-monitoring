@@ -6,12 +6,15 @@ export interface AgentAuthRecord {
   readonly agentId: string;
   readonly credentialHash: string;
   readonly status: 'active' | 'revoked';
+  /** The network the agent may claim IPs in, or null for a record from before bound_cidr existed (no IP allowed). */
+  readonly boundCidr: string | null;
 }
 
 interface Raw {
   agent_id: string;
   credential_hash: string;
   status: 'active' | 'revoked';
+  bound_cidr: string | null;
 }
 
 export type RedeemResult =
@@ -47,7 +50,7 @@ export class AgentRepository {
 
   async findAuthRecord(agentId: string): Promise<AgentAuthRecord | null> {
     const rows = await this.db.query<Raw>(
-      'select agent_id, credential_hash, status from app.agents where agent_id = $1::uuid',
+      'select agent_id, credential_hash, status, bound_cidr::text as bound_cidr from app.agents where agent_id = $1::uuid',
       [agentId],
     );
     const row = rows[0];
@@ -57,6 +60,7 @@ export class AgentRepository {
           agentId: row.agent_id,
           credentialHash: row.credential_hash,
           status: row.status,
+          boundCidr: row.bound_cidr,
         };
   }
 

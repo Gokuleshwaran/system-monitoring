@@ -54,11 +54,21 @@ describe('repositories (AC: all queries parameterized)', () => {
 
   it('reads the authentication record of an agent by id as a parameter', async () => {
     const { db, calls } = fake([
-      { agent_id: 'a-1', credential_hash: 'hash', status: 'revoked' },
+      {
+        agent_id: 'a-1',
+        credential_hash: 'hash',
+        status: 'revoked',
+        bound_cidr: '10.0.0.0/24',
+      },
     ]);
     expect(
       await createRepositories(db).agents.findAuthRecord("x' or '1'='1"),
-    ).toEqual({ agentId: 'a-1', credentialHash: 'hash', status: 'revoked' });
+    ).toEqual({
+      agentId: 'a-1',
+      credentialHash: 'hash',
+      status: 'revoked',
+      boundCidr: '10.0.0.0/24',
+    });
     expect(calls[0]?.values).toEqual(["x' or '1'='1"]);
     expect(calls[0]?.text).toContain('$1::uuid');
     expect(calls[0]?.text).not.toContain("or '1'='1");

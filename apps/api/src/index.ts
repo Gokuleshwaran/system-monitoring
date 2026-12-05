@@ -9,6 +9,7 @@ import { loadEnv } from './config/env.js';
 import { connectDatabase } from './db/connect.js';
 import { createLogger } from './logging/logger.js';
 import { createRepositories } from './repositories/index.js';
+import { agentGuard } from './auth/agent-guard.js';
 import { enrollmentGuard } from './auth/enrollment-guard.js';
 import { enrollRoutes } from './routes/enroll.js';
 import { enrollmentTokenRoutes } from './routes/enrollment-tokens.js';
@@ -41,9 +42,9 @@ const { app, routes } = createApp({
     ...enrollmentTokenRoutes({ tokens: repositories.enrollmentTokens }),
     ...enrollRoutes({ agents: repositories.agents }),
   ],
-  // The agent guard arrives with E6-4; mounting fails if a route that needs it is declared before.
   guards: {
     ...dashboardGuards({ verifier, profiles: repositories.profiles }),
+    ...agentGuard({ agents: repositories.agents }),
     enrollment: enrollmentGuard(),
   },
 });
