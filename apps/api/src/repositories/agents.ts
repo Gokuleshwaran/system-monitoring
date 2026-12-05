@@ -34,6 +34,21 @@ export type RedeemResult =
         | 'ip_already_claimed';
     };
 
+export type ClaimResult =
+  | {
+      readonly outcome: 'same';
+      readonly machineIp: string;
+    }
+  | {
+      readonly outcome: 'reassociated';
+      readonly machineIp: string;
+      readonly previousIp: string;
+    }
+  | { readonly outcome: 'rate_limited'; readonly retryAfterSeconds: number }
+  | {
+      readonly outcome: 'ip_not_allowed' | 'ip_already_claimed' | 'revoked';
+    };
+
 export interface RedeemInput {
   readonly tokenHash: string;
   readonly credentialHash: string;
@@ -101,5 +116,41 @@ export class AgentRepository {
       return { outcome };
     }
     throw new Error('redeem_enrollment_token returned an unknown outcome');
+  }
+
+  /** The IP claim policy of an authenticated agent (app.claim_agent_ip): same, re-associate, or refuse. */
+  async claimIp(input: {
+    readonly agentId: string;
+    readonly reportedIp: string;
+    readonly requestId: string;
+  }): Promise<ClaimResult> {
+    const rows = await this.db.query<{ result: Record<string, unknown> }>(
+      'select app.claim_agent_ip($1::uuid, $2::inet, $3::text) as result',
+      [input.agentId, input.reportedIp, input.requestId],
+    );
+    const result = rows[0]?.result;
+    if (result === undefined) throw new Error('claim_agent_ip returned no row');
+    const outcome = result['outcome'];
+    switch (outcome) {
+      case 'same':
+        return { outcome, machineIp: String(result['machine_ip']) };
+      case 'reassociated':
+        return {
+          outcome,
+          machineIp: String(result['machine_ip']),
+          previousIp: String(result['previous_ip']),
+        };
+      case 'rate_limited':
+        return {
+          outcome,
+          retryAfterSeconds: Number(result['retry_after_seconds']),
+        };
+      case 'ip_not_allowed':
+      case 'ip_already_claimed':
+      case 'revoked':
+        return { outcome };
+      default:
+        throw new Error('claim_agent_ip returned an unknown outcome');
+    }
   }
 }
