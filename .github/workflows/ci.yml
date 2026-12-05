@@ -135,6 +135,11 @@ jobs:
       # A fresh database: every migration in order, then the seed. Must exit 0.
       - run: pnpm exec supabase db reset
       - run: pnpm exec supabase test db
+      # The API's integration tests run against this same database, as the real least-privilege role smd_api.
+      - name: API integration tests (real database)
+        run: pnpm --filter @smd/api test:integration
+        env:
+          DATABASE_URL: postgresql://smd_api:smd_api_dev_only@127.0.0.1:54322/postgres
       - if: always()
         run: pnpm exec supabase stop --no-backup
 

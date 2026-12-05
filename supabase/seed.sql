@@ -3,6 +3,11 @@
 -- Runs ONLY on `supabase db reset` against the local database. Never run it against dev or prod.
 -- Keep it idempotent, and free of secrets and of real machine data.
 
+-- Ids below are RFC 4122 version 4 shaped (the API contracts validate `uuid` strictly).
+-- SMD-79 (E7-3): a known password for the API's database role, for LOCAL development and CI only. This file never
+-- runs on dev or prod (`db push` skips it), where an administrator sets a generated password instead.
+alter role smd_api password 'smd_api_dev_only';
+
 -- SMD-12 (E2-3): fictional machines on private addresses. The last row shows that a host which
 -- changed IP gets a new row while the old row stays (IP is the key; no history is migrated).
 insert into app.machines
@@ -18,18 +23,18 @@ on conflict (ip_address) do nothing;
 -- SMD-13 (E2-4): fictional dashboard users, agents and enrollment tokens. Every hash below is a dummy
 -- string, not derived from any real token or credential.
 insert into auth.users (id, email) values
-  ('a0000000-0000-0000-0000-000000000001', 'admin@example.test'),
-  ('a0000000-0000-0000-0000-000000000002', 'viewer@example.test')
+  ('a0000000-0000-4000-8000-000000000001', 'admin@example.test'),
+  ('a0000000-0000-4000-8000-000000000002', 'viewer@example.test')
 on conflict (id) do nothing;
 
 insert into app.profiles (user_id, role, display_name) values
-  ('a0000000-0000-0000-0000-000000000001', 'admin',  'Example Admin'),
-  ('a0000000-0000-0000-0000-000000000002', 'viewer', 'Example Viewer')
+  ('a0000000-0000-4000-8000-000000000001', 'admin',  'Example Admin'),
+  ('a0000000-0000-4000-8000-000000000002', 'viewer', 'Example Viewer')
 on conflict (user_id) do nothing;
 
 insert into app.agents (agent_id, credential_hash, agent_version) values
-  ('b0000000-0000-0000-0000-000000000001', 'seed-dummy-credential-hash-1', '0.0.0-seed'),
-  ('b0000000-0000-0000-0000-000000000002', 'seed-dummy-credential-hash-2', '0.0.0-seed')
+  ('b0000000-0000-4000-8000-000000000001', 'seed-dummy-credential-hash-1', '0.0.0-seed'),
+  ('b0000000-0000-4000-8000-000000000002', 'seed-dummy-credential-hash-2', '0.0.0-seed')
 on conflict (agent_id) do nothing;
 
 -- Agent 1 is on 10.0.0.11. Agent 2 enrolled on 10.0.0.21, then the host moved to 10.0.0.22: the old
@@ -37,9 +42,9 @@ on conflict (agent_id) do nothing;
 insert into app.agent_ip_history (agent_id, machine_ip, assigned_at, ended_at, reason)
 select v.agent_id, v.machine_ip::inet, v.assigned_at, v.ended_at, v.reason
 from (values
-  ('b0000000-0000-0000-0000-000000000001'::uuid, '10.0.0.11', now() - interval '3 days', null::timestamptz, 'enrollment'),
-  ('b0000000-0000-0000-0000-000000000002'::uuid, '10.0.0.21', now() - interval '3 days', now() - interval '2 days', 'enrollment'),
-  ('b0000000-0000-0000-0000-000000000002'::uuid, '10.0.0.22', now() - interval '2 days', null::timestamptz, 'ip_change')
+  ('b0000000-0000-4000-8000-000000000001'::uuid, '10.0.0.11', now() - interval '3 days', null::timestamptz, 'enrollment'),
+  ('b0000000-0000-4000-8000-000000000002'::uuid, '10.0.0.21', now() - interval '3 days', now() - interval '2 days', 'enrollment'),
+  ('b0000000-0000-4000-8000-000000000002'::uuid, '10.0.0.22', now() - interval '2 days', null::timestamptz, 'ip_change')
 ) as v (agent_id, machine_ip, assigned_at, ended_at, reason)
 where not exists (
   select 1 from app.agent_ip_history h
@@ -47,12 +52,12 @@ where not exists (
 );
 
 insert into app.enrollment_tokens (id, token_hash, created_by, created_at, expires_at, used_at, used_by_agent_id, label) values
-  ('c0000000-0000-0000-0000-000000000001', 'seed-dummy-token-hash-valid',   'a0000000-0000-0000-0000-000000000001',
+  ('c0000000-0000-4000-8000-000000000001', 'seed-dummy-token-hash-valid',   'a0000000-0000-4000-8000-000000000001',
      now() - interval '1 hour', now() + interval '23 hours', null, null, 'unused, still valid'),
-  ('c0000000-0000-0000-0000-000000000002', 'seed-dummy-token-hash-used',    'a0000000-0000-0000-0000-000000000001',
+  ('c0000000-0000-4000-8000-000000000002', 'seed-dummy-token-hash-used',    'a0000000-0000-4000-8000-000000000001',
      now() - interval '3 days', now() - interval '2 days', now() - interval '3 days' + interval '5 minutes',
-     'b0000000-0000-0000-0000-000000000001', 'already used'),
-  ('c0000000-0000-0000-0000-000000000003', 'seed-dummy-token-hash-expired', 'a0000000-0000-0000-0000-000000000001',
+     'b0000000-0000-4000-8000-000000000001', 'already used'),
+  ('c0000000-0000-4000-8000-000000000003', 'seed-dummy-token-hash-expired', 'a0000000-0000-4000-8000-000000000001',
      now() - interval '2 days', now() - interval '1 day', null, null, 'expired, never used')
 on conflict (id) do nothing;
 
@@ -82,7 +87,7 @@ values
 on conflict (machine_ip, sampled_at, kind, device) do nothing;
 
 insert into app.ingest_batches (batch_id, agent_id, machine_ip, first_sample_at, last_sample_at, sample_count, process_snapshot_count)
-values ('d0000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001', '10.0.0.11',
+values ('d0000000-0000-4000-8000-000000000001', 'b0000000-0000-4000-8000-000000000001', '10.0.0.11',
         now() - interval '58 seconds', now(), 30, 0)
 on conflict (batch_id) do nothing;
 
@@ -126,7 +131,7 @@ insert into app.alerts (id, machine_ip, rule_key, severity, status, opened_at, a
 overriding system value
 values
   (1, '10.0.0.12', 'cpu_high',  'critical',     'acknowledged', now() - interval '20 minutes', now() - interval '10 minutes',
-      'a0000000-0000-0000-0000-000000000001', null, null,
+      'a0000000-0000-4000-8000-000000000001', null, null,
       '{"metric": "cpu_pct", "avg_5m": 96.4, "threshold": 95}'),
   (2, '10.0.0.11', 'disk_high', 'warning',      'cleared',      now() - interval '2 days', null, null,
       now() - interval '1 day', now() - interval '1 day' + interval '15 minutes',
@@ -144,13 +149,13 @@ where not exists (select 1 from app.recommendations where alert_id = 1);
 
 -- SMD-18 (E2-9): fictional audit events matching the seeded agents and machines. Written through the
 -- same function the API uses. Skipped when the log already has rows, because the log is append-only.
-select app.write_audit_event('user',   'token.issued',       p_actor_user_id  => 'a0000000-0000-0000-0000-000000000001',
+select app.write_audit_event('user',   'token.issued',       p_actor_user_id  => 'a0000000-0000-4000-8000-000000000001',
                              p_request_id => 'seed-req-1', p_details => '{"label": "unused, still valid"}')
 where not exists (select 1 from app.audit_log);
-select app.write_audit_event('agent',  'agent.enrolled',     p_actor_agent_id => 'b0000000-0000-0000-0000-000000000001',
+select app.write_audit_event('agent',  'agent.enrolled',     p_actor_agent_id => 'b0000000-0000-4000-8000-000000000001',
                              p_machine_ip => '10.0.0.11', p_request_id => 'seed-req-2')
 where not exists (select 1 from app.audit_log where request_id = 'seed-req-2');
-select app.write_audit_event('agent',  'agent.reassociated', p_actor_agent_id => 'b0000000-0000-0000-0000-000000000002',
+select app.write_audit_event('agent',  'agent.reassociated', p_actor_agent_id => 'b0000000-0000-4000-8000-000000000002',
                              p_machine_ip => '10.0.0.22', p_request_id => 'seed-req-3',
                              p_details => '{"old_ip": "10.0.0.21", "new_ip": "10.0.0.22"}')
 where not exists (select 1 from app.audit_log where request_id = 'seed-req-3');

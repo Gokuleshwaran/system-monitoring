@@ -49,3 +49,4 @@ export type AlertSeverity = (typeof ALERT_SEVERITIES)[number];
 /** An acknowledged alert is still open; only the server clears an alert. */
 export const ALERT_STATUSES = ['open', 'acknowledged', 'cleared'] as const;
 export type AlertStatus = (typeof ALERT_STATUSES)[number];
+export * from './secrets.js';

@@ -9,8 +9,8 @@ import {
 import type { ErrorCode, IpErrorCode } from './index.js';
 
 describe('error catalog (AC3)', () => {
-  it('lists 40 codes: 31 general ones and the 9 IP reasons', () => {
-    expect(ERROR_CODES).toHaveLength(40);
+  it('lists 42 codes: 33 general ones and the 9 IP reasons', () => {
+    expect(ERROR_CODES).toHaveLength(42);
     expect(IP_ERROR_CODES).toHaveLength(9);
   });
 
@@ -26,13 +26,13 @@ describe('error catalog (AC3)', () => {
     }
   });
 
-  it('marks 429, 500 and 503 retryable and 400, 401, 403, 404, 410, 413 and 415 not', () => {
+  it('marks 429, 500 and 503 retryable and 400, 401, 403, 404, 405, 410, 413 and 415 not', () => {
     for (const code of ERROR_CODES) {
       const { status, retryable } = ERROR_CATALOG[code];
       if (status === 429 || status === 500 || status === 503) {
         expect(retryable, code).toBe(true);
       }
-      if ([400, 401, 403, 404, 410, 413, 415].includes(status)) {
+      if ([400, 401, 403, 404, 405, 410, 413, 415].includes(status)) {
         expect(retryable, code).toBe(false);
       }
     }
