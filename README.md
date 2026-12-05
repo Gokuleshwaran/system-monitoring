@@ -2,7 +2,7 @@
 
 [![ci](https://github.com/Gokuleshwaran/system-monitoring/actions/workflows/ci.yml/badge.svg)](https://github.com/Gokuleshwaran/system-monitoring/actions/workflows/ci.yml)
 
-See CLAUDE.md and .claude/OPEN_DECISIONS.md. For the Git workflow, branch and commit naming, and review rules, see [CONTRIBUTING.md](CONTRIBUTING.md). For the Supabase environments and database migration workflow, see [docs/database/migrations.md](docs/database/migrations.md); the API contract design is in [docs/api/contracts.md](docs/api/contracts.md) and its change policy in [docs/api/versioning-policy.md](docs/api/versioning-policy.md). The shared packages in `packages/` are built to `dist` by `pnpm build` (`pnpm dev` in the web app builds them first); TypeScript and the tests use their source directly; the draft schema design is in [docs/database/erd.md](docs/database/erd.md).
+**New here, or picking the work up? Start with [docs/HANDOFF.md](docs/HANDOFF.md)** (what exists, how to set up, where to start). See CLAUDE.md and .claude/OPEN_DECISIONS.md. For the Git workflow, branch and commit naming, and review rules, see [CONTRIBUTING.md](CONTRIBUTING.md). For the Supabase environments and database migration workflow, see [docs/database/migrations.md](docs/database/migrations.md); the API contract design is in [docs/api/contracts.md](docs/api/contracts.md) and its change policy in [docs/api/versioning-policy.md](docs/api/versioning-policy.md). The shared packages in `packages/` are built to `dist` by `pnpm build` (`pnpm dev` in the web app builds them first); TypeScript and the tests use their source directly; the draft schema design is in [docs/database/erd.md](docs/database/erd.md).
 
 ## Tooling (TypeScript, lint, format)
 
