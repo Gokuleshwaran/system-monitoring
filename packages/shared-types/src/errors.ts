@@ -175,6 +175,20 @@ export const ERROR_CATALOG = {
     title: 'Machine not found',
     detail: 'No machine is registered for that IP address.',
   },
+  route_not_found: {
+    status: 404,
+    retryable: false,
+    title: 'Not found',
+    detail: 'No such endpoint.',
+    fixedDetail: true,
+  },
+  method_not_allowed: {
+    status: 405,
+    retryable: false,
+    title: 'Method not allowed',
+    detail: 'That endpoint does not support this method.',
+    fixedDetail: true,
+  },
   alert_not_found: {
     status: 404,
     retryable: false,

@@ -54,4 +54,36 @@ describe('api loadEnv', () => {
     ).toThrowError('exit:1');
     expect(h.reported.join('\n')).not.toContain(secret);
   });
+
+  it('parses WEB_ORIGINS into exact origins and defaults to none', () => {
+    expect(loadEnv(valid).WEB_ORIGINS).toEqual([]);
+    expect(
+      loadEnv({
+        ...valid,
+        WEB_ORIGINS: 'https://dash.example.com, http://localhost:3000',
+      }).WEB_ORIGINS,
+    ).toEqual(['https://dash.example.com', 'http://localhost:3000']);
+  });
+
+  it.each([
+    '*',
+    'https://dash.example.com/',
+    'https://dash.example.com/path',
+    'dash.example.com',
+    'null',
+  ])('refuses the WEB_ORIGINS value %j', (value) => {
+    const h = hooks();
+    expect(() => loadEnv({ ...valid, WEB_ORIGINS: value }, h)).toThrowError(
+      'exit:1',
+    );
+    expect(h.reported[0]).toContain('WEB_ORIGINS');
+  });
+
+  it('validates LOG_LEVEL', () => {
+    expect(loadEnv({ ...valid, LOG_LEVEL: 'debug' }).LOG_LEVEL).toBe('debug');
+    const h = hooks();
+    expect(() => loadEnv({ ...valid, LOG_LEVEL: 'loud' }, h)).toThrowError(
+      'exit:1',
+    );
+  });
 });

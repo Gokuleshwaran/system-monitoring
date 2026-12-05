@@ -39,6 +39,8 @@ Each app validates its environment with Zod at startup (`src/config/env.ts`). An
 | ------------ | --------------------------- | -------- | ----------------------- | -------------------------------------------------------------- |
 | `apps/api`   | `NODE_ENV`                  | no       | `development`           | `development`, `test` or `production`.                         |
 | `apps/api`   | `API_PORT`                  | no       | `4000`                  | Integer 1-65535.                                               |
+| `apps/api`   | `LOG_LEVEL`                 | no       | `info`                  | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent`.  |
+| `apps/api`   | `WEB_ORIGINS`               | no       | none                    | Exact browser origins for CORS, comma separated, no wildcard.  |
 | `apps/api`   | `SUPABASE_URL`              | yes      |                         | Valid URL.                                                     |
 | `apps/api`   | `SUPABASE_SERVICE_ROLE_KEY` | yes      |                         | **Secret. Read by `apps/api` only**; ESLint blocks other apps. |
 | `apps/web`   | `NEXT_PUBLIC_API_BASE_URL`  | no       | `http://localhost:4000` | Public (inlined into the browser bundle). Validated at build.  |
