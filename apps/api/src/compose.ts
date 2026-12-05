@@ -18,6 +18,7 @@ import { healthRoutes } from './routes/health.js';
 import { heartbeatRoutes } from './routes/heartbeat.js';
 import { latestMetricsRoutes } from './routes/latest-metrics.js';
 import { machineRoutes } from './routes/machines.js';
+import { metricsHistoryRoutes } from './routes/metrics-history.js';
 import { metricsRoutes } from './routes/metrics.js';
 import { meRoutes } from './routes/me.js';
 import { processViewRoutes } from './routes/process-views.js';
@@ -50,6 +51,7 @@ export function compose(deps: {
       ...heartbeatRoutes({ agents: repositories.agents }),
       ...metricsRoutes({ metrics: repositories.metrics }),
       ...alertRoutes({ alerts: repositories.alerts }),
+      ...metricsHistoryRoutes({ history: repositories.metricsHistory }),
       ...latestMetricsRoutes({ latest: repositories.latestMetrics }),
       ...processRoutes({ processes: repositories.processes }),
       ...processViewRoutes({ processes: repositories.processReads }),
