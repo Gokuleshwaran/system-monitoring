@@ -6,15 +6,19 @@
   "dependencies": {
     "@smd/api-contracts": "workspace:*",
     "@smd/validation": "workspace:*",
+    "@supabase/supabase-js": "^2.120.0",
     "next": "^16.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "swr": "^2.5.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
+    "@testing-library/react": "^16.3.3",
     "@types/react": "^19.3.3",
-    "@types/react-dom": "^19.3.0"
+    "@types/react-dom": "^19.3.0",
+    "jsdom": "^31.0.1"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",

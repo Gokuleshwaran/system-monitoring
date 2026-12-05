@@ -34,4 +34,29 @@ describe('web loadEnv', () => {
       true,
     );
   });
+
+  it('treats the Supabase settings as optional and an empty value as not set', () => {
+    const env = loadEnv({
+      NEXT_PUBLIC_SUPABASE_URL: '',
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: '',
+    });
+    expect(env.NEXT_PUBLIC_SUPABASE_URL).toBeUndefined();
+    expect(env.NEXT_PUBLIC_SUPABASE_ANON_KEY).toBeUndefined();
+  });
+
+  it('accepts the Supabase URL and anon key together', () => {
+    const env = loadEnv({
+      NEXT_PUBLIC_SUPABASE_URL: 'https://abcdefgh.supabase.co',
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: 'a'.repeat(40),
+    });
+    expect(env.NEXT_PUBLIC_SUPABASE_URL).toBe('https://abcdefgh.supabase.co');
+  });
+
+  it('exits non-zero when only one of the two Supabase settings is set', () => {
+    const h = hooks();
+    expect(() =>
+      loadEnv({ NEXT_PUBLIC_SUPABASE_URL: 'https://abcdefgh.supabase.co' }, h),
+    ).toThrowError('exit:1');
+    expect(h.reported[0]).toContain('NEXT_PUBLIC_SUPABASE_URL');
+  });
 });
