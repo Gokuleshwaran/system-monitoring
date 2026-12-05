@@ -151,6 +151,8 @@ export function createReliabilityRuntime(
       maxBytes: config.get().queue.max_bytes,
       maxAgeHours: config.get().queue.max_age_hours,
     }),
+    // The age limit must follow the same injected clock as the rest of the runtime.
+    ...(deps.now ? { now: () => deps.now!().getTime() } : {}),
   });
   const jump = new ClockJumpDetector(
     logger,
