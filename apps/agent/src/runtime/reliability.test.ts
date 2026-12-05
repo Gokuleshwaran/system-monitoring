@@ -194,6 +194,35 @@ describe('collection continues across a restart during an outage (decision P)', 
   }, 15_000);
 });
 
+describe('the queue age limit follows the injected clock', () => {
+  it('keeps a sample 23 hours old and drops one 25 hours old, whatever the real date is', async () => {
+    // A first run stores the verified IP; the second starts offline so nothing is delivered.
+    const first = runtime();
+    first.start();
+    await until(() => first.identity.verifiedIp !== null);
+    await first.stop();
+    started.length = 0;
+    api.default = { kind: 'drop' };
+    const rt = runtime();
+    const at = (hoursOld: number): Assembled => ({
+      kind: 'fast',
+      sample: {
+        sample_time: iso(SERVER_NOW.getTime() - hoursOld * 3_600_000),
+        cpu_pct: 5,
+        mem_used_bytes: 10,
+      } as never,
+    });
+    expect(rt.sink(at(25))).toBe('queued');
+    expect(rt.sink(at(23))).toBe('queued');
+    rt.start();
+    await until(() => rt.status().queue.droppedSamplesTotal > 0);
+    expect(rt.status().queue.droppedSamplesTotal).toBe(1);
+    expect(
+      rt.status().queue.pendingSamples + rt.status().queue.batchCount,
+    ).toBeGreaterThan(0);
+  });
+});
+
 describe('a graceful stop (AC1, AC2)', () => {
   /** A transport whose requests answer after `delayMs`, or never, but always end when aborted. */
   function slowPoster(
