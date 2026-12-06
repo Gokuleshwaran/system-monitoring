@@ -10,10 +10,10 @@
 //
 // Settings (environment): SIM_BASE_URL, SIM_JWT_SECRET, SIM_SUPABASE_URL, SIM_ADMIN_USER_ID, SIM_CA_FILE (optional).
 // Options: --agents --seconds --seed --enroll-per-second --duplicate-rate --reorder-rate --bad-batch-rate
-// --outage-agent-share --outage-start-seconds --outage-seconds --tolerate-transient --revoke-at-end --report <file>
+// --state-file --outage-agent-share --outage-start-seconds --outage-seconds --tolerate-transient --revoke-at-end --report <file>
 // "sent" in the report counts samples generated; a sample is accepted only when the server acknowledged its batch.
 import { randomUUID } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import { performance } from 'node:perf_hooks';
@@ -112,6 +112,16 @@ function parse(schema, value, what) {
   return result.data;
 }
 
+/** Calls until the answer is not a throttle (429): waits a minute, like an operator would, up to five times. */
+async function withThrottleRetry(attempt, record) {
+  for (let i = 0; ; i += 1) {
+    const res = await attempt();
+    record?.(res);
+    if (res.status !== 429 || i >= 5) return res;
+    await sleep(60_000);
+  }
+}
+
 export async function simulate(settings, log = () => {}) {
   const call = makeClient(settings);
   const counters = createCounters();
@@ -128,14 +138,37 @@ export async function simulate(settings, log = () => {}) {
     authorization: `Bearer ${mintToken({ secret: settings.jwtSecret, supabaseUrl: settings.supabaseUrl, userId: settings.adminUserId })}`,
   });
 
-  // 1. Enrollment, paced.
+  // 1. Enrollment, paced under the API's per-source throttle. Agents saved in a state file by an earlier run are reused
+  // (their credentials are test credentials of the test stack; the file is private to the user); a database reset
+  // makes them invalid, so delete the file after a reset.
+  const saved = new Map();
+  if (settings.stateFile && existsSync(settings.stateFile)) {
+    for (const entry of JSON.parse(readFileSync(settings.stateFile, 'utf8')))
+      saved.set(entry.ip, entry);
+  }
   const agents = [];
   for (const machine of machines) {
+    const previous = saved.get(machine.ip);
+    if (previous) {
+      agents.push({
+        machine,
+        agentId: previous.agentId,
+        credential: previous.credential,
+        configVersion: previous.configVersion,
+      });
+      continue;
+    }
     const cidr = machine.ip.split('.').slice(0, 3).join('.') + '.0/24';
-    const issued = await call('POST', '/api/v1/admin/enrollment-tokens', {
-      headers: admin(),
-      body: { expires_in_hours: 1, label: machine.hostname, bound_cidr: cidr },
-    });
+    const issued = await withThrottleRetry(() =>
+      call('POST', '/api/v1/admin/enrollment-tokens', {
+        headers: admin(),
+        body: {
+          expires_in_hours: 1,
+          label: machine.hostname,
+          bound_cidr: cidr,
+        },
+      }),
+    );
     const token = issued.json?.token;
     if (issued.status !== 201 || typeof token !== 'string') {
       throw new Error(
@@ -147,12 +180,16 @@ export async function simulate(settings, log = () => {}) {
       { enrollment_token: token, ...data.enrollFields(machine) },
       'enroll body',
     );
-    const enrolled = await call('POST', '/api/v1/agent/enroll', { body });
-    recordResult(counters, 'enroll', {
-      status: enrolled.status,
-      ms: enrolled.ms,
-      error: enrolled.error,
-    });
+    const enrolled = await withThrottleRetry(
+      () => call('POST', '/api/v1/agent/enroll', { body }),
+      (res) =>
+        recordResult(counters, 'enroll', {
+          status: res.status,
+          ms: res.ms,
+          error: res.error,
+          transient: res.status === 429,
+        }),
+    );
     if (enrolled.status !== 201)
       throw new Error(
         `${machine.hostname} did not enroll: status ${enrolled.status} ${enrolled.error ?? ''}`,
@@ -163,6 +200,20 @@ export async function simulate(settings, log = () => {}) {
       credential: enrolled.json.credential,
       configVersion: enrolled.json.config_version,
     });
+    if (settings.stateFile) {
+      writeFileSync(
+        settings.stateFile,
+        JSON.stringify(
+          agents.map((a) => ({
+            ip: a.machine.ip,
+            agentId: a.agentId,
+            credential: a.credential,
+            configVersion: a.configVersion,
+          })),
+        ),
+        { mode: 0o600 },
+      );
+    }
     await sleep(1000 / settings.enrollPerSecond);
   }
   log(`${agents.length} agents enrolled`);
