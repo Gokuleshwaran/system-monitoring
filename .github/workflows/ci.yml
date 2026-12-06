@@ -583,6 +583,23 @@ jobs:
           cd ../..
           pnpm exec supabase stop --no-backup || true
 
+  # Documentation checks (decision Y): relative links resolve, the generated API reference is current, every table is in
+  # the data dictionary, nothing secret-looking or real-looking is in the documentation.
+  docs:
+    name: docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:packages
+      - run: pnpm check:docs
+
   audit:
     name: audit
     runs-on: ubuntu-latest

@@ -25,6 +25,6 @@ Jira key: SMD-
 - [ ] Implementation completed
 - [ ] Relevant tests passed
 - [ ] Code reviewed and merged (squash merge, title `SMD-<number>: summary`)
-- [ ] Documentation updated where required
+- [ ] Documentation updated where required (same pull request; `docs/style.md`; run `pnpm check:docs`)
 - [ ] Acceptance Criteria verified
 - [ ] No secrets, `.env` files or tokens committed
