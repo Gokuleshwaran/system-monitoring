@@ -40,3 +40,7 @@ Do not claim checks passed unless they were actually run. Do not deploy or modif
 ## Release and operations
 
 Approved: Docker Compose on a single VM/host (provider chosen later), GHCR registry, GitHub Actions with tagged releases, Supabase dev + prod projects, secrets in GitHub Environments and host env/Docker secrets, Supabase CLI migrations as a gated step, rollback = previous image tag + forward-fix migrations. Load target to validate: 100 agents at default intervals. Backups, logging/monitoring and disaster recovery details are defined in the operations stories.
+
+## Test strategy (decision X)
+
+Read `docs/testing/strategy.md` before testing work: levels per epic, the 80% gate for critical modules only, the load and soak environment (local, never production), the Node simulator (no k6), severity S1 to S4, the Bug linking rule and the release exit criteria. Tests are written with the code and executed in the consolidated phase; a case that was not run is reported as not run.
