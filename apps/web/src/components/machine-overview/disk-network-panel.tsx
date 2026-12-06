@@ -6,6 +6,7 @@ import type { LatestMetrics } from '@smd/api-contracts';
 import { LevelMeter } from '../metric-charts/level-meter';
 import { formatBytes, formatPct, formatRate } from './format';
 import styles from './machine-overview.module.css';
+import { ScrollRegion } from '../states';
 
 type Volume = LatestMetrics['disk']['volumes'][number];
 
@@ -100,25 +101,29 @@ export function NetworkContent({
         ]}
       />
       {network.interfaces.length > 0 ? (
-        <table className={styles.table}>
-          <caption className={styles.hidden}>Throughput per interface</caption>
-          <thead>
-            <tr>
-              <th scope="col">Interface</th>
-              <th scope="col">Receive</th>
-              <th scope="col">Send</th>
-            </tr>
-          </thead>
-          <tbody>
-            {network.interfaces.map((nic) => (
-              <tr key={nic.device}>
-                <th scope="row">{nic.device}</th>
-                <td>{formatRate(nic.rx_bps)}</td>
-                <td>{formatRate(nic.tx_bps)}</td>
+        <ScrollRegion label="Throughput per interface">
+          <table className={styles.table}>
+            <caption className={styles.hidden}>
+              Throughput per interface
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Interface</th>
+                <th scope="col">Receive</th>
+                <th scope="col">Send</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {network.interfaces.map((nic) => (
+                <tr key={nic.device}>
+                  <th scope="row">{nic.device}</th>
+                  <td>{formatRate(nic.rx_bps)}</td>
+                  <td>{formatRate(nic.tx_bps)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ScrollRegion>
       ) : null}
     </>
   );

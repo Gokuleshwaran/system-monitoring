@@ -18,6 +18,7 @@ import { TrendChart } from '../metric-charts/trend-chart';
 import styles from './machine-history.module.css';
 import { HISTORY_RANGES, parseRange, RANGE_LABEL } from './ranges';
 import type { HistoryRange } from './ranges';
+import { ErrorPanel, Skeleton } from '../states';
 
 interface ChartSpec {
   readonly title: string;
@@ -110,18 +111,14 @@ export function MachineHistory() {
       </div>
 
       {error ? (
-        <div role="alert" className={styles.problem}>
-          <p>
-            Could not load the history: {error.message}
-            {error.requestId ? ` (request id ${error.requestId})` : ''}
-          </p>
-          <button type="button" onClick={() => void mutate()}>
-            Try again
-          </button>
-        </div>
+        <ErrorPanel
+          title="Could not load the history"
+          error={error}
+          onRetry={() => void mutate()}
+        />
       ) : null}
 
-      {isLoading ? <p role="status">Loading the history…</p> : null}
+      {isLoading ? <Skeleton label="Loading the history" /> : null}
 
       {data ? (
         <>

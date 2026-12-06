@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useAuth, useCurrentMe } from '../../lib/auth';
 import { MachineSelector } from '../machine-selector/machine-selector';
+import { OfflineBanner } from '../states';
 import styles from './app-shell.module.css';
 import { LastUpdatedIndicator, LastUpdatedProvider } from './last-updated';
 import { machineIpFromPath } from './machine-path';
@@ -105,6 +106,9 @@ export function AppShell({
             </button>
           </details>
         </header>
+        <div className={styles.banner}>
+          <OfflineBanner />
+        </div>
         <nav
           id="primary-nav"
           aria-label="Primary"
