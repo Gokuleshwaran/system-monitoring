@@ -26,6 +26,10 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(search),
 }));
 
+vi.mock('../../lib/auth', () => ({
+  useCurrentMe: () => ({ user_id: 'u', role: 'viewer', display_name: 'T' }),
+}));
+
 beforeEach(() => {
   search = '';
   pathname = '/machines/192.0.2.10/history';
