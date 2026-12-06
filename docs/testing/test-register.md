@@ -144,6 +144,18 @@ Known gaps (E11-5, E11-6): nothing has run on the real stack or a real host; dat
 | E12-DG-002 | SMD-171                   | Fresh-reader walkthrough of the whole documentation set | A reader who did not write it follows the set from `docs/README.md`                          | No missing step, no wrong term      |        | Not run |         |
 
 Known gaps (E12-13 to E12-18): no guide has been followed by a second person; the dashboard guide predates the finished E8 interface; first-administrator creation is SQL only.
+## E11-4, E11-9 to E11-12 (SMD-144, SMD-149 to SMD-152)
+
+| ID         | Story   | File                                         | Scenario                                                                                                             | Expected                                        | Actual | Status  | Defects |
+| ---------- | ------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ------ | ------- | ------- |
+| E11-VS-001 | SMD-144 | `docs/testing/hardware-matrix.md` section 2  | Per-host vertical slice: install, diagnostics, accuracy, enroll, 1 h run, alert, offline, reboot, upgrade, uninstall | Every step passes on each host                  |        | Not run |         |
+| E11-SE-001 | SMD-149 | `docs/testing/security-testing.md` section 2 | The 18-line system security review                                                                                   | Evidence for every line                         |        | Not run |         |
+| E11-SE-002 | SMD-149 | `docs/testing/security-testing.md` section 3 | Attack suite on the full stack, ZAP baseline on web and API, dependency and image scans                              | No open S1 or S2                                |        | Not run |         |
+| E11-HW-001 | SMD-150 | `docs/testing/hardware-matrix.md` section 3  | The matrix of decision X                                                                                             | Every available target run; others not verified |        | Not run |         |
+| E11-BA-001 | SMD-151 | `docs/testing/browser-accessibility.md`      | Browsers, sizes, keyboard, screen reader, contrast, responsive, error states (after E8)                              | Checklist passes per page                       |        | Not run |         |
+| E11-AT-001 | SMD-152 | `docs/testing/acceptance.md`                 | The release 1 acceptance checklist and the owner's sign-off                                                          | Every line with a result and evidence           |        | Not run |         |
+
+Known gaps: all of these are run books and checklists; none has been run. E11-11 waits for E8.
 
 ## E12-8 to E12-12 (SMD-161 to SMD-165)
 
