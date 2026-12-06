@@ -9,6 +9,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useAuth, useCurrentMe } from '../../lib/auth';
+import { MachineSelector } from '../machine-selector/machine-selector';
 import styles from './app-shell.module.css';
 import { LastUpdatedIndicator, LastUpdatedProvider } from './last-updated';
 import { machineIpFromPath } from './machine-path';
@@ -92,6 +93,7 @@ export function AppShell({
               </>
             )}
           </p>
+          <MachineSelector />
           <div className={styles.spacer} />
           <LastUpdatedIndicator />
           <details className={styles.userMenu}>

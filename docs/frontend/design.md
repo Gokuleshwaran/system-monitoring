@@ -92,6 +92,8 @@ The `[ip]` segment is always the percent-encoded canonical IP (`encodeIpForPath`
 
 The URL is the single source of truth for the selected machine. A selector in the header lists machines (D1, search by IP or hostname); choosing one navigates to the same sub-page for the new IP (`/machines/<new>/history` stays on history). There is no hidden or stored selection, so links and reloads always show the same machine.
 
+**Implemented in SMD-98:** `components/machine-scope` (wraps `/machines/[ip]`: invalid-address, IPv6-unsupported and not-found pages, a notice for replaced, revoked or stale records, and `useSelectedMachine()`), `components/machine-selector` (top bar, loads D1 only while open) and `machinePathFor` / `parseMachineSegment` in `components/app-shell/machine-path.ts`. **Query key convention:** every machine request goes through `useApi`, whose cache key holds the contract id and the `{ ip }` path parameter, so a page never shows another machine's data; the scope subtree is also re-mounted when the IP changes.
+
 ### D8. Roles in the UI
 
 `GET /api/v1/me` gives the role. The admin navigation group, settings, acknowledge buttons, token and agent actions render only for `admin`; a viewer who opens an admin URL sees a clear "admin only" page. The API still answers 403, and tests assert both sides.
