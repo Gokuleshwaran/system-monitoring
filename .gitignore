@@ -10,3 +10,11 @@ coverage/
 playwright-report/
 test-results/
 next-env.d.ts
+
+# Compose stack: secrets and certificates are supplied on the host, never committed (E10-9, E10-10)
+infrastructure/compose/secrets/*
+!infrastructure/compose/secrets/README.md
+infrastructure/compose/certs/*
+!infrastructure/compose/certs/README.md
+infrastructure/compose/state/*
+!infrastructure/compose/state/README.md

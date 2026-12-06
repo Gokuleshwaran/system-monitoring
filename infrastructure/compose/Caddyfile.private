@@ -1,0 +1,43 @@
+# Private mode (E10-9): a LAN or a closed network with no public certificates. The same routing as Caddyfile.public.
+# Choose ONE certificate source below.
+#
+#   A. `tls internal`  Caddy makes its own certificate authority and signs the site certificate. Agents must trust
+#                      that authority: copy its root certificate out of the proxy volume
+#                         docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt ./caddy-root.crt
+#                      and give each agent AGENT_CA_FILE=<that file>. Browsers must trust it too.
+#   B. `tls /certs/server.crt /certs/server.key`   certificate files you provide (for example from your own CA),
+#                      mounted read-only from ./certs. Agents trust your CA through AGENT_CA_FILE.
+{
+	admin off
+	# No public certificate authority can be reached from a private network.
+	auto_https disable_redirects
+}
+
+{$SMD_DOMAIN} {
+	tls internal
+	# tls /certs/server.crt /certs/server.key
+
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+
+	request_body {
+		max_size 10MB
+	}
+
+	handle /api/* {
+		reverse_proxy api:4000
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}
+
+# Plain HTTP only redirects to HTTPS.
+http://{$SMD_DOMAIN} {
+	redir https://{host}{uri} permanent
+}
