@@ -39,7 +39,7 @@ const cpu = (busy: number, idle: number) =>
   ok({ user: busy, system: 0, idle, total: busy + idle });
 const memory = ok({ totalBytes: 1000, availableBytes: 400 });
 const gpu = ok({
-  vendor: 'nvidia',
+  vendor: 'NVIDIA',
   driverVersion: '555.10',
   devices: [
     { device: 'GPU 0 Example', utilPct: 40, memUsedBytes: 10, tempC: 50 },

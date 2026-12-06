@@ -26,7 +26,7 @@ export function createNvidiaCollector(
         state.readings.find((reading) => reading.driverVersion !== null)
           ?.driverVersion ?? null;
       return ok({
-        vendor: 'nvidia',
+        vendor: 'NVIDIA',
         driverVersion,
         devices: state.readings.map((reading) => reading.device),
       });
