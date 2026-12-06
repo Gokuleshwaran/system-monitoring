@@ -15,8 +15,6 @@ export interface HostViewCheckDeps {
   readonly stat: (
     path: string,
   ) => Promise<{ dev: number; isDirectory: boolean }>;
-  /** `os.hostname()` of this process. */
-  readonly hostname: () => string;
   readonly pid: number;
 }
 
@@ -37,6 +35,16 @@ export interface HostViewReport {
   readonly problems: string[];
   /** Things that work but limit what is reported. */
   readonly warnings: string[];
+}
+
+/** Interface names of a `/proc/net/dev` text, sorted. */
+function interfaceNames(text: string): string[] {
+  return text
+    .split('\n')
+    .slice(2)
+    .map((line) => line.split(':')[0]?.trim() ?? '')
+    .filter((name) => name !== '')
+    .sort();
 }
 
 /** A PID this small inside a PID namespace of its own is a container's: a host procfs shows a host PID. */
@@ -72,20 +80,25 @@ export async function checkHostView(
     );
   }
 
-  // 2. The host network namespace: with it Docker gives the container the host's name; a bridge network gives the
-  // container id, and the agent would register the bridge address instead of the host's IP (identity rule).
+  // 2. The host network namespace. The host name cannot tell: /proc/sys/kernel/hostname is per UTS namespace, so the
+  // host procfs shows the reader's own name. The interfaces can: /proc/<pid>/net is the network namespace of that
+  // process, so compare this process's interfaces with those of host PID 1. On a bridge network the host has more
+  // (its bridge at least) and the agent would register the bridge address instead of the host's IP (identity rule).
   try {
-    const hostName = (
-      await deps.readText(`${view.procRoot}/sys/kernel/hostname`)
-    ).trim();
-    if (hostName !== '' && hostName !== deps.hostname()) {
+    const own = interfaceNames(
+      await deps.readText(`${view.procRoot}/self/net/dev`),
+    );
+    const host = interfaceNames(
+      await deps.readText(`${view.procRoot}/1/net/dev`),
+    );
+    if (own.join(',') !== host.join(',')) {
       problems.push(
-        `the container is not on the host network namespace (its host name ${deps.hostname()} differs from the host's ${hostName}): run it with network_mode: host so the real IP is registered`,
+        `the container is not on the host network namespace (it sees the interfaces ${own.join(', ')}, the host has ${host.join(', ')}): run it with network_mode: host so the real IP is registered`,
       );
     }
   } catch {
     problems.push(
-      `the host name cannot be read from ${view.procRoot}/sys/kernel/hostname`,
+      `the network interfaces of the host cannot be read from ${view.procRoot}/1/net/dev: the host's /proc must be mounted read-only there`,
     );
   }
 

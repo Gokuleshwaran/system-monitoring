@@ -7,13 +7,18 @@ import {
   type HostViewCheckDeps,
 } from './host-view-check.js';
 
+const HEAD = 'Inter-|   Receive\n face |bytes\n';
+const NET_HOST = `${HEAD}    lo: 1 2\n  eth0: 3 4\n`;
+const NET_BRIDGE = `${HEAD}    lo: 1 2\n  eth0: 3 4\ndocker0: 5 6\n`;
+
 /** A correctly configured Docker agent: host network (same name), host procfs, a mounted host path. */
 function deps(
   over: Partial<HostViewCheckDeps> = {},
   files: Record<string, string> = {},
 ): HostViewCheckDeps {
   const texts: Record<string, string> = {
-    '/host/proc/sys/kernel/hostname': 'build-host\n',
+    '/host/proc/self/net/dev': NET_HOST,
+    '/host/proc/1/net/dev': NET_HOST,
     ...files,
   };
   return {
@@ -35,7 +40,6 @@ function deps(
           : Promise.reject(
               Object.assign(new Error('gone'), { code: 'ENOENT' }),
             ),
-    hostname: () => 'build-host',
     pid: 1,
     ...over,
   };
@@ -118,31 +122,25 @@ describe('checkHostView', () => {
     );
     expect(report.problems.join('\n')).toContain('cannot be read');
   });
-  it('refuses a container that is not on the host network namespace (its name is the container id)', async () => {
+  it('refuses a container on a bridge network (it sees fewer interfaces than the host)', async () => {
     const report = await checkHostView(
       good,
-      deps({ hostname: () => '4f1c2a9b7e0d' }),
+      deps({}, { '/host/proc/1/net/dev': NET_BRIDGE }),
     );
     const text = report.problems.join('\n');
     expect(text).toContain('not on the host network namespace');
     expect(text).toContain('network_mode: host');
   });
-  it('refuses when the host name cannot be read from the host procfs', async () => {
-    const report = await checkHostView(
-      good,
-      deps({}, { '/host/proc/sys/kernel/hostname': '' }),
-    );
-    // An empty name gives nothing to compare; the read itself works, so it is not a problem on its own.
-    expect(report.problems).toEqual([]);
-    const missing = deps();
+  it('refuses when the host interfaces cannot be read', async () => {
+    const base = deps();
     const failing = {
-      ...missing,
+      ...base,
       readText: async () => {
         throw new Error('no');
       },
     };
     expect((await checkHostView(good, failing)).problems.join('\n')).toContain(
-      'host name cannot be read',
+      'interfaces of the host cannot be read',
     );
   });
   it("refuses a disk path that is part of the container's own file system", async () => {
@@ -186,7 +184,6 @@ describe('checkHostView', () => {
       good,
       deps({
         readlink: async () => '1',
-        hostname: () => 'abc',
         stat: async () => ({ dev: 1, isDirectory: true }),
       }),
     );

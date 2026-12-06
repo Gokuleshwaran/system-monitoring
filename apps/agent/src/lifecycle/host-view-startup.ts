@@ -2,7 +2,6 @@
 // agent and for `enroll` (which registers the machine's IP, the identity key), on Linux only.
 import { existsSync } from 'node:fs';
 import { readFile, readlink, stat } from 'node:fs/promises';
-import { hostname } from 'node:os';
 import {
   hostViewFromEnv,
   HostViewError,
@@ -24,7 +23,6 @@ export function realHostViewDeps(env: NodeJS.ProcessEnv): HostViewCheckDeps {
       const info = await stat(path);
       return { dev: info.dev, isDirectory: info.isDirectory() };
     },
-    hostname,
     pid: process.pid,
   };
 }

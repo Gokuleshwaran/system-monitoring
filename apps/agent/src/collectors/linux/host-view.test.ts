@@ -135,7 +135,7 @@ describe('explicit volumes', () => {
     );
     const result = await collector.collect();
     expect(result).toMatchObject({
-      kind: 'ok',
+      status: 'ok',
       value: [
         {
           device: '/',
@@ -156,18 +156,18 @@ describe('explicit volumes', () => {
       stat,
     );
     const result = await collector.collect();
-    expect(result).toMatchObject({ kind: 'ok' });
+    expect(result).toMatchObject({ status: 'ok' });
   });
   it('is unavailable (never an empty or zero list) when nothing is configured or readable', async () => {
     expect(
       await createExplicitVolumesCollector([], stat).collect(),
-    ).toMatchObject({ kind: 'unavailable' });
+    ).toMatchObject({ status: 'unavailable' });
     expect(
       await createExplicitVolumesCollector(
         [{ name: '/gone', path: '/host/fs/gone' }],
         stat,
       ).collect(),
-    ).toMatchObject({ kind: 'unavailable' });
+    ).toMatchObject({ status: 'unavailable' });
   });
   it('never reads the container mount table', async () => {
     const collector = createExplicitVolumesCollector(
