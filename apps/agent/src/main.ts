@@ -4,6 +4,7 @@ import { loadEnv, loadLogEnv } from './config/env.js';
 import { resolveInterfaceOverride } from './config/interface-override.js';
 import { buildDiagnostics } from './diagnostics.js';
 import { installShutdownHandlers } from './lifecycle/signals.js';
+import { checkHostViewAtStart } from './lifecycle/host-view-startup.js';
 import { startAgent } from './lifecycle/start.js';
 import { createAgentLogger } from './logging/index.js';
 import { detectPrimaryIp } from './network/primary-ip.js';
@@ -66,6 +67,15 @@ export async function main(
   const { logger, capBytes } = createAgentLogger(loadLogEnv(), {
     fileLogging: command === undefined,
   });
+
+  // A container that would report itself instead of the host must not register or send anything (identity rule).
+  if (
+    process.platform === 'linux' &&
+    (command === undefined || command === 'enroll') &&
+    !(await checkHostViewAtStart(logger))
+  ) {
+    process.exit(1);
+  }
 
   let agent;
   try {

@@ -1,0 +1,23 @@
+<!--
+  The WinSW configuration of the SMD monitoring agent service (E10-3, decision W). install-service.ps1 fills in the
+  @@...@@ values and writes the result next to SmdAgent.exe. Placeholders only: no secret belongs here.
+-->
+<service>
+  <id>SmdAgent</id>
+  <name>SMD monitoring agent</name>
+  <description>Collects this machine's metrics and sends them to the SMD server. Read-only: it never changes the machine.</description>
+  <executable>@@CURRENT@@\runtime\node.exe</executable>
+  <arguments>@@ARGUMENTS@@</arguments>
+  <workingdirectory>@@CURRENT@@\app</workingdirectory>
+@@ENV@@
+  <startmode>Automatic</startmode>
+  <delayedAutoStart>true</delayedAutoStart>
+  <stoptimeout>15 sec</stoptimeout>
+  <priority>BelowNormal</priority>
+  <logpath>@@LOGPATH@@</logpath>
+  <log mode="roll-by-size">
+    <sizeThreshold>5120</sizeThreshold>
+    <keepFiles>5</keepFiles>
+  </log>
+@@RECOVERY@@
+</service>

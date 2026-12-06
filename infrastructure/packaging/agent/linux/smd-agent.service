@@ -1,0 +1,56 @@
+# The SMD monitoring agent as a hardened systemd service (E10-4, decision W). Installed by install-service.sh.
+# Every sandbox line was chosen against what the collectors read; the lines that are NOT set are listed at the end.
+[Unit]
+Description=SMD monitoring agent
+Documentation=https://github.com/Gokuleshwaran/system-monitoring
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=smd-agent
+Group=smd-agent
+# Settings (API_BASE_URL and the like). Placeholders only; no secret belongs in this file.
+EnvironmentFile=/etc/smd-agent/agent.env
+ExecStart=/opt/smd-agent/current/runtime/node /opt/smd-agent/current/app/dist/index.js
+Restart=on-failure
+RestartSec=10
+# The queue and the credential live here, owned by smd-agent, mode 0700. Logs go to the journal (standard error).
+StateDirectory=smd-agent
+StateDirectoryMode=0700
+UMask=0077
+
+# Limits
+MemoryMax=256M
+TasksMax=256
+
+# Sandbox: nothing needs a capability, a home directory, a device (except an NVIDIA GPU, see below) or write access
+# outside the state directory.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+LockPersonality=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+# AF_NETLINK is needed by os.networkInterfaces() (the real IP of the host).
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+# Deliberately NOT set (each would break monitoring):
+#   ProtectProc=invisible / ProcSubset=pid  hide other users' processes and /proc/meminfo
+#   MemoryDenyWriteExecute                  the JavaScript engine needs writable executable memory
+#   PrivateDevices                          nvidia-smi needs /dev/nvidia* (a drop-in can allow only those)
+
+[Install]
+WantedBy=multi-user.target
