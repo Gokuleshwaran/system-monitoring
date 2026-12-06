@@ -312,6 +312,15 @@ importers:
 
   packages/shared-types: {}
 
+  packages/test-data:
+    dependencies:
+      '@smd/api-contracts':
+        specifier: workspace:*
+        version: link:../api-contracts
+      '@smd/shared-types':
+        specifier: workspace:*
+        version: link:../shared-types
+
   packages/validation:
     dependencies:
       '@smd/shared-types':
