@@ -1,14 +1,6 @@
-'use client';
+import { MachineOverview } from '../../../../components/machine-overview/machine-overview';
 
-import { useSelectedMachine } from '../../../../components/machine-scope/machine-scope';
-
-// A placeholder until the machine overview (E8-8, SMD-99) replaces it.
+// The overview of the selected machine (E8-8). The layout above validates the address and loads the machine.
 export default function MachinePage() {
-  const { ip, machine } = useSelectedMachine();
-  return (
-    <h1>
-      {ip}
-      {machine.hostname ? ` (${machine.hostname})` : ''}
-    </h1>
-  );
+  return <MachineOverview />;
 }
