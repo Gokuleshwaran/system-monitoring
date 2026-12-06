@@ -50,7 +50,12 @@ jobs:
             version=$(node -p "require('./apps/agent/package.json').version")
             tag="v$version"
           fi
-          node infrastructure/release/check-release.mjs "$tag"
+          # A dry run has no tag and no release notes to write: it checks the versions and builds, not the changelog.
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            node infrastructure/release/check-release.mjs "$tag"
+          else
+            node infrastructure/release/check-release.mjs "$tag" --no-changelog
+          fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
       - name: The tagged commit is on main
