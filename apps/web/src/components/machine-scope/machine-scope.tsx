@@ -15,6 +15,7 @@ import type { ReactNode } from 'react';
 import { LATEST_POLL_MS, useApi } from '../../lib/api';
 import { parseMachineSegment } from '../app-shell/machine-path';
 import styles from './machine-scope.module.css';
+import { ErrorPanel, Skeleton } from '../states';
 
 interface SelectedMachine {
   readonly ip: string;
@@ -95,18 +96,14 @@ function Loaded({ ip, children }: { ip: string; children: ReactNode }) {
       );
     }
     return (
-      <div role="alert" className={styles.problem}>
-        <p>
-          Could not load machine {ip}: {error.message}
-          {error.requestId ? ` (request id ${error.requestId})` : ''}
-        </p>
-        <button type="button" onClick={() => void mutate()}>
-          Try again
-        </button>
-      </div>
+      <ErrorPanel
+        title={`Could not load machine ${ip}`}
+        error={error}
+        onRetry={() => void mutate()}
+      />
     );
   }
-  if (isLoading || !data) return <p role="status">Loading machine {ip}…</p>;
+  if (isLoading || !data) return <Skeleton label={`Loading machine ${ip}`} />;
 
   return (
     <SelectedMachineContext.Provider value={{ ip, machine: data }}>

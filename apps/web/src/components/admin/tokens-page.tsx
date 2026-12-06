@@ -22,6 +22,7 @@ import { ConfirmDialog } from './confirm-dialog';
 import { failureText } from './failure';
 import { SecretOnce } from './secret-once';
 import { useCursorPaging } from './use-cursor-paging';
+import { ErrorPanel, Skeleton } from '../states';
 
 const PAGE_SIZE = 25;
 const STATUSES = ['valid', 'used', 'expired'] as const;
@@ -221,14 +222,13 @@ export function TokensPage() {
           </label>
         </div>
         {error ? (
-          <div role="alert" className={styles.problem}>
-            <p>{failureText('Could not load the tokens', error)}</p>
-            <button type="button" onClick={() => void mutate()}>
-              Try again
-            </button>
-          </div>
+          <ErrorPanel
+            title="Could not load the tokens"
+            error={error}
+            onRetry={() => void mutate()}
+          />
         ) : null}
-        {isLoading && !data ? <p role="status">Loading the tokens…</p> : null}
+        {isLoading && !data ? <Skeleton label="Loading the tokens" /> : null}
         {data && data.items.length === 0 ? (
           <p role="status">No tokens.</p>
         ) : null}

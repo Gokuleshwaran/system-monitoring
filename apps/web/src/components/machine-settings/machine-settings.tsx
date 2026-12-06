@@ -21,6 +21,7 @@ import { useSelectedMachine } from '../machine-scope/machine-scope';
 import { buildOverrides, FIELDS, valuesFrom } from './config-form';
 import type { FormValues } from './config-form';
 import styles from './machine-settings.module.css';
+import { ErrorPanel, Skeleton } from '../states';
 
 const AGENT_PAGE = 100;
 
@@ -249,20 +250,14 @@ export function MachineSettings() {
       <section aria-label="Collection settings" className={styles.card}>
         <h2>Collection settings</h2>
         {config.error ? (
-          <div role="alert" className={styles.error}>
-            <p>
-              Could not load the settings: {config.error.message}
-              {config.error.requestId
-                ? ` (request id ${config.error.requestId})`
-                : ''}
-            </p>
-            <button type="button" onClick={() => void config.mutate()}>
-              Try again
-            </button>
-          </div>
+          <ErrorPanel
+            title="Could not load the settings"
+            error={config.error}
+            onRetry={() => void config.mutate()}
+          />
         ) : null}
         {config.isLoading && !current ? (
-          <p role="status">Loading the settings…</p>
+          <Skeleton label="Loading the settings" />
         ) : null}
         {current ? (
           <ConfigForm ip={ip} config={current} onSaved={setSaved} />

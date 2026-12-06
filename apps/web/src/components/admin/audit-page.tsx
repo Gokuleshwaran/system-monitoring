@@ -13,8 +13,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useApi } from '../../lib/api';
 import { evidenceRows } from '../alerts/evidence';
 import styles from './admin.module.css';
-import { failureText } from './failure';
 import { useCursorPaging } from './use-cursor-paging';
+import { ErrorPanel, Skeleton } from '../states';
 
 const PAGE_SIZE = 50;
 const DEBOUNCE_MS = 300;
@@ -107,14 +107,13 @@ export function AuditPage() {
       ) : null}
 
       {error ? (
-        <div role="alert" className={styles.problem}>
-          <p>{failureText('Could not load the audit log', error)}</p>
-          <button type="button" onClick={() => void mutate()}>
-            Try again
-          </button>
-        </div>
+        <ErrorPanel
+          title="Could not load the audit log"
+          error={error}
+          onRetry={() => void mutate()}
+        />
       ) : null}
-      {isLoading && !data ? <p role="status">Loading the audit log…</p> : null}
+      {isLoading && !data ? <Skeleton label="Loading the audit log" /> : null}
       {data && data.items.length === 0 ? (
         <p role="status">No events match these filters.</p>
       ) : null}

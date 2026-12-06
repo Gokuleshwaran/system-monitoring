@@ -18,9 +18,9 @@ import { useApi, useApiClient } from '../../lib/api';
 import { formatAgo } from '../app-shell';
 import styles from './admin.module.css';
 import { ConfirmDialog } from './confirm-dialog';
-import { failureText } from './failure';
 import { SecretOnce } from './secret-once';
 import { useCursorPaging } from './use-cursor-paging';
+import { ErrorPanel, Skeleton } from '../states';
 
 const PAGE_SIZE = 25;
 type Action = 'revoke' | 'rotate' | 'request';
@@ -85,14 +85,13 @@ export function AgentsPage() {
       ) : null}
 
       {error ? (
-        <div role="alert" className={styles.problem}>
-          <p>{failureText('Could not load the agents', error)}</p>
-          <button type="button" onClick={() => void mutate()}>
-            Try again
-          </button>
-        </div>
+        <ErrorPanel
+          title="Could not load the agents"
+          error={error}
+          onRetry={() => void mutate()}
+        />
       ) : null}
-      {isLoading && !data ? <p role="status">Loading the agents…</p> : null}
+      {isLoading && !data ? <Skeleton label="Loading the agents" /> : null}
       {data && data.items.length === 0 ? (
         <p role="status">No agents have enrolled yet.</p>
       ) : null}

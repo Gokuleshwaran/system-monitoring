@@ -1,9 +1,10 @@
 .shell {
   display: grid;
   grid-template-columns: 15rem 1fr;
-  grid-template-rows: auto 1fr;
+  grid-template-rows: auto auto 1fr;
   grid-template-areas:
     'topbar topbar'
+    'banner banner'
     'sidebar content';
   min-height: 100vh;
 }
@@ -21,6 +22,10 @@
 
 .topbar p {
   margin: 0;
+}
+
+.banner {
+  grid-area: banner;
 }
 
 .brand {
@@ -99,6 +104,7 @@
     grid-template-columns: 1fr;
     grid-template-areas:
       'topbar'
+      'banner'
       'sidebar'
       'content';
   }

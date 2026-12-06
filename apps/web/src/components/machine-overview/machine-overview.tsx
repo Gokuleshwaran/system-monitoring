@@ -29,6 +29,7 @@ import { TrendChart } from '../metric-charts/trend-chart';
 import { useSelectedMachine } from '../machine-scope/machine-scope';
 import { formatBytes, formatNumber, formatPct, NOT_AVAILABLE } from './format';
 import styles from './machine-overview.module.css';
+import { ErrorPanel, Skeleton } from '../states';
 
 /** The short trend under the live numbers: the last 15 minutes, refreshed every 15 s. */
 const TREND_RANGE = '15m';
@@ -328,15 +329,11 @@ export function MachineOverview() {
       ) : null}
 
       {error ? (
-        <div role="alert" className={styles.banner}>
-          <p>
-            Could not load the latest metrics: {error.message}
-            {error.requestId ? ` (request id ${error.requestId})` : ''}
-          </p>
-          <button type="button" onClick={() => void mutate()}>
-            Try again
-          </button>
-        </div>
+        <ErrorPanel
+          title="Could not load the latest metrics"
+          error={error}
+          onRetry={() => void mutate()}
+        />
       ) : null}
 
       <div className={styles.grid}>
@@ -344,7 +341,7 @@ export function MachineOverview() {
         <IpHistory machine={machine} />
       </div>
 
-      {isLoading ? <p role="status">Loading the latest metrics…</p> : null}
+      {isLoading ? <Skeleton label="Loading the latest metrics" /> : null}
       {data && !anyGroup ? (
         <p role="status">
           No metrics have been received from this machine yet.

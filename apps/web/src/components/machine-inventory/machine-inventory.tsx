@@ -15,6 +15,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { LATEST_POLL_MS, useApi } from '../../lib/api';
 import { formatAgo, useReportLastUpdated } from '../app-shell';
 import styles from './machine-inventory.module.css';
+import { ErrorPanel, Skeleton } from '../states';
 
 type MachineStatus = MachineListItem['status'];
 type OsFamily = MachineListItem['os_family'];
@@ -194,18 +195,14 @@ export function MachineInventory() {
       </form>
 
       {error ? (
-        <div role="alert" className={styles.error}>
-          <p>
-            Could not load the machine list: {error.message}
-            {error.requestId ? ` (request id ${error.requestId})` : ''}
-          </p>
-          <button type="button" onClick={() => void mutate()}>
-            Try again
-          </button>
-        </div>
+        <ErrorPanel
+          title="Could not load the machine list"
+          error={error}
+          onRetry={() => void mutate()}
+        />
       ) : null}
 
-      {isLoading ? <p role="status">Loading machines…</p> : null}
+      {isLoading ? <Skeleton label="Loading machines" /> : null}
 
       {!isLoading && !error && items.length === 0 ? (
         <p role="status">

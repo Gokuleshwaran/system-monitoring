@@ -24,6 +24,7 @@ import {
 } from '../machine-overview/format';
 import { useSelectedMachine } from '../machine-scope/machine-scope';
 import styles from './machine-processes.module.css';
+import { ErrorPanel, Skeleton } from '../states';
 
 const INVENTORY_POLL_MS = 30_000;
 const PAGE_SIZE = 25;
@@ -106,15 +107,11 @@ function ProblemBox({
   onRetry: () => void;
 }) {
   return (
-    <div role="alert" className={styles.problem}>
-      <p>
-        Could not load {what}: {error.message}
-        {error.requestId ? ` (request id ${error.requestId})` : ''}
-      </p>
-      <button type="button" onClick={onRetry}>
-        Try again
-      </button>
-    </div>
+    <ErrorPanel
+      title={`Could not load ${what}`}
+      error={error}
+      onRetry={onRetry}
+    />
   );
 }
 
@@ -140,8 +137,7 @@ function TopProcesses({ ip }: { ip: string }) {
       />
     );
   }
-  if (isLoading || !data)
-    return <p role="status">Loading the top processes…</p>;
+  if (isLoading || !data) return <Skeleton label="Loading the top processes" />;
   return (
     <>
       <p className={styles.muted}>
@@ -234,7 +230,7 @@ function Inventory({ ip }: { ip: string }) {
       </label>
 
       {isLoading && !view ? (
-        <p role="status">Loading the process list…</p>
+        <Skeleton label="Loading the process list" />
       ) : null}
 
       {view ? (

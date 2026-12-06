@@ -12,6 +12,7 @@ import type { ApiProblem, ResponseOf } from '../../lib/api';
 import { formatAgo } from '../app-shell';
 import { evidenceRows } from '../alerts/evidence';
 import styles from './recommendations.module.css';
+import { ErrorPanel, Skeleton } from '../states';
 
 export type RecommendationState = 'current' | 'resolved' | 'all';
 export const STATE_OPTIONS: readonly {
@@ -136,19 +137,15 @@ export function RecommendationsPanel({
       </label>
 
       {error ? (
-        <div role="alert" className={styles.problem}>
-          <p>
-            Could not load the recommendations: {error.message}
-            {error.requestId ? ` (request id ${error.requestId})` : ''}
-          </p>
-          <button type="button" onClick={() => void mutate()}>
-            Try again
-          </button>
-        </div>
+        <ErrorPanel
+          title="Could not load the recommendations"
+          error={error}
+          onRetry={() => void mutate()}
+        />
       ) : null}
 
       {isLoading && !data ? (
-        <p role="status">Loading the recommendations…</p>
+        <Skeleton label="Loading the recommendations" />
       ) : null}
       {data && items.length === 0 ? (
         <p role="status">

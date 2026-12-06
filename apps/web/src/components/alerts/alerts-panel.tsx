@@ -22,6 +22,7 @@ import { formatAgo } from '../app-shell';
 import { formatNumber } from '../machine-overview/format';
 import { evidenceRows } from './evidence';
 import styles from './alerts.module.css';
+import { ErrorPanel, Skeleton } from '../states';
 
 export const STATUS_FILTERS = alertsQuerySchema.shape.status.unwrap().options;
 export const SEVERITY_FILTERS =
@@ -236,18 +237,14 @@ export function AlertsPanel({
       </form>
 
       {error ? (
-        <div role="alert" className={styles.problem}>
-          <p>
-            Could not load the alerts: {error.message}
-            {error.requestId ? ` (request id ${error.requestId})` : ''}
-          </p>
-          <button type="button" onClick={() => void mutate()}>
-            Try again
-          </button>
-        </div>
+        <ErrorPanel
+          title="Could not load the alerts"
+          error={error}
+          onRetry={() => void mutate()}
+        />
       ) : null}
 
-      {isLoading && !data ? <p role="status">Loading the alerts…</p> : null}
+      {isLoading && !data ? <Skeleton label="Loading the alerts" /> : null}
       {data && items.length === 0 ? (
         <p role="status">No alerts match these filters.</p>
       ) : null}

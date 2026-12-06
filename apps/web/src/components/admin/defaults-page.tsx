@@ -19,6 +19,7 @@ import {
 import type { FormValues } from '../machine-settings/config-form';
 import styles from './admin.module.css';
 import { failureText } from './failure';
+import { ErrorPanel, Skeleton } from '../states';
 
 function DefaultsForm({
   current,
@@ -168,16 +169,13 @@ export function DefaultsPage() {
         a machine wins.
       </p>
       {error ? (
-        <div role="alert" className={styles.problem}>
-          <p>{failureText('Could not load the defaults', error)}</p>
-          <button type="button" onClick={() => void mutate()}>
-            Try again
-          </button>
-        </div>
+        <ErrorPanel
+          title="Could not load the defaults"
+          error={error}
+          onRetry={() => void mutate()}
+        />
       ) : null}
-      {isLoading && !current ? (
-        <p role="status">Loading the defaults…</p>
-      ) : null}
+      {isLoading && !current ? <Skeleton label="Loading the defaults" /> : null}
       {current ? <DefaultsForm current={current} onSaved={setSaved} /> : null}
     </section>
   );
