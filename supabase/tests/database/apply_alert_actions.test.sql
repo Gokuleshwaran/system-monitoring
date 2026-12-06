@@ -13,6 +13,9 @@ insert into app.profiles (user_id, role) values ('00000000-0000-0000-0000-000000
 create function pg_temp.act(j jsonb) returns text language sql as
   $$ select app.apply_alert_actions('holder-a', jsonb_build_array(j)) -> 0 ->> 'outcome' $$;
 
+-- The same for an action built with format() (text).
+create function pg_temp.act(t text) returns text language sql as $$ select pg_temp.act(t::jsonb) $$;
+
 -- ---------------------------------------------------------------------------------------------
 -- Who may call it
 -- ---------------------------------------------------------------------------------------------
