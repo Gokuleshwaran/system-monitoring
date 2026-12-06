@@ -44,3 +44,7 @@ Approved: Docker Compose on a single VM/host (provider chosen later), GHCR regis
 ## Test strategy (decision X)
 
 Read `docs/testing/strategy.md` before testing work: levels per epic, the 80% gate for critical modules only, the load and soak environment (local, never production), the Node simulator (no k6), severity S1 to S4, the Bug linking rule and the release exit criteria. Tests are written with the code and executed in the consolidated phase; a case that was not run is reported as not run.
+
+## CI/CD and release (decision Y)
+
+Read `docs/cicd/design.md` before pipeline, release or deployment work: the required-check list, the tag-based release, scanning policy with expiring exceptions, manual deployment in release 1, forward-fix migrations, and what stays an owner action. Never change repository settings, environments or production resources without the owner.
