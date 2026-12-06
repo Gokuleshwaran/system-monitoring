@@ -93,7 +93,7 @@ jobs:
       # Server-only code and secrets must not reach the browser (built packages and the web bundle).
       - run: pnpm check:bundle
       # The archive building blocks (E10-2): checksums, manifest, content scan, dependency closure.
-      - run: node --test "infrastructure/packaging/*.test.mjs"
+      - run: node --test "infrastructure/packaging/*.test.mjs" "infrastructure/scripts/*.test.mjs"
 
   # Runs the real collectors for 60 s on real Linux and Windows machines and fails on any collector error,
   # rejected value or missing kind of output. The runners have no NVIDIA GPU, so the GPU must report
@@ -192,14 +192,16 @@ jobs:
           T="$RUNNER_TEMP/agent-install"
           export SMD_PREFIX="$T/opt" SMD_CONFIG_DIR="$T/etc" SMD_STATE_DIR="$T/var" SMD_LOG_DIR="$T/log"
           ./install/install.sh
+          echo keep > "$T/var/queue/marker"
           test -L "$T/opt/current"
           test -x "$T/opt/current/runtime/node"
           test -f "$T/etc/agent.env"
           test "$(stat -c %a "$T/var/credentials")" = 700
           if ./install/install.sh; then echo "a second install without --force must refuse" >&2; exit 1; fi
           ./install/install.sh --force
+          test -f "$T/var/queue/marker"
           ./install/uninstall.sh
-          test ! -e "$T/opt" && test -d "$T/etc"
+          test ! -e "$T/opt" && test -d "$T/etc" && test -f "$T/var/queue/marker"
           ./install/uninstall.sh --purge
           test ! -e "$T/etc" && test ! -e "$T/var"
           echo tamper >> VERSION
@@ -331,6 +333,18 @@ jobs:
           docker build -f infrastructure/docker/node-service.Dockerfile --target api --build-arg VERSION=ci --build-arg REVISION="$GITHUB_SHA" -t smd-api:ci .
           docker build -f infrastructure/docker/node-service.Dockerfile --target worker --build-arg VERSION=ci --build-arg REVISION="$GITHUB_SHA" -t smd-worker:ci .
           docker build -f infrastructure/docker/web.Dockerfile --build-arg VERSION=ci --build-arg REVISION="$GITHUB_SHA" -t smd-web:ci .
+      - name: The Compose stack follows the rules
+        run: |
+          set -eu
+          cd infrastructure/compose
+          mkdir -p secrets certs state
+          for f in database_url worker_database_url supabase_jwt_secret; do : > "secrets/$f"; done
+          cd ../..
+          node infrastructure/scripts/check-compose.mjs
+          cd infrastructure/compose
+          SMD_IMAGE_OWNER=owner SMD_VERSION=0.0.0 SMD_DOMAIN=localhost SUPABASE_URL=https://abcdefgh.supabase.co \
+            docker compose -f compose.yml -f compose.dev.yml config -q
+          rm -f secrets/database_url secrets/worker_database_url secrets/supabase_jwt_secret
       - name: Non-root, a Node.js 22.15+ runtime and no secrets in the image
         run: |
           set -eu
@@ -460,12 +474,107 @@ jobs:
           test "$seen" -gt 20
           test "$((seen * 100))" -ge "$((host_procs * 80))"
           kill %1 || true
+      - name: State survives a new container on the same volume
+        run: |
+          set -eu
+          docker run --rm -v smd-ci-persist:/var/lib/smd-agent --entrypoint /nodejs/bin/node smd-agent:ci \
+            -e "require('fs').writeFileSync('/var/lib/smd-agent/queue/marker', 'kept')"
+          docker run --rm -v smd-ci-persist:/var/lib/smd-agent --entrypoint /nodejs/bin/node smd-agent:ci \
+            -e "process.exit(require('fs').readFileSync('/var/lib/smd-agent/queue/marker', 'utf8') === 'kept' ? 0 : 1)"
+          docker volume rm smd-ci-persist smd-ci-state >/dev/null
       - name: The agent in the container sees no host files
         run: |
           set -eu
           # The only host paths are the read-only /proc view and the listed empty probe directory.
           docker run --rm --network host --entrypoint /nodejs/bin/node -v /srv/smd-probe:/host/fs/root:ro smd-agent:ci \
             -e "const fs=require('fs'); if (fs.readdirSync('/host/fs/root').length!==0) process.exit(1); try { fs.readFileSync('/host/fs/root/../../etc/shadow'); process.exit(1) } catch { }"
+
+  # The end-to-end smoke test (E10-11): the real images behind the real proxy with TLS, against a local database.
+  # An administrator token is signed with a test-only secret, a REAL agent enrolls and runs, and the API shows the
+  # machine, its latest metrics and the alert rules. Fails loudly, always tears down.
+  smoke:
+    name: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm exec supabase start -x gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+      - run: pnpm exec supabase db reset
+      - name: Build the images
+        run: |
+          set -eu
+          docker build -f infrastructure/docker/node-service.Dockerfile --target api -t ghcr.io/owner/smd-api:ci .
+          docker build -f infrastructure/docker/node-service.Dockerfile --target worker -t ghcr.io/owner/smd-worker:ci .
+          docker build -f infrastructure/docker/web.Dockerfile -t ghcr.io/owner/smd-web:ci .
+      - name: Prepare the stack (test-only secrets and an administrator)
+        run: |
+          set -eu
+          cd infrastructure/compose
+          mkdir -p secrets certs state/proxy-data state/proxy-config
+          sudo chown 65532:65532 state/proxy-data state/proxy-config
+          sudo chmod 0700 state/proxy-data state/proxy-config
+          jwt=$(openssl rand -hex 32)
+          printf '%s' 'postgresql://smd_api:smd_api_dev_only@127.0.0.1:54322/postgres' > secrets/database_url
+          printf '%s' 'postgresql://smd_worker:smd_worker_dev_only@127.0.0.1:54322/postgres' > secrets/worker_database_url
+          printf '%s' "$jwt" > secrets/supabase_jwt_secret
+          sudo chown 65532:65532 secrets/database_url secrets/worker_database_url secrets/supabase_jwt_secret
+          sudo chmod 0400 secrets/database_url secrets/worker_database_url secrets/supabase_jwt_secret
+          echo "::add-mask::$jwt"
+          echo "SMOKE_JWT_SECRET=$jwt" >> "$GITHUB_ENV"
+          admin=00000000-0000-0000-0000-0000000050ce
+          echo "SMOKE_ADMIN_USER_ID=$admin" >> "$GITHUB_ENV"
+          PGPASSWORD=postgres psql -h 127.0.0.1 -p 54322 -U postgres -v ON_ERROR_STOP=1 -c "insert into auth.users (id) values ('$admin') on conflict do nothing" -c "insert into app.profiles (user_id, role) values ('$admin', 'admin') on conflict do nothing"
+      - name: Bring the stack up
+        working-directory: infrastructure/compose
+        env:
+          SMD_IMAGE_OWNER: owner
+          SMD_VERSION: ci
+          SMD_DOMAIN: localhost
+          SMD_CADDYFILE: ./Caddyfile.smoke
+          SMD_NODE_ENV: development
+          SUPABASE_URL: https://abcdefgh.supabase.co
+        run: |
+          set -eu
+          docker compose -f compose.yml -f compose.smoke.yml up -d --wait --wait-timeout 180
+          docker compose -f compose.yml -f compose.smoke.yml ps
+          docker compose -f compose.yml -f compose.smoke.yml cp proxy:/data/caddy/pki/authorities/local/root.crt "$RUNNER_TEMP/root.crt"
+      - name: Smoke test
+        env:
+          SMOKE_BASE_URL: https://localhost
+          SMOKE_CA_FILE: ${{ runner.temp }}/root.crt
+          SMOKE_SUPABASE_URL: https://abcdefgh.supabase.co
+        run: |
+          node infrastructure/scripts/smoke-test.mjs
+          curl -fsS http://127.0.0.1:4100/healthz
+      - name: Logs of the stack (on failure)
+        if: failure()
+        working-directory: infrastructure/compose
+        env:
+          SMD_IMAGE_OWNER: owner
+          SMD_VERSION: ci
+          SMD_DOMAIN: localhost
+          SUPABASE_URL: https://abcdefgh.supabase.co
+        run: docker compose -f compose.yml -f compose.smoke.yml logs --no-color --tail 80
+      - name: Tear down
+        if: always()
+        working-directory: infrastructure/compose
+        env:
+          SMD_IMAGE_OWNER: owner
+          SMD_VERSION: ci
+          SMD_DOMAIN: localhost
+          SUPABASE_URL: https://abcdefgh.supabase.co
+        run: |
+          docker compose -f compose.yml -f compose.smoke.yml down -v || true
+          sudo rm -rf secrets state
+          cd ../..
+          pnpm exec supabase stop --no-backup || true
 
   audit:
     name: audit

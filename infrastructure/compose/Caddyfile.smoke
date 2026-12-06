@@ -1,0 +1,17 @@
+# Used only by the CI smoke test (compose.smoke.yml): the API runs on the host's network there.
+{
+	admin off
+	auto_https disable_redirects
+}
+
+{$SMD_DOMAIN} {
+	tls internal
+
+	handle /api/* {
+		reverse_proxy host.docker.internal:4000
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}

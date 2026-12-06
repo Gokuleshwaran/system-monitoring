@@ -1,0 +1,136 @@
+# The server side on one Docker host (E10-9, decision W): reverse proxy with TLS, the dashboard, the API and the
+# evaluation worker. Hosted Supabase is NOT part of it. Read docs/packaging/compose-stack.md first.
+#
+#   cp .env.example .env            # fill in the placeholders (no secret goes in .env)
+#   create the files under ./secrets (see ./secrets/README.md)
+#   docker compose --env-file .env up -d
+#
+# Only the proxy publishes ports. The API, the worker and the web app are reachable on the `backend` network only.
+# Every service runs non-root, with a read-only root file system, no capabilities and no-new-privileges, with limits,
+# log rotation and a health check. Migrations are NEVER run here: they are a gated pipeline step (supabase db push).
+
+name: smd
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: '5'
+
+services:
+  proxy:
+    <<: *hardening
+    # The Caddy image runs as root by default; here it is a fixed non-root user. A namespaced sysctl lets that user
+    # bind 80 and 443, so the container needs no capability at all.
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    user: '65532:65532'
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: 0
+    ports:
+      - '80:80'
+      - '443:443'
+    environment:
+      SMD_DOMAIN: ${SMD_DOMAIN:?set SMD_DOMAIN in .env}
+    volumes:
+      # Choose the mode in .env: Caddyfile.public (automatic certificates) or Caddyfile.private (internal CA or your files).
+      - ${SMD_CADDYFILE:-./Caddyfile.public}:/etc/caddy/Caddyfile:ro
+      - ./certs:/certs:ro
+      - ./state/proxy-data:/data
+      - ./state/proxy-config:/config
+    tmpfs:
+      - /tmp
+    networks: [edge, backend]
+    depends_on:
+      web:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'caddy',
+          'validate',
+          '--config',
+          '/etc/caddy/Caddyfile',
+          '--adapter',
+          'caddyfile',
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  web:
+    <<: *hardening
+    image: ghcr.io/${SMD_IMAGE_OWNER:?set SMD_IMAGE_OWNER in .env}/smd-web:${SMD_VERSION:?set SMD_VERSION in .env}
+    environment:
+      # Public settings, read when the container starts (one image for every environment).
+      NEXT_PUBLIC_API_BASE_URL: https://${SMD_DOMAIN}
+      NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:-}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}
+      CSP_MODE: ${CSP_MODE:-report-only}
+    tmpfs:
+      - /tmp
+      - /app/apps/web/.next/cache
+    networks: [backend]
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 256
+
+  api:
+    <<: *hardening
+    image: ghcr.io/${SMD_IMAGE_OWNER}/smd-api:${SMD_VERSION}
+    environment:
+      NODE_ENV: ${SMD_NODE_ENV:-production}
+      SUPABASE_URL: ${SUPABASE_URL:?set SUPABASE_URL in .env}
+      WEB_ORIGINS: https://${SMD_DOMAIN}
+      # The proxy is the only thing on the backend network that reaches the API: believe its forwarded headers.
+      TRUSTED_PROXIES: 172.30.0.0/24
+      DATABASE_URL_FILE: /run/secrets/database_url
+      SUPABASE_JWT_SECRET_FILE: /run/secrets/supabase_jwt_secret
+      # DATABASE_CA_FILE: /run/secrets/database_ca   # only when the pooler's certificate needs an extra CA
+    secrets: [database_url, supabase_jwt_secret]
+    tmpfs:
+      - /tmp
+    networks: [backend]
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 256
+
+  worker:
+    <<: *hardening
+    image: ghcr.io/${SMD_IMAGE_OWNER}/smd-worker:${SMD_VERSION}
+    environment:
+      NODE_ENV: ${SMD_NODE_ENV:-production}
+      WORKER_DATABASE_URL_FILE: /run/secrets/worker_database_url
+    secrets: [worker_database_url]
+    tmpfs:
+      - /tmp
+    networks: [backend]
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+
+networks:
+  edge: {}
+  backend:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+# Docker secrets are files; the services read them through the *_FILE variables. They are NOT environment values.
+secrets:
+  database_url:
+    file: ./secrets/database_url
+  worker_database_url:
+    file: ./secrets/worker_database_url
+  supabase_jwt_secret:
+    file: ./secrets/supabase_jwt_secret

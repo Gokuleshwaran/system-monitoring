@@ -1,0 +1,26 @@
+# The local development profile (E10-9): builds the three images from the source tree and runs the stack on this
+# machine with the proxy's own certificate authority. Used on top of the production file:
+#
+#   cd infrastructure/compose
+#   cp .env.example .env     # set SMD_DOMAIN=localhost, SMD_CADDYFILE=./Caddyfile.private, SMD_NODE_ENV=development
+#   docker compose -f compose.yml -f compose.dev.yml --env-file .env up --build
+#
+# The development profile is NOT for production: the API and the worker may then use a local, non-TLS database.
+services:
+  web:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/web.Dockerfile
+    image: smd-web:dev
+  api:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/node-service.Dockerfile
+      target: api
+    image: smd-api:dev
+  worker:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/node-service.Dockerfile
+      target: worker
+    image: smd-worker:dev

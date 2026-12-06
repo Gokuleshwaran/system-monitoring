@@ -1,0 +1,14 @@
+# The CI smoke test profile (E10-11). NOT for production. It runs the real images against a LOCAL database that has
+# no TLS and is on loopback (the pool refuses a non-TLS remote database, and a loopback one only outside production), so
+# the API and the worker use the host's network for this test only, and the proxy reaches the API through the host.
+#   SMD_CADDYFILE=./Caddyfile.smoke SMD_NODE_ENV=development docker compose -f compose.yml -f compose.smoke.yml up -d
+services:
+  proxy:
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+  api:
+    network_mode: host
+    networks: !reset []
+  worker:
+    network_mode: host
+    networks: !reset []
