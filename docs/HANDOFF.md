@@ -2,15 +2,32 @@
 
 This page is for anyone who pulls `main` and continues the work. Read it first, then `CLAUDE.md` (project-wide rules) and `.claude/OPEN_DECISIONS.md` (every approved decision). Jira project `SMD` is the plan; every story has its dependencies and acceptance criteria.
 
-## Status at a glance (2026-12-06)
+## Status at a glance (2026-12-06, end of day)
 
-- **`main` = `0d85e9e`.** It holds E1, E4, E5, E6, the whole of E7 (the backend API and the agent runtime) and the first five frontend stories. CI is green, including the database integration tests.
-- **Pull request #27 is merged** (frontend foundation, SMD-92 to SMD-96, plus a test timeout fix). Pull request #26 was closed unmerged: it pointed at an older commit.
-- **Tests at the last full run:** web 89, API 391, agent 608 (13 skipped), plus the database integration tests in CI.
-- **Start tomorrow:**
-  1. `git checkout main && git pull`, then create a branch `feature/SMD-91-machine-views` and start **SMD-97** (machine inventory).
-  2. Run the setup and checks in section 2.
-  3. Frontend work: section 4, Track A. Backend work: section 4, Track B. What is waiting on the owner: section 7.
+- **Development of every epic except the frontend (E8) is on `main`.** E1 to E7 and E9 (analytics, alerts, recommendations) are done; **E10** (packaging and deployment: archives, Windows Service, systemd, Docker agent, Compose stack with TLS, smoke test, upgrade and rollback), **E11** (testing tooling and run books) and **E12** (CI/CD, release, operations, backup, the documentation set) are merged. CI is green on `main`.
+- **What "done" means here.** Code and documents are written, reviewed and merged, and CI exercises what CI can. The **consolidated test phase** (running the suites, the real-host runs, load and soak, failure drills) has **not** been done: tests were written with the code and executed only by CI. `docs/testing/test-register.md` lists every case as "Not run" until it is run; `docs/testing/acceptance.md` is the release 1 checklist with the owner's sign-off.
+- **E8 (frontend)** belongs to the collaborator; the dashboard user guide waits for it.
+- **Start here:** `docs/README.md` (the index), then `docs/cicd/design.md` and `docs/testing/strategy.md` (decisions Y and X).
+- **Latest decisions:** W (packaging), X (testing), Y (CI/CD, release, documentation), all in `.claude/OPEN_DECISIONS.md`.
+
+### What is still open (nobody has done it yet)
+
+| Item                                                                                                                                                                                                                                                                                            | Who                | Where                                                                          |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | ------------------------------------------------------------------------------ |
+| Repository settings: branch protection with the required checks (main has none), push protection, Dependabot and the Dependency graph (then set the repository variable `DEPENDENCY_REVIEW` to `true`), the `dev` and `production` Environments with a required reviewer and their secrets      | Owner              | `docs/cicd/repository-settings.md`, `environments-and-secrets.md`              |
+| Run the `release` workflow as a dry run (Actions, release, dry_run true), then the first tag; set GHCR package visibility                                                                                                                                                                       | Owner              | `docs/cicd/release-process.md`                                                 |
+| Confirm the Supabase plan, backup retention and point-in-time recovery; choose an uptime service                                                                                                                                                                                                | Owner              | `docs/cicd/backup-and-recovery.md` section 4, `operations.md`                  |
+| The Windows agent overhead budget (CPU and memory)                                                                                                                                                                                                                                              | Owner              | `.claude/OPEN_DECISIONS.md` section O                                          |
+| The consolidated test phase on the hosts of decision X (Ubuntu 22.04/24.04, Debian 12, Windows 11, Server 2022, an NVIDIA GPU host, a Docker host, a physical machine and a VM): vertical slice, accuracy, failure scenarios, 100 and 200 agent load, soak, security review with a ZAP baseline | Owner and a tester | `docs/testing/*`                                                               |
+| Someone other than the author follows each install guide and the server guide, and reviews the deployment checklist (SMD-139)                                                                                                                                                                   | A second person    | `docs/guides/*`                                                                |
+| The browser and accessibility audit and the dashboard guide's screen names, after E8                                                                                                                                                                                                            | Frontend owner     | `docs/testing/browser-accessibility.md`, `docs/guides/dashboard-user-guide.md` |
+| First administrator creation is SQL only; there is no user management screen in release 1                                                                                                                                                                                                       | Decision           | `docs/guides/server-deployment.md` section 5                                   |
+| Ingestion coverage is 53.4% from the unit tests against the 80% target (floor 50%)                                                                                                                                                                                                              | Developer          | `infrastructure/scripts/coverage-gates.json`                                   |
+| The libssl3 findings in the distroless base image are excepted until 2027-01-31; refresh the pinned digest when upstream rebuilds, and confirm with `ldd` that Node does not load the system library                                                                                            | Developer          | `security-exceptions.json`                                                     |
+
+### Jira states that differ from "done"
+
+Stories that need real hosts, accounts or the frontend are deliberately **not** Completed: SMD-139, 144, 145, 146, 147, 148, 149, 150, 151, 152, 157, 159, 160, 161, 163, 165, 168, 169, 170, 171. Each carries a comment saying what is not verified.
 
 ## 1. What exists today
 
@@ -166,4 +183,4 @@ E9 (analytics) starts with its design gate (E9-1). E10 (Docker, services, revers
 - Close the epics **E2 (SMD-9)**, which still has SMD-21 (index and volume validation, the load test part was skipped), and **E3 (SMD-22)**.
 - **Windows overhead budget** (`.claude/OPEN_DECISIONS.md` section O).
 - Confirm the E5 choices: clock skew thresholds of 60 s and 270 s, the config version kept only in memory, and the age limit per frozen batch.
-- Whether to open a separate story for the flaky Windows collectors in CI. (A clear "re-enrollment required" message now exists in the agent: it logs it when its credential was revoked, SMD-174. Only the dashboard side remains, in E8-17.)
+- (Answered: the flaky Windows collectors are SMD-175, fixed in #43 by a start-up grace for the PowerShell host.) (A clear "re-enrollment required" message now exists in the agent: it logs it when its credential was revoked, SMD-174. Only the dashboard side remains, in E8-17.)
