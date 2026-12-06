@@ -217,7 +217,7 @@ jobs:
           systemd-analyze security smd-agent.service --no-pager | tail -12
           # Collection under the sandbox: the same unit, running the read-only diagnostics once.
           sed -e 's#^ExecStart=\(.*\)#ExecStart=\1 diagnostics#' -e 's#^Type=simple#Type=oneshot#' -e 's#^Restart=on-failure#Restart=no#' \
-            -e '/^\[Service\]/a StandardOutput=file:/var/tmp/smd-diagnostics.json' \
+            -e '/^\[Service\]/a StandardOutput=file:/var/tmp/smd-diagnostics.json' -e '/^\[Service\]/a StandardError=journal' \
             /etc/systemd/system/smd-agent.service | sudo tee /etc/systemd/system/smd-agent-diag.service >/dev/null
           sudo systemctl daemon-reload
           sudo systemctl start smd-agent-diag || { sudo journalctl -u smd-agent-diag --no-pager | tail -40; exit 1; }
@@ -291,7 +291,14 @@ jobs:
           $failure = (& sc.exe qfailure SmdAgent) -join "`n"
           if ($failure -notmatch 'RESTART') { throw "no restart actions:`n$failure" }
           if (((& net.exe localgroup 'Performance Monitor Users') -join "`n") -notmatch 'SmdAgent') { throw 'not a member of Performance Monitor Users' }
-          Start-Service SmdAgent
+          try { Start-Service SmdAgent } catch {
+            "--- start failed: $($_.Exception.Message)"
+            Get-ChildItem "$datalogs" -ErrorAction SilentlyContinue | ForEach-Object { "--- $($_.Name)"; Get-Content $_.FullName -Tail 30 }
+            Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddMinutes(-5) } -MaxEvents 15 -ErrorAction SilentlyContinue | Where-Object { $_.LevelDisplayName -in 'Error','Warning' -or $_.ProviderName -match 'SmdAgent|Service Control' } | ForEach-Object { "$($_.ProviderName): $($_.Message)" }
+            Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Service Control Manager'; StartTime = (Get-Date).AddMinutes(-5) } -MaxEvents 8 -ErrorAction SilentlyContinue | ForEach-Object { $_.Message }
+            icacls "$inst"
+            throw
+          }
           Start-Sleep -Seconds 20
           Get-ChildItem "$data\logs" | ForEach-Object { "--- $($_.Name)"; Get-Content $_.FullName -Tail 12 }
           $logs = (Get-ChildItem "$data\logs" | ForEach-Object { Get-Content $_.FullName -Raw }) -join "`n"
@@ -420,7 +427,7 @@ jobs:
       - name: A disk path inside the container's own file system is refused
         run: |
           set +e
-          out=$(docker run --rm --network host -e API_BASE_URL=https://monitoring.example.test -e AGENT_HOST_PROC=/host/proc -e AGENT_DISK_PATHS=/=/var/lib/smd-agent -v /proc:/host/proc:ro smd-agent:ci 2>&1); code=$?
+          out=$(docker run --rm --network host -e API_BASE_URL=https://monitoring.example.test -e AGENT_HOST_PROC=/host/proc -e AGENT_DISK_PATHS=/=/etc -v /proc:/host/proc:ro smd-agent:ci 2>&1); code=$?
           set -e
           echo "$out"
           test "$code" = 1

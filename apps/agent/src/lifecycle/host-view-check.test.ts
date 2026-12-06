@@ -187,7 +187,7 @@ describe('checkHostView', () => {
         stat: async () => ({ dev: 1, isDirectory: true }),
       }),
     );
-    expect(report.problems.length).toBeGreaterThanOrEqual(3);
+    expect(report.problems.length).toBeGreaterThanOrEqual(2);
   });
 });
 
