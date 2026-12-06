@@ -5,7 +5,7 @@ import { DEFAULT_AGENT_CONFIG } from '@smd/api-contracts';
 import { describe, expect, it } from 'vitest';
 import type { Collector } from './collectors/types.js';
 import { ok, unavailable } from './collectors/types.js';
-import { buildDiagnostics } from './diagnostics.js';
+import { buildDiagnostics, hostIdentity } from './diagnostics.js';
 import { Agent } from './lifecycle/agent.js';
 import { noopLogger } from './logging/types.js';
 import { AGENT_VERSION } from './version.js';
@@ -98,5 +98,60 @@ describe('diagnostics report (AC4)', () => {
     const forbidden =
       /writeFile|appendFile|createWriteStream|mkdir|unlink|rmSync|renameSync|chmod|child_process|execFile|spawn|process\.exit/;
     expect(forbidden.test(source)).toBe(false);
+  });
+});
+
+describe('host identity (E10-6)', () => {
+  it('reports the machine from the collectors', () => {
+    const results = new Map<
+      string,
+      ReturnType<typeof ok> | ReturnType<typeof unavailable>
+    >([
+      [
+        'linux.system',
+        ok({
+          hostname: 'build-host',
+          os_version: 'Debian 12',
+          cpu_logical_cores: 8,
+          ram_total_bytes: 16e9,
+        }),
+      ],
+      ['linux.processes_inventory', ok([{ pid: 1 }, { pid: 2 }, { pid: 3 }])],
+      ['linux.volumes', ok([{ device: '/' }, { device: '/data' }])],
+    ]);
+    expect(hostIdentity('linux', results)).toEqual({
+      hostname: 'build-host',
+      os_version: 'Debian 12',
+      cpu_logical_cores: 8,
+      ram_total_bytes: 16e9,
+      process_count: 3,
+      volumes: ['/', '/data'],
+    });
+  });
+  it('says null for anything unavailable, never a zero or an empty name', () => {
+    const results = new Map<
+      string,
+      ReturnType<typeof ok> | ReturnType<typeof unavailable>
+    >([
+      ['linux.system', unavailable('error')],
+      ['linux.volumes', unavailable('unsupported')],
+    ]);
+    expect(hostIdentity('linux', results)).toEqual({
+      hostname: null,
+      os_version: null,
+      cpu_logical_cores: null,
+      ram_total_bytes: null,
+      process_count: null,
+      volumes: null,
+    });
+  });
+  it('is part of the report', async () => {
+    const report = await buildDiagnostics({
+      agent: new Agent({ platform: 'linux', collectors }, noopLogger),
+      config: DEFAULT_AGENT_CONFIG,
+      configFileLoaded: false,
+    });
+    expect(report.host_identity).toBeDefined();
+    expect(report.host_identity.hostname).toBeNull();
   });
 });
