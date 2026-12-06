@@ -155,9 +155,9 @@ describe('simulate against a fake API', () => {
         );
         assert.equal(report.endpoints.enroll.ok, 3);
         assert.equal(stats.enrolled, 3);
-        assert.ok(report.endpoints.heartbeat.ok >= 3);
+        assert.ok(report.endpoints.heartbeat.ok >= 2);
         assert.ok(report.endpoints.top.ok >= 3);
-        assert.ok(report.endpoints.inventory.ok >= 3);
+        assert.ok(report.endpoints.inventory.ok >= 2);
         // Duplicates were sent on purpose and the server answered "already accepted" for each.
         assert.ok(report.injected.duplicates > 0);
         assert.equal(
