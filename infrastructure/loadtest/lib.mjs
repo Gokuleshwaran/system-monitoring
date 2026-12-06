@@ -25,7 +25,8 @@ const DEFAULTS = {
   agents: 10,
   seconds: 60,
   seed: 1,
-  enrollPerSecond: 5,
+  // The API throttles enrollment per source at 10 a minute and 100 an hour (decision R); stay under it by default.
+  enrollPerSecond: 0.15,
   duplicateRate: 0,
   reorderRate: 0,
   badBatchRate: 0,
@@ -40,7 +41,7 @@ const NUMBER_FLAGS = {
   '--agents': ['agents', 1, 762, true],
   '--seconds': ['seconds', 10, 7 * 24 * 3600, true],
   '--seed': ['seed', 0, 4294967295, true],
-  '--enroll-per-second': ['enrollPerSecond', 1, 100, false],
+  '--enroll-per-second': ['enrollPerSecond', 0.01, 100, false],
   '--duplicate-rate': ['duplicateRate', 0, 1, false],
   '--reorder-rate': ['reorderRate', 0, 1, false],
   '--bad-batch-rate': ['badBatchRate', 0, 1, false],
@@ -60,6 +61,12 @@ export function parseSettings(argv, env) {
     }
     if (flag === '--revoke-at-end') {
       settings.revokeAtEnd = true;
+      continue;
+    }
+    if (flag === '--state-file') {
+      settings.stateFile = argv[(i += 1)];
+      if (!settings.stateFile)
+        throw new Error('--state-file needs a file name');
       continue;
     }
     if (flag === '--report') {
