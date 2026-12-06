@@ -18,5 +18,8 @@ Install (needs administrator or root, only to install):
             (this release has no code-signing certificate; the script is unsigned)
 
 The install lays out the program under a versioned directory and points "current" at it. It does not start a
-service and does not enroll the agent; those steps are separate (service installation and enrollment). Upgrading
-is installing the next version and switching "current"; going back is switching it back.
+service and does not enroll the agent. Then install the service (and enroll in the same step):
+  Linux:    sudo ./install/install-service.sh --enroll-token-file ./token
+  Windows:  (elevated) powershell -ExecutionPolicy Bypass -File .\install\install-service.ps1 -EnrollTokenFile .\token
+
+Upgrading is installing the next version and switching "current"; going back is switching it back.
