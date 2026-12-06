@@ -19,7 +19,7 @@ import {
 import type { FormValues } from '../machine-settings/config-form';
 import styles from './admin.module.css';
 import { failureText } from './failure';
-import { ErrorPanel, Skeleton } from '../states';
+import { ErrorPanel, Skeleton, ScrollRegion } from '../states';
 
 function DefaultsForm({
   current,
@@ -71,7 +71,7 @@ function DefaultsForm({
         void submit();
       }}
     >
-      <div className={styles.tableWrap}>
+      <ScrollRegion label="Default settings">
         <table className={styles.table}>
           <caption className={styles.hidden}>Default settings</caption>
           <thead>
@@ -133,7 +133,7 @@ function DefaultsForm({
             })}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
       <p className={styles.muted}>
         Version {current.config_version}
         {current.updated_at

@@ -7,7 +7,13 @@ import {
   screen,
 } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { EmptyState, ErrorPanel, OfflineBanner, Skeleton } from '.';
+import {
+  EmptyState,
+  ErrorPanel,
+  OfflineBanner,
+  ScrollRegion,
+  Skeleton,
+} from '.';
 
 afterEach(cleanup);
 
@@ -78,5 +84,17 @@ describe('OfflineBanner', () => {
     });
     expect(screen.queryByText(/You are offline/)).toBeNull();
     online.mockRestore();
+  });
+});
+
+describe('ScrollRegion', () => {
+  it('is a named region that a keyboard can reach', () => {
+    render(
+      <ScrollRegion label="Machines">
+        <table />
+      </ScrollRegion>,
+    );
+    const region = screen.getByRole('region', { name: 'Machines table' });
+    expect(region.getAttribute('tabindex')).toBe('0');
   });
 });

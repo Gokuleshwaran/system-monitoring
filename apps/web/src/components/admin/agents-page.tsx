@@ -20,7 +20,7 @@ import styles from './admin.module.css';
 import { ConfirmDialog } from './confirm-dialog';
 import { SecretOnce } from './secret-once';
 import { useCursorPaging } from './use-cursor-paging';
-import { ErrorPanel, Skeleton } from '../states';
+import { ErrorPanel, Skeleton, ScrollRegion } from '../states';
 
 const PAGE_SIZE = 25;
 type Action = 'revoke' | 'rotate' | 'request';
@@ -97,7 +97,7 @@ export function AgentsPage() {
       ) : null}
 
       {data && data.items.length > 0 ? (
-        <div className={styles.tableWrap}>
+        <ScrollRegion label="Agents">
           <table className={styles.table}>
             <caption className={styles.hidden}>Agents</caption>
             <thead>
@@ -170,7 +170,7 @@ export function AgentsPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollRegion>
       ) : null}
 
       <nav className={styles.pager} aria-label="Agent list pages">

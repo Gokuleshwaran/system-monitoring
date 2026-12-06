@@ -15,7 +15,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { LATEST_POLL_MS, useApi } from '../../lib/api';
 import { formatAgo, useReportLastUpdated } from '../app-shell';
 import styles from './machine-inventory.module.css';
-import { ErrorPanel, Skeleton } from '../states';
+import { ErrorPanel, Skeleton, ScrollRegion } from '../states';
 
 type MachineStatus = MachineListItem['status'];
 type OsFamily = MachineListItem['os_family'];
@@ -213,7 +213,7 @@ export function MachineInventory() {
       ) : null}
 
       {items.length > 0 ? (
-        <div className={styles.tableWrap}>
+        <ScrollRegion label="Monitored machines">
           <table className={styles.table}>
             <caption className={styles.visuallyHidden}>
               Monitored machines
@@ -237,7 +237,7 @@ export function MachineInventory() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollRegion>
       ) : null}
 
       <nav className={styles.pager} aria-label="Machine list pages">

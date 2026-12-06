@@ -20,6 +20,7 @@
   --color-bg: #f6f7f9;
   --color-surface: #ffffff;
   --color-border: #d3d8e0;
+  --color-control-border: #6b7280;
   --color-text: #1b2230;
   --color-text-muted: #4b5565;
   --color-accent: #1d4ed8;
@@ -35,6 +36,7 @@
     --color-bg: #0f141c;
     --color-surface: #18202b;
     --color-border: #2f3a4a;
+    --color-control-border: #8b97a8;
     --color-text: #e6eaf0;
     --color-text-muted: #a7b1c0;
     --color-accent: #7aa2ff;

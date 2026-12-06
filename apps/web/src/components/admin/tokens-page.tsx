@@ -22,7 +22,7 @@ import { ConfirmDialog } from './confirm-dialog';
 import { failureText } from './failure';
 import { SecretOnce } from './secret-once';
 import { useCursorPaging } from './use-cursor-paging';
-import { ErrorPanel, Skeleton } from '../states';
+import { ErrorPanel, Skeleton, ScrollRegion } from '../states';
 
 const PAGE_SIZE = 25;
 const STATUSES = ['valid', 'used', 'expired'] as const;
@@ -148,7 +148,7 @@ function TokenTable({
   onRevoke: (t: EnrollmentTokenItem) => void;
 }) {
   return (
-    <div className={styles.tableWrap}>
+    <ScrollRegion label="Enrollment tokens">
       <table className={styles.table}>
         <caption className={styles.hidden}>Enrollment tokens</caption>
         <thead>
@@ -184,7 +184,7 @@ function TokenTable({
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollRegion>
   );
 }
 

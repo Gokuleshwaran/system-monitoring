@@ -24,7 +24,7 @@ import {
 } from '../machine-overview/format';
 import { useSelectedMachine } from '../machine-scope/machine-scope';
 import styles from './machine-processes.module.css';
-import { ErrorPanel, Skeleton } from '../states';
+import { ErrorPanel, Skeleton, ScrollRegion } from '../states';
 
 const INVENTORY_POLL_MS = 30_000;
 const PAGE_SIZE = 25;
@@ -69,29 +69,31 @@ function TopTable({ title, rows }: { title: string; rows: readonly TopRow[] }) {
       {rows.length === 0 ? (
         <p className={styles.muted}>No processes in this snapshot.</p>
       ) : (
-        <table className={styles.table}>
-          <caption className={styles.hidden}>{title}</caption>
-          <thead>
-            <tr>
-              <th scope="col">#</th>
-              <th scope="col">Name</th>
-              <th scope="col">PID</th>
-              <th scope="col">CPU</th>
-              <th scope="col">Memory</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={`${row.rank}-${row.pid}`}>
-                <td>{row.rank}</td>
-                <th scope="row">{row.name}</th>
-                <td>{row.pid}</td>
-                <td>{formatPct(row.cpu_pct)}</td>
-                <td>{formatBytes(row.mem_bytes)}</td>
+        <ScrollRegion label={title}>
+          <table className={styles.table}>
+            <caption className={styles.hidden}>{title}</caption>
+            <thead>
+              <tr>
+                <th scope="col">#</th>
+                <th scope="col">Name</th>
+                <th scope="col">PID</th>
+                <th scope="col">CPU</th>
+                <th scope="col">Memory</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={`${row.rank}-${row.pid}`}>
+                  <td>{row.rank}</td>
+                  <th scope="row">{row.name}</th>
+                  <td>{row.pid}</td>
+                  <td>{formatPct(row.cpu_pct)}</td>
+                  <td>{formatBytes(row.mem_bytes)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ScrollRegion>
       )}
     </section>
   );
@@ -247,53 +249,55 @@ function Inventory({ ip }: { ip: string }) {
                 : 'No process on this page matches the filter.'}
             </p>
           ) : (
-            <table className={styles.table}>
-              <caption className={styles.hidden}>All processes</caption>
-              <thead>
-                <tr>
-                  {(['name', 'pid', 'cpu_pct', 'mem_bytes'] as const).map(
-                    (key) => (
-                      <th
-                        key={key}
-                        scope="col"
-                        aria-sort={
-                          key === sort
-                            ? order === 'asc'
-                              ? 'ascending'
-                              : 'descending'
-                            : 'none'
-                        }
-                      >
-                        <button type="button" onClick={() => chooseSort(key)}>
-                          {SORT_LABEL[key]}
-                          {key === sort
-                            ? order === 'asc'
-                              ? ' (ascending)'
-                              : ' (descending)'
-                            : ''}
-                        </button>
-                      </th>
-                    ),
-                  )}
-                  <th scope="col">Started</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((p) => (
-                  <tr key={p.pid}>
-                    <th scope="row">{p.name}</th>
-                    <td>{p.pid}</td>
-                    <td>{formatPct(p.cpu_pct)}</td>
-                    <td>{formatBytes(p.mem_bytes)}</td>
-                    <td>
-                      {p.started_at
-                        ? p.started_at.slice(0, 19).replace('T', ' ') + ' UTC'
-                        : NOT_AVAILABLE}
-                    </td>
+            <ScrollRegion label="All processes">
+              <table className={styles.table}>
+                <caption className={styles.hidden}>All processes</caption>
+                <thead>
+                  <tr>
+                    {(['name', 'pid', 'cpu_pct', 'mem_bytes'] as const).map(
+                      (key) => (
+                        <th
+                          key={key}
+                          scope="col"
+                          aria-sort={
+                            key === sort
+                              ? order === 'asc'
+                                ? 'ascending'
+                                : 'descending'
+                              : 'none'
+                          }
+                        >
+                          <button type="button" onClick={() => chooseSort(key)}>
+                            {SORT_LABEL[key]}
+                            {key === sort
+                              ? order === 'asc'
+                                ? ' (ascending)'
+                                : ' (descending)'
+                              : ''}
+                          </button>
+                        </th>
+                      ),
+                    )}
+                    <th scope="col">Started</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {rows.map((p) => (
+                    <tr key={p.pid}>
+                      <th scope="row">{p.name}</th>
+                      <td>{p.pid}</td>
+                      <td>{formatPct(p.cpu_pct)}</td>
+                      <td>{formatBytes(p.mem_bytes)}</td>
+                      <td>
+                        {p.started_at
+                          ? p.started_at.slice(0, 19).replace('T', ' ') + ' UTC'
+                          : NOT_AVAILABLE}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </ScrollRegion>
           )}
           <nav className={styles.pager} aria-label="Process list pages">
             <button

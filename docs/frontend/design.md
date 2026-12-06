@@ -102,6 +102,14 @@ The URL is the single source of truth for the selected machine. A selector in th
 
 Gap: the existing short empty-state lines of the lists were left as they are (their wording is tested); new screens should use `EmptyState`.
 
+**Implemented in SMD-110 (responsive layout and accessibility).**
+
+- **Layout:** the shell collapses below 48 rem (Menu button, `aria-expanded`). Every wide table sits in `ScrollRegion` (a named, keyboard-focusable scroll area), card grids use `minmax(min(Nrem, 100%), 1fr)`, and the machine tabs wrap. Checked at 375 px: no page scrolls sideways (e2e `responsive.spec.ts`).
+- **Keyboard and focus:** skip link is the first Tab stop; a 3 px focus ring from the tokens; dialogs are native `<dialog>` (focus trap and Escape from the browser); the chart drawing is hidden from assistive technology with its text alternative in the figure caption, and its keyboard layer is off.
+- **Contrast:** all text and state colours are at least 6:1 on both surfaces in both themes (computed from the tokens); form controls use `--color-control-border` (at least 3:1) while `--color-border` stays for dividers. State is never colour alone.
+- **Motion:** `prefers-reduced-motion` removes animation globally and the skeleton pulse.
+- **Automated check:** `@axe-core/playwright` (WCAG 2.0 and 2.1 A and AA) scans the login page and 12 dashboard and admin pages, light and dark, at 1280 px and 375 px (`e2e/a11y.spec.ts`, 52 scans, no violations). Axe finds roughly a third of the possible problems: a manual screen-reader pass is still open and has not been done.
+
 **Query key convention:** every machine request goes through `useApi`, whose cache key holds the contract id and the `{ ip }` path parameter, so a page never shows another machine's data; the scope subtree is also re-mounted when the IP changes.
 
 ### D8. Roles in the UI

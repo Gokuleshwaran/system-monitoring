@@ -69,6 +69,9 @@ export function TrendChart({
       <div aria-hidden="true">
         <ResponsiveContainer width="100%" height={height}>
           <LineChart
+            // The figure caption is the text alternative; the drawing is hidden from assistive technology, so its
+            // keyboard layer (a focusable svg) is off too.
+            accessibilityLayer={false}
             data={series as SeriesPoint[]}
             margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
           >

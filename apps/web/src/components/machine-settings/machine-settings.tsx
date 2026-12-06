@@ -21,7 +21,7 @@ import { useSelectedMachine } from '../machine-scope/machine-scope';
 import { buildOverrides, FIELDS, valuesFrom } from './config-form';
 import type { FormValues } from './config-form';
 import styles from './machine-settings.module.css';
-import { ErrorPanel, Skeleton } from '../states';
+import { ErrorPanel, Skeleton, ScrollRegion } from '../states';
 
 const AGENT_PAGE = 100;
 
@@ -99,63 +99,68 @@ function ConfigForm({
       }}
       noValidate
     >
-      <table className={styles.table}>
-        <caption className={styles.hidden}>Collection settings</caption>
-        <thead>
-          <tr>
-            <th scope="col">Setting</th>
-            <th scope="col">Current value</th>
-            <th scope="col">Override</th>
-            <th scope="col">Allowed</th>
-          </tr>
-        </thead>
-        <tbody>
-          {FIELDS.map((f) => {
-            const id = `cfg-${f.key}`;
-            const effective = f.effective(config.effective);
-            const error = errors[f.key];
-            return (
-              <tr key={f.key}>
-                <th scope="row">
-                  <label htmlFor={id}>{f.label}</label>
-                </th>
-                <td>
-                  {effective === null
-                    ? 'default (default-route interface)'
-                    : `${effective}${f.unit ? ` ${f.unit}` : ''}`}
-                </td>
-                <td>
-                  <input
-                    id={id}
-                    value={values[f.key] ?? ''}
-                    inputMode={f.kind === 'number' ? 'numeric' : 'text'}
-                    placeholder="default"
-                    aria-invalid={error ? true : undefined}
-                    aria-describedby={error ? `${id}-error` : undefined}
-                    onChange={(event) =>
-                      setValues((v) => ({ ...v, [f.key]: event.target.value }))
-                    }
-                  />
-                  {error ? (
-                    <span
-                      id={`${id}-error`}
-                      role="alert"
-                      className={styles.error}
-                    >
-                      {error}
-                    </span>
-                  ) : null}
-                </td>
-                <td>
-                  {f.min !== null && f.max !== null
-                    ? `${f.min} to ${f.max}`
-                    : 'an interface name'}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <ScrollRegion label="Collection settings">
+        <table className={styles.table}>
+          <caption className={styles.hidden}>Collection settings</caption>
+          <thead>
+            <tr>
+              <th scope="col">Setting</th>
+              <th scope="col">Current value</th>
+              <th scope="col">Override</th>
+              <th scope="col">Allowed</th>
+            </tr>
+          </thead>
+          <tbody>
+            {FIELDS.map((f) => {
+              const id = `cfg-${f.key}`;
+              const effective = f.effective(config.effective);
+              const error = errors[f.key];
+              return (
+                <tr key={f.key}>
+                  <th scope="row">
+                    <label htmlFor={id}>{f.label}</label>
+                  </th>
+                  <td>
+                    {effective === null
+                      ? 'default (default-route interface)'
+                      : `${effective}${f.unit ? ` ${f.unit}` : ''}`}
+                  </td>
+                  <td>
+                    <input
+                      id={id}
+                      value={values[f.key] ?? ''}
+                      inputMode={f.kind === 'number' ? 'numeric' : 'text'}
+                      placeholder="default"
+                      aria-invalid={error ? true : undefined}
+                      aria-describedby={error ? `${id}-error` : undefined}
+                      onChange={(event) =>
+                        setValues((v) => ({
+                          ...v,
+                          [f.key]: event.target.value,
+                        }))
+                      }
+                    />
+                    {error ? (
+                      <span
+                        id={`${id}-error`}
+                        role="alert"
+                        className={styles.error}
+                      >
+                        {error}
+                      </span>
+                    ) : null}
+                  </td>
+                  <td>
+                    {f.min !== null && f.max !== null
+                      ? `${f.min} to ${f.max}`
+                      : 'an interface name'}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </ScrollRegion>
       <p className={styles.muted}>
         Leave a box empty to use the default. Version {config.effective_version}
         {config.updated_at
@@ -267,31 +272,33 @@ export function MachineSettings() {
       <section aria-label="Alert rules" className={styles.card}>
         <h2>Alert rules (read only)</h2>
         {rules.data ? (
-          <table className={styles.table}>
-            <caption className={styles.hidden}>Alert rules</caption>
-            <thead>
-              <tr>
-                <th scope="col">Rule</th>
-                <th scope="col">Warning</th>
-                <th scope="col">Critical</th>
-                <th scope="col">Sustained</th>
-                <th scope="col">Enabled</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rules.data.items.map((r) => (
-                <tr key={r.rule_key}>
-                  <th scope="row">{r.rule_key}</th>
-                  <td>{formatNumber(r.warning_threshold)}</td>
-                  <td>{formatNumber(r.critical_threshold)}</td>
-                  <td>
-                    {r.window_seconds > 0 ? `${r.window_seconds} s` : 'no'}
-                  </td>
-                  <td>{r.enabled ? 'yes' : 'no'}</td>
+          <ScrollRegion label="Alert rules">
+            <table className={styles.table}>
+              <caption className={styles.hidden}>Alert rules</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Rule</th>
+                  <th scope="col">Warning</th>
+                  <th scope="col">Critical</th>
+                  <th scope="col">Sustained</th>
+                  <th scope="col">Enabled</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {rules.data.items.map((r) => (
+                  <tr key={r.rule_key}>
+                    <th scope="row">{r.rule_key}</th>
+                    <td>{formatNumber(r.warning_threshold)}</td>
+                    <td>{formatNumber(r.critical_threshold)}</td>
+                    <td>
+                      {r.window_seconds > 0 ? `${r.window_seconds} s` : 'no'}
+                    </td>
+                    <td>{r.enabled ? 'yes' : 'no'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ScrollRegion>
         ) : (
           <p role="status">
             {rules.error
