@@ -1,0 +1,42 @@
+{
+  "comment": "Decision X: at least 80% line coverage on the critical modules. A lower minLines is a recorded gap with a reason, never a silent exception; raise it as tests are added.",
+  "gates": [
+    {
+      "name": "validation",
+      "workspace": "packages/validation",
+      "include": ["src"],
+      "minLines": 80
+    },
+    {
+      "name": "ingestion (routes, repositories, IP claim)",
+      "workspace": "apps/api",
+      "include": [
+        "src/routes/metrics.ts",
+        "src/routes/processes.ts",
+        "src/repositories/metrics.ts",
+        "src/repositories/processes.ts",
+        "src/services"
+      ],
+      "minLines": 50,
+      "reason": "First measured 2026-12-06: 53.4% from the unit tests alone. The ingestion routes and repositories are covered mainly by the API integration tests (they need a database) and the pgTAP tests, which this number does not include. Raise the floor as unit tests or database-backed coverage are added; the aim is 80%."
+    },
+    {
+      "name": "authentication and security",
+      "workspace": "apps/api",
+      "include": ["src/auth", "src/security"],
+      "minLines": 80
+    },
+    {
+      "name": "alert engine (worker)",
+      "workspace": "apps/api",
+      "include": ["src/worker"],
+      "minLines": 80
+    },
+    {
+      "name": "agent queue",
+      "workspace": "apps/agent",
+      "include": ["src/queue"],
+      "minLines": 80
+    }
+  ]
+}

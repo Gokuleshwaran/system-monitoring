@@ -1,0 +1,40 @@
+{
+  "comment": "Every ignored scan finding needs a reason and an expiry date (at most 90 days ahead). Also add the id to .trivyignore. An expired entry fails CI.",
+  "exceptions": [
+    {
+      "id": "CVE-2026-31789",
+      "reason": "libssl3 3.0.18 in the distroless Debian 12 runtime image; the pinned digest is already the newest published one and the fix is in Debian only. The official Node binary bundles its own OpenSSL, so the system library should not be loaded by the node process (to confirm with ldd on the image). Re-check at every release; remove when the base image is rebuilt.",
+      "expires": "2027-01-31"
+    },
+    {
+      "id": "CVE-2026-28387",
+      "reason": "libssl3 3.0.18 in the distroless Debian 12 runtime image; the pinned digest is already the newest published one and the fix is in Debian only. The official Node binary bundles its own OpenSSL, so the system library should not be loaded by the node process (to confirm with ldd on the image). Re-check at every release; remove when the base image is rebuilt.",
+      "expires": "2027-01-31"
+    },
+    {
+      "id": "CVE-2026-28388",
+      "reason": "libssl3 3.0.18 in the distroless Debian 12 runtime image; the pinned digest is already the newest published one and the fix is in Debian only. The official Node binary bundles its own OpenSSL, so the system library should not be loaded by the node process (to confirm with ldd on the image). Re-check at every release; remove when the base image is rebuilt.",
+      "expires": "2027-01-31"
+    },
+    {
+      "id": "CVE-2026-28389",
+      "reason": "libssl3 3.0.18 in the distroless Debian 12 runtime image; the pinned digest is already the newest published one and the fix is in Debian only. The official Node binary bundles its own OpenSSL, so the system library should not be loaded by the node process (to confirm with ldd on the image). Re-check at every release; remove when the base image is rebuilt.",
+      "expires": "2027-01-31"
+    },
+    {
+      "id": "CVE-2026-28390",
+      "reason": "libssl3 3.0.18 in the distroless Debian 12 runtime image; the pinned digest is already the newest published one and the fix is in Debian only. The official Node binary bundles its own OpenSSL, so the system library should not be loaded by the node process (to confirm with ldd on the image). Re-check at every release; remove when the base image is rebuilt.",
+      "expires": "2027-01-31"
+    },
+    {
+      "id": "CVE-2026-45447",
+      "reason": "libssl3 3.0.18 in the distroless Debian 12 runtime image; the pinned digest is already the newest published one and the fix is in Debian only. The official Node binary bundles its own OpenSSL, so the system library should not be loaded by the node process (to confirm with ldd on the image). Re-check at every release; remove when the base image is rebuilt.",
+      "expires": "2027-01-31"
+    },
+    {
+      "id": "CVE-2026-84782",
+      "reason": "libssl3 3.0.18 in the distroless Debian 12 runtime image; the pinned digest is already the newest published one and the fix is in Debian only. The official Node binary bundles its own OpenSSL, so the system library should not be loaded by the node process (to confirm with ldd on the image). Re-check at every release; remove when the base image is rebuilt.",
+      "expires": "2027-01-31"
+    }
+  ]
+}
