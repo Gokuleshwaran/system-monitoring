@@ -1,0 +1,242 @@
+# The release pipeline (E12-4, E12-5, E12-6, decision Y). A release is the tag vX.Y.Z on main. The workflow checks the
+# tag against the versions in the repository and the changelog, builds and scans the images, publishes them to GHCR
+# (tags: the version and the commit, never latest) with an SBOM and a provenance attestation, builds the agent archives
+# for Linux and Windows with SHA256SUMS and an attestation, and creates a DRAFT GitHub release. The owner publishes the
+# release and deploys by hand (docs/cicd/deployment-procedure.md). Nothing here deploys, migrates or touches a server.
+#
+# Run it without publishing anything with: Actions, release, Run workflow, dry_run = true (builds and scans only).
+name: release
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Build and scan only: publish nothing, create no release'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
+
+jobs:
+  verify:
+    name: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: The tag and the repository agree
+        id: tag
+        run: |
+          set -eu
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            version=$(node -p "require('./apps/agent/package.json').version")
+            tag="v$version"
+          fi
+          node infrastructure/release/check-release.mjs "$tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+      - name: The tagged commit is on main
+        if: github.event_name == 'push'
+        run: |
+          set -eu
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "the tag is not on main" >&2; exit 1; }
+      - name: The CI run of the tagged commit succeeded
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          conclusion=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" --event push --limit 1 --json conclusion -q '.[0].conclusion')
+          echo "CI on the commit: ${conclusion:-none}"
+          test "$conclusion" = "success"
+
+  images:
+    name: images
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {
+              name: smd-api,
+              file: infrastructure/docker/node-service.Dockerfile,
+              target: api,
+            }
+          - {
+              name: smd-worker,
+              file: infrastructure/docker/node-service.Dockerfile,
+              target: worker,
+            }
+          - {
+              name: smd-web,
+              file: infrastructure/docker/web.Dockerfile,
+              target: '',
+            }
+          - {
+              name: smd-agent,
+              file: infrastructure/docker/agent.Dockerfile,
+              target: '',
+            }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+          NAME: ${{ matrix.name }}
+          FILE: ${{ matrix.file }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -eu
+          owner=$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
+          sha12=$(echo "$GITHUB_SHA" | cut -c1-12)
+          target_args=""
+          if [ -n "$TARGET" ]; then target_args="--target $TARGET"; fi
+          docker build -f "$FILE" $target_args \
+            --build-arg VERSION="$VERSION" --build-arg REVISION="$GITHUB_SHA" \
+            -t "ghcr.io/$owner/$NAME:$VERSION" -t "ghcr.io/$owner/$NAME:sha-$sha12" .
+          echo "IMAGE=ghcr.io/$owner/$NAME:$VERSION" >> "$GITHUB_ENV"
+          echo "IMAGE_SHA=ghcr.io/$owner/$NAME:sha-$sha12" >> "$GITHUB_ENV"
+      - name: Trivy scan (high and critical, fixed only)
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          trivyignores: .trivyignore
+      - name: SBOM
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}
+          format: cyclonedx
+          output: sbom-${{ matrix.name }}.cdx.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom-${{ matrix.name }}
+          path: sbom-${{ matrix.name }}.cdx.json
+      - name: Log in to GHCR
+        if: env.DRY_RUN != 'true'
+        run: echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Push
+        if: env.DRY_RUN != 'true'
+        id: push
+        run: |
+          set -eu
+          docker push "$IMAGE"
+          docker push "$IMAGE_SHA"
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE" | sed 's/.*@//')
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "name=${IMAGE%:*}" >> "$GITHUB_OUTPUT"
+      - name: Attest the provenance of the image
+        if: env.DRY_RUN != 'true'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ steps.push.outputs.name }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
+  agent:
+    name: agent (${{ matrix.os }})
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, node_os: linux }
+          - { os: windows-latest, node_os: win32 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Build the archive (pinned runtime, manifest, checksums)
+        shell: bash
+        run: |
+          node infrastructure/packaging/package-agent.mjs --os "${{ matrix.node_os }}" --arch x64 --out dist-packages
+          ls -l dist-packages
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agent-${{ matrix.node_os }}-x64
+          path: dist-packages/*
+          if-no-files-found: error
+
+  release:
+    name: release
+    needs: [verify, images, agent]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: agent-*
+          path: release-files
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sbom-*
+          path: release-files
+          merge-multiple: true
+      - name: One checksum file for everything
+        working-directory: release-files
+        run: |
+          set -eu
+          ls -l
+          sha256sum smd-agent-* sbom-*.cdx.json > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - name: Attest the agent archives
+        if: env.DRY_RUN != 'true'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            release-files/smd-agent-*
+      - name: Draft the GitHub release
+        if: env.DRY_RUN != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.verify.outputs.tag }}
+        run: |
+          set -eu
+          node infrastructure/release/release-notes.mjs "$TAG" > notes.md
+          prerelease=""
+          case "$TAG" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "$TAG" --draft $prerelease --title "$TAG" --notes-file notes.md --verify-tag release-files/*

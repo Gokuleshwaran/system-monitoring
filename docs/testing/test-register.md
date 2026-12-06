@@ -144,6 +144,15 @@ Known gaps (E11-5, E11-6): nothing has run on the real stack or a real host; dat
 | E12-DG-002 | SMD-171                   | Fresh-reader walkthrough of the whole documentation set | A reader who did not write it follows the set from `docs/README.md`                          | No missing step, no wrong term      |        | Not run |         |
 
 Known gaps (E12-13 to E12-18): no guide has been followed by a second person; the dashboard guide predates the finished E8 interface; first-administrator creation is SQL only.
+## E12-4 to E12-6 (SMD-157, SMD-158, SMD-159)
+
+| ID         | Story            | File                                          | Scenario                                                                                                           | Expected                                    | Actual | Status  | Defects |
+| ---------- | ---------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------- | ------ | ------- | ------- |
+| E12-UT-003 | SMD-158          | `infrastructure/release/release-lib.test.mjs` | Tag grammar, version equality with the agent files, changelog section extraction, bumps, image tags without latest | Release rules enforced                      |        | Not run |         |
+| E12-RL-001 | SMD-157          | `.github/workflows/release.yml` (dry run)     | Build and scan the four images and the two agent archives; SBOMs; nothing published                                | Green dry run                               |        | Not run |         |
+| E12-RL-002 | SMD-157, SMD-159 | `.github/workflows/release.yml` (first tag)   | Images pushed with version and commit tags, attestations, draft release with archives, sums and notes              | Draft release complete; attestations verify |        | Not run |         |
+
+Known gaps (E12-4 to E12-6): the workflow has never run (it can be dispatched only after it is merged); GHCR package visibility is an owner action after the first push.
 
 ## E12-2, E12-3, E12-7 (SMD-155, SMD-156, SMD-160)
 

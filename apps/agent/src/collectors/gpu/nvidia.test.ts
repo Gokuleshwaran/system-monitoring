@@ -182,7 +182,7 @@ describe('NVIDIA collector', () => {
     const result = await healthy().collect();
     expect(result.status).toBe('ok');
     if (result.status !== 'ok') return;
-    expect(result.value.vendor).toBe('nvidia');
+    expect(result.value.vendor).toBe('NVIDIA');
     expect(result.value.driverVersion).toBe('555.10');
     expect(result.value.devices).toHaveLength(2);
     expect(result.value.devices[1]?.powerW).toBeNull();
@@ -297,7 +297,7 @@ describe('capabilities and samples', () => {
     tracker.recordGpu(result);
     expect(tracker.heartbeatCapabilities()).toMatchObject({
       gpu_status: 'supported',
-      gpu_vendor: 'nvidia',
+      gpu_vendor: 'NVIDIA',
       gpu_count: 2,
       gpu_driver_version: '555.10',
     });
