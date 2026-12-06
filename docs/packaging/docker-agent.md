@@ -25,11 +25,11 @@ Mounting `/` read-only would let the container read every world-readable file of
 
 When it runs in a container (`AGENT_RUNTIME=docker` is set by the image, or `/.dockerenv`, or `/run/.containerenv`) the agent **checks its view at start, for the agent and for `enroll`**, and exits with code 1 and a clear message instead of reporting the container:
 
-| Check                  | Refused when                                                                                                                                                           |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Host `/proc`           | `AGENT_HOST_PROC` is not set; or `<root>/self` resolves to this process's own small container PID (the root is the container's own procfs); or the root cannot be read |
-| Host network namespace | The host name in the host's procfs differs from the container's (Docker gives a container on the host network the host's name, and a bridge container its id)          |
-| Disk paths             | A path does not exist, is not a directory, or is on the container's own file system (same device as `/`)                                                               |
+| Check                  | Refused when                                                                                                                                                                                                                                                                                                             |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Host `/proc`           | `AGENT_HOST_PROC` is not set; or `<root>/self` resolves to this process's own small container PID (the root is the container's own procfs); or the root cannot be read                                                                                                                                                   |
+| Host network namespace | The network interfaces this process sees (`/proc/self/net/dev`) differ from those of host PID 1 (`/host/proc/1/net/dev`): a container on a bridge network sees fewer, because the host has at least its bridge. (The host name cannot be used: it is per UTS namespace, so the host procfs shows the reader's own name.) |
+| Disk paths             | A path does not exist, is not a directory, or is on the container's own file system (same device as `/`)                                                                                                                                                                                                                 |
 
 Warnings, not refusals: no `AGENT_DISK_PATHS` (no disk usage is reported) and no `AGENT_HOST_OS_RELEASE` (no OS version is reported). Anything not configured is left out, never filled from the container.
 
@@ -40,7 +40,7 @@ Warnings, not refusals: no `AGENT_DISK_PATHS` (no disk usage is reported) and no
 - **Disk usage only for the paths you list**, and without per-volume I/O (it is left empty, not zero).
 - **GPU:** off by default. NVIDIA monitoring in a container needs the NVIDIA container toolkit on the host and the `deploy.resources.reservations.devices` block of the example. It is documented and **not verified** (no GPU host available to this project).
 - **The CPU load check** (generate load on the host and watch the agent's CPU follow it) is a manual check: run `stress` or a busy loop on the host and compare the dashboard.
-- **The heuristics are heuristics.** The procfs check relies on the agent's PID being small inside its container; an agent run with `pid: host` has a large PID and passes (it then really sees the host). A user who forces the host name with `uts: host` on a bridge network defeats the network check; the IP check at enrollment is the server's last line.
+- **The heuristics are heuristics.** The procfs check relies on the agent's PID being small inside its container; an agent run with `pid: host` has a large PID and passes (it then really sees the host). The network check compares interface lists, so a host with exactly the interfaces of the container's bridge view would pass (not possible while a Docker bridge exists); the IP check at enrollment is the server's last line.
 - **No `HEALTHCHECK`:** the agent has no port. Its health is the heartbeat the server already tracks.
 
 ## 3. Enrollment and upgrade

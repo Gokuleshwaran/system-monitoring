@@ -138,7 +138,7 @@ export function mapHostPath(view: HostView, path: string): string {
 
 /** A reader that asks the host's copy of the file. */
 export function createHostReader(view: HostView, base: ReadText): ReadText {
-  return (path) => base(mapHostPath(view, path));
+  return async (path) => base(mapHostPath(view, path));
 }
 
 /** Lists the process directories of the host's procfs. */
