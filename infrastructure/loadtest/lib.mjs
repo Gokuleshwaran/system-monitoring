@@ -33,6 +33,7 @@ const DEFAULTS = {
   outageStartSeconds: 20,
   outageSeconds: 30,
   revokeAtEnd: false,
+  tolerateTransient: false,
 };
 
 const NUMBER_FLAGS = {
@@ -53,6 +54,10 @@ export function parseSettings(argv, env) {
   const settings = { ...DEFAULTS };
   for (let i = 0; i < argv.length; i += 1) {
     const flag = argv[i];
+    if (flag === '--tolerate-transient') {
+      settings.tolerateTransient = true;
+      continue;
+    }
     if (flag === '--revoke-at-end') {
       settings.revokeAtEnd = true;
       continue;
@@ -119,6 +124,7 @@ export function createCounters() {
       expectedRejected: 0,
       rejected: {},
       errors: 0,
+      transient: 0,
       alreadyAccepted: 0,
       latencies: [],
     };
@@ -147,12 +153,21 @@ export function createCounters() {
 export function recordResult(
   counters,
   kind,
-  { status, ms, error, expected = false, alreadyAccepted = false },
+  {
+    status,
+    ms,
+    error,
+    expected = false,
+    transient = false,
+    alreadyAccepted = false,
+  },
 ) {
   const k = counters.kinds[kind];
   k.sent += 1;
   if (ms !== undefined) k.latencies.push(ms);
-  if (error) {
+  if (transient) {
+    k.transient += 1;
+  } else if (error) {
     k.errors += 1;
   } else if (status >= 200 && status < 300) {
     k.ok += 1;
@@ -180,6 +195,7 @@ export function buildReport(counters, { elapsedSeconds, settings }) {
       expected_rejected: k.expectedRejected,
       rejected: k.rejected,
       errors: k.errors,
+      transient: k.transient,
       latency_ms: {
         p50: percentile(k.latencies, 50),
         p95: percentile(k.latencies, 95),
@@ -201,6 +217,7 @@ export function buildReport(counters, { elapsedSeconds, settings }) {
       reorderRate: settings.reorderRate,
       badBatchRate: settings.badBatchRate,
       outageAgentShare: settings.outageAgentShare,
+      tolerateTransient: settings.tolerateTransient,
     },
     elapsed_seconds: Math.round(elapsedSeconds * 10) / 10,
     requests,
@@ -226,7 +243,7 @@ export function formatReport(report) {
         .map(([s, n]) => `${s}x${n}`)
         .join(' ') || '0';
     lines.push(
-      `  ${kind.padEnd(9)} sent ${e.sent}  ok ${e.ok}  already ${e.already_accepted}  expected-reject ${e.expected_rejected}  rejected ${rej}  errors ${e.errors}  p50 ${e.latency_ms.p50}  p95 ${e.latency_ms.p95}  p99 ${e.latency_ms.p99} ms`,
+      `  ${kind.padEnd(9)} sent ${e.sent}  ok ${e.ok}  already ${e.already_accepted}  expected-reject ${e.expected_rejected}  rejected ${rej}  errors ${e.errors}  transient ${e.transient}  p50 ${e.latency_ms.p50}  p95 ${e.latency_ms.p95}  p99 ${e.latency_ms.p99} ms`,
     );
   }
   const s = report.samples;

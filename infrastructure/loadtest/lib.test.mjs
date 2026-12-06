@@ -161,3 +161,27 @@ describe('outages', () => {
     assert.equal(inOutage(30_000, { ...s, outageSeconds: 0 }, true), false);
   });
 });
+
+describe('transient failures', () => {
+  it('are counted apart and never make the verdict unclean, while an unmarked error does', () => {
+    const settings = parseSettings(['--tolerate-transient'], env);
+    assert.equal(settings.tolerateTransient, true);
+    const c = createCounters();
+    recordResult(c, 'metrics', {
+      status: 0,
+      ms: 5,
+      error: 'refused',
+      transient: true,
+    });
+    recordResult(c, 'metrics', { status: 503, ms: 5, transient: true });
+    recordResult(c, 'metrics', { status: 200, ms: 5 });
+    const clean = buildReport(c, { elapsedSeconds: 10, settings });
+    assert.equal(clean.endpoints.metrics.transient, 2);
+    assert.equal(clean.verdict, 'clean');
+    recordResult(c, 'metrics', { status: 0, ms: 5, error: 'refused' });
+    assert.equal(
+      buildReport(c, { elapsedSeconds: 10, settings }).verdict,
+      'unexpected failures',
+    );
+  });
+});

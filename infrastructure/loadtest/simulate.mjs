@@ -10,7 +10,8 @@
 //
 // Settings (environment): SIM_BASE_URL, SIM_JWT_SECRET, SIM_SUPABASE_URL, SIM_ADMIN_USER_ID, SIM_CA_FILE (optional).
 // Options: --agents --seconds --seed --enroll-per-second --duplicate-rate --reorder-rate --bad-batch-rate
-// --outage-agent-share --outage-start-seconds --outage-seconds --revoke-at-end --report <file>
+// --outage-agent-share --outage-start-seconds --outage-seconds --tolerate-transient --revoke-at-end --report <file>
+// "sent" in the report counts samples generated; a sample is accepted only when the server acknowledged its batch.
 import { randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
@@ -34,6 +35,13 @@ const contracts = await import('../../packages/api-contracts/dist/index.js');
 const data = await import('../../packages/test-data/dist/index.js');
 
 const BATCH_MS = 5000;
+
+/** A failure that a real agent would retry later: no answer, a server error, or a rate limit. */
+const isTransient = (res) =>
+  res.error !== undefined ||
+  res.status === 0 ||
+  res.status >= 500 ||
+  res.status === 429;
 
 function makeClient(settings) {
   const ca = settings.caFile ? readFileSync(settings.caFile) : undefined;
@@ -181,6 +189,7 @@ export async function simulate(settings, log = () => {}) {
         ms: res.ms,
         error: res.error,
         expected,
+        transient: settings.tolerateTransient && isTransient(res),
         alreadyAccepted: res.json?.already_accepted === true,
       });
       if (res.status >= 200 && res.status < 300 && res.json) {
@@ -196,6 +205,37 @@ export async function simulate(settings, log = () => {}) {
         }
       }
       return res;
+    };
+    // Sends the queue in order, like the real agent: an item that meets a transient failure stays queued and is
+    // retried on the next tick; nothing behind it is sent before it. Returns true when the queue is empty.
+    const drain = async () => {
+      while (queue.length > 0) {
+        const item = queue[0];
+        if (!item.metricsDone) {
+          const res = await send(
+            'metrics',
+            '/api/v1/agent/metrics',
+            item.batch,
+          );
+          if (isTransient(res)) return false;
+          item.metricsDone = true;
+          if (res.status < 300 && rng() < settings.duplicateRate) {
+            counters.injected.duplicates += 1;
+            await send('metrics', '/api/v1/agent/metrics', item.batch);
+          }
+        }
+        if (!item.topDone) {
+          const res = await send(
+            'top',
+            '/api/v1/agent/processes/top',
+            item.top,
+          );
+          if (isTransient(res)) return false;
+          item.topDone = true;
+        }
+        queue.shift();
+      }
+      return true;
     };
     for (let k = 0; ; k += 1) {
       const windowStart = startMs + k * BATCH_MS;
@@ -229,7 +269,11 @@ export async function simulate(settings, log = () => {}) {
         devices: batch.devices.length,
         snapshots: 1,
       };
-      queue.push({ batch, top, sizes });
+      queue.push({ batch, top, sizes, metricsDone: false, topDone: false });
+      counters.samples.sent.fast += sizes.fast;
+      counters.samples.sent.slow += sizes.slow;
+      counters.samples.sent.devices += sizes.devices;
+      counters.samples.sent.snapshots += sizes.snapshots;
       const elapsed = Date.now() - startMs;
       if (inOutage(elapsed, settings, hasOutage)) {
         counters.injected.outageBatches += 1;
@@ -288,23 +332,7 @@ export async function simulate(settings, log = () => {}) {
         queue.push(held);
         held = null;
       }
-      while (queue.length > 0) {
-        const item = queue.shift();
-        const res = await send('metrics', '/api/v1/agent/metrics', item.batch);
-        counters.samples.sent.fast += item.sizes.fast;
-        counters.samples.sent.slow += item.sizes.slow;
-        counters.samples.sent.devices += item.sizes.devices;
-        await send('top', '/api/v1/agent/processes/top', item.top);
-        counters.samples.sent.snapshots += item.sizes.snapshots;
-        if (
-          res.status >= 200 &&
-          res.status < 300 &&
-          rng() < settings.duplicateRate
-        ) {
-          counters.injected.duplicates += 1;
-          await send('metrics', '/api/v1/agent/metrics', item.batch);
-        }
-      }
+      await drain();
       if (rng() < settings.badBatchRate) {
         counters.injected.badBatches += 1;
         const bad = {
@@ -315,12 +343,11 @@ export async function simulate(settings, log = () => {}) {
         await send('metrics', '/api/v1/agent/metrics', bad, { expected: true });
       }
     }
-    // A final flush of anything still waiting (a late outage or a held batch).
-    for (const item of [...queue, ...(held ? [held] : [])]) {
-      await send('metrics', '/api/v1/agent/metrics', item.batch);
-      counters.samples.sent.fast += item.sizes.fast;
-      counters.samples.sent.slow += item.sizes.slow;
-      counters.samples.sent.devices += item.sizes.devices;
+    // A final flush: a few more attempts, so a stack that is just coming back has time to take the backlog.
+    if (held !== null) queue.push(held);
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      if (await drain()) break;
+      await sleep(2000);
     }
   }
 

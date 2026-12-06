@@ -136,9 +136,9 @@ describe('simulate against a fake API', () => {
             '--outage-agent-share',
             '0.34',
             '--outage-start-seconds',
-            '0',
-            '--outage-seconds',
             '5',
+            '--outage-seconds',
+            '6',
           ],
           {
             SIM_BASE_URL: url,

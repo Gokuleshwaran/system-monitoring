@@ -23,6 +23,8 @@ node infrastructure/loadtest/simulate.mjs --agents 100 --seconds 600 --seed 1 --
 | Exit code         | `0` when there is no unexpected rejection or error; `1` otherwise; `2` for a bad setting                                                                                                                                                                                             |
 | Clean-up          | `--revoke-at-end` revokes the simulated agents. The machine rows stay: **reset the database between runs** (`supabase db reset`)                                                                                                                                                     |
 
+**Retry, like the real agent.** Metric batches and top-process snapshots go out in order from a queue: an item that meets a transient failure (no answer, a 5xx, or a 429) stays queued and is retried on the next tick, and nothing behind it is sent first; at the end of the run the simulator makes a few more attempts to drain the queue. `samples.sent` counts samples **generated**; `samples.accepted` counts samples the server acknowledged, so a gap between them is data that was never delivered. For fault scenarios use `--tolerate-transient`: transient failures are then counted apart (`transient`) and do not make the verdict unclean, while a 4xx that was not caused on purpose still does.
+
 Outages longer than the server's accepted sample age (30 days) are not a concern here; keep outages short (seconds to minutes) as the queue of a real agent would.
 
 ## 2. Comparing the report with the server (E11-6 integrity)
