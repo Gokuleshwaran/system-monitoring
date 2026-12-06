@@ -132,3 +132,14 @@ Known gaps (E11-3): not run against the real stack; the 30-day history seeding w
 | E11-AC-002 | SMD-146 | `docs/testing/integrity-and-accuracy.md` section 2 | Accuracy check on each real host; live CPU, memory, disk, network, GPU under a known load                      | Within the stated tolerances                        |        | Not run |         |
 
 Known gaps (E11-5, E11-6): nothing has run on the real stack or a real host; database outage beyond pooler limits, disk full and partial partitions are not scripted; Windows OS version and the primary IPv4 are compared by hand.
+
+## E12-2, E12-3, E12-7 (SMD-155, SMD-156, SMD-160)
+
+| ID         | Story   | File                                                                                   | Scenario                                                                                                       | Expected                                         | Actual | Status  | Defects |
+| ---------- | ------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ------ | ------- | ------- |
+| E12-UT-001 | SMD-155 | `infrastructure/scripts/coverage-lib.test.mjs`                                         | Lines summed per module without test files, folder prefixes, Windows paths, a gate that measures nothing fails | Gate logic correct                               |        | Not run |         |
+| E12-UT-002 | SMD-156 | `infrastructure/scripts/exceptions-lib.test.mjs`                                       | Ignore file parsing, expired, missing reason, bad date, duplicate, over 90 days, ignored but not listed        | Exceptions enforced                              |        | Not run |         |
+| E12-CI-001 | SMD-155 | CI job `coverage`                                                                      | Unit tests with coverage; critical-module table in the job summary                                             | Report written; gate enforced once numbers known |        | Not run |         |
+| E12-CI-002 | SMD-156 | CI jobs `images`, `docker-agent`, `codeql`, `dependency-review`, `security-exceptions` | Trivy on four images (high and critical, fixed only), CodeQL, dependency review, exception expiry              | No unexcepted high or critical finding           |        | Not run |         |
+
+Known gaps (E12-2, E12-3, E12-7): the coverage gate starts as a report; the branch protection, push protection and Environments are owner actions and do not exist yet; CodeQL and dependency review are first exercised by this pull request.

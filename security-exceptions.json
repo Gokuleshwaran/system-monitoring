@@ -1,0 +1,4 @@
+{
+  "comment": "Every ignored scan finding needs a reason and an expiry date (at most 90 days ahead). Also add the id to .trivyignore. An expired entry fails CI.",
+  "exceptions": []
+}
