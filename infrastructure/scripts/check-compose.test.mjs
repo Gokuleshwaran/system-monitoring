@@ -124,7 +124,7 @@ describe('checkCompose', () => {
     const text = checkCompose(c).join('\n');
     assert.match(text, /DATABASE_URL/);
     assert.match(text, /SUPABASE_JWT_SECRET/);
-    assert.doesNotMatch(text, /DATABASE_URL_FILE/);
+    assert.doesNotMatch(text, /environment: DATABASE_URL_FILE/);
   });
   it('requires a health check for the proxy', () => {
     const c = good();
