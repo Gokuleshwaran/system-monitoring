@@ -14,6 +14,7 @@ import {
   existsSync,
   chmodSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -209,15 +210,39 @@ async function main() {
     writeFileSync(join(stage, 'NODE_VERSION'), `${pins.version}\n`);
   }
 
+  // The Windows service wrapper (WinSW), pinned and verified, shipped only in the Windows archive.
+  if (options.os === 'win32' && !options.noRuntime) {
+    const pins = JSON.parse(
+      readFileSync(join(here, 'node-runtime.json'), 'utf8'),
+    );
+    const winsw = pins.winsw;
+    const response = await fetch(winsw.url);
+    if (!response.ok)
+      throw new Error(`download failed (${response.status}): ${winsw.url}`);
+    const wrapperPath = join(work, winsw.file);
+    writeFileSync(wrapperPath, Buffer.from(await response.arrayBuffer()));
+    if (sha256File(wrapperPath) !== winsw.sha256) {
+      throw new Error(
+        `the service wrapper does not match its pinned SHA-256: ${winsw.file}`,
+      );
+    }
+    mkdirSync(join(stage, 'service'), { recursive: true });
+    cpSync(wrapperPath, join(stage, 'service', 'SmdAgent.exe'));
+    writeFileSync(
+      join(stage, 'service', 'WRAPPER_VERSION'),
+      `WinSW ${winsw.version}\n`,
+    );
+  }
+
   // Install scripts, config template, version.
   const osDir = options.os === 'win32' ? 'windows' : 'linux';
   cpSync(join(here, 'agent', osDir), join(stage, 'install'), {
     recursive: true,
   });
   // A checkout may not keep the executable bit (Windows, some CI setups); the archive must.
-  for (const script of ['install.sh', 'uninstall.sh']) {
-    const file = join(stage, 'install', script);
-    if (existsSync(file)) chmodSync(file, 0o755);
+  for (const script of readdirSync(join(stage, 'install'))) {
+    if (script.endsWith('.sh'))
+      chmodSync(join(stage, 'install', script), 0o755);
   }
   cpSync(
     join(here, 'agent', 'agent.env.example'),

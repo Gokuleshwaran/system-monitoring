@@ -204,6 +204,43 @@ jobs:
           test ! -e "$T/etc" && test ! -e "$T/var"
           echo tamper >> VERSION
           if ./install/install.sh --force; then echo "a changed file must be refused" >&2; exit 1; fi
+      - name: systemd service (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          set -eu
+          mkdir ext2 && tar -xzf dist-packages/smd-agent-*-linux-x64.tar.gz -C ext2
+          cd ext2/smd-agent-*-linux-x64
+          sudo ./install/install.sh
+          sudo ./install/install-service.sh --no-start
+          systemd-analyze verify /etc/systemd/system/smd-agent.service
+          # The sandbox score is reported, not gated (decision W: checked, not promised).
+          systemd-analyze security smd-agent.service --no-pager | tail -12
+          # Collection under the sandbox: the same unit, running the read-only diagnostics once.
+          sed -e 's#^ExecStart=\(.*\)#ExecStart=\1 diagnostics#' -e 's#^Type=simple#Type=oneshot#' -e 's#^Restart=on-failure#Restart=no#' \
+            -e '/^\[Service\]/a StandardOutput=file:/var/tmp/smd-diagnostics.json' \
+            /etc/systemd/system/smd-agent.service | sudo tee /etc/systemd/system/smd-agent-diag.service >/dev/null
+          sudo systemctl daemon-reload
+          sudo systemctl start smd-agent-diag || { sudo journalctl -u smd-agent-diag --no-pager | tail -40; exit 1; }
+          sudo cat /var/tmp/smd-diagnostics.json
+          test "$(sudo jq -r .host_identity.hostname /var/tmp/smd-diagnostics.json)" = "$(hostname)"
+          test "$(sudo jq -r .host_identity.process_count /var/tmp/smd-diagnostics.json)" -gt 20
+          sudo jq -e '[.collectors[] | select(.status != "ok" and .id != "nvidia.gpu")] | length == 0' /var/tmp/smd-diagnostics.json
+          sudo rm -f /etc/systemd/system/smd-agent-diag.service /var/tmp/smd-diagnostics.json
+          # The real unit starts under the dedicated user and the sandbox does not stop it.
+          sudo systemctl daemon-reload
+          sudo systemctl start smd-agent
+          sleep 8
+          sudo journalctl -u smd-agent --no-pager -o cat | tee /tmp/journal.txt | tail -20
+          grep -q "Agent started" /tmp/journal.txt
+          if grep -E "Failed at step|status=2[0-9][0-9]/" /tmp/journal.txt; then echo "the sandbox stopped the service" >&2; exit 1; fi
+          sudo systemctl stop smd-agent || true
+          # A failed enrollment installs nothing and leaves no token behind.
+          sudo ./install/uninstall-service.sh
+          test ! -e /etc/systemd/system/smd-agent.service
+          printf 'smdt_%s' "$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n')" > "$RUNNER_TEMP/token"
+          if sudo ./install/install-service.sh --enroll-token-file "$RUNNER_TEMP/token"; then echo "enrollment cannot succeed without a server" >&2; exit 1; fi
+          test ! -e /etc/systemd/system/smd-agent.service
+          sudo ./install/uninstall.sh --purge
       - name: Extract, start, install and uninstall (Windows)
         if: runner.os == 'Windows'
         shell: powershell
@@ -233,6 +270,45 @@ jobs:
           if ((Test-Path $inst) -or -not (Test-Path $data)) { throw 'uninstall must keep the data' }
           & powershell -NoProfile -ExecutionPolicy Bypass -File "$dir\install\uninstall.ps1" -InstallRoot $inst -DataRoot $data -Purge
           if (Test-Path $data) { throw 'purge must remove the data' }
+
+      - name: Windows service (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = (Get-ChildItem dist-packages -Filter 'smd-agent-*-windows-x64.zip').FullName
+          Expand-Archive -Path $zip -DestinationPath ext2
+          $dir = (Get-ChildItem ext2 | Select-Object -First 1).FullName
+          $t = Join-Path $env:RUNNER_TEMP 'agent-service'
+          $inst = "$t\prog"; $data = "$t\data"
+          & powershell -NoProfile -ExecutionPolicy Bypass -File "$dir\install\install.ps1" -InstallRoot $inst -DataRoot $data
+          if ($LASTEXITCODE -ne 0) { throw 'install failed' }
+          & powershell -NoProfile -ExecutionPolicy Bypass -File "$dir\install\install-service.ps1" -InstallRoot $inst -DataRoot $data -NoStart
+          if ($LASTEXITCODE -ne 0) { throw 'service install failed' }
+          $svc = Get-CimInstance Win32_Service -Filter "Name='SmdAgent'"
+          if ($svc.StartName -ne 'NT SERVICE\SmdAgent') { throw "wrong account: $($svc.StartName)" }
+          if ($svc.StartMode -ne 'Auto') { throw "wrong start mode: $($svc.StartMode)" }
+          $failure = (& sc.exe qfailure SmdAgent) -join "`n"
+          if ($failure -notmatch 'RESTART') { throw "no restart actions:`n$failure" }
+          if (((& net.exe localgroup 'Performance Monitor Users') -join "`n") -notmatch 'SmdAgent') { throw 'not a member of Performance Monitor Users' }
+          Start-Service SmdAgent
+          Start-Sleep -Seconds 20
+          Get-ChildItem "$data\logs" | ForEach-Object { "--- $($_.Name)"; Get-Content $_.FullName -Tail 12 }
+          $logs = (Get-ChildItem "$data\logs" | ForEach-Object { Get-Content $_.FullName -Raw }) -join "`n"
+          if ($logs -notmatch 'Agent started') { throw 'the service did not start the agent' }
+          $events = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'SmdAgent' } -MaxEvents 5 -ErrorAction SilentlyContinue
+          if (-not $events) { throw 'no lifecycle events in the Windows Event Log' }
+          & powershell -NoProfile -ExecutionPolicy Bypass -File "$dir\install\uninstall-service.ps1" -InstallRoot $inst
+          if (Get-Service -Name SmdAgent -ErrorAction SilentlyContinue) { throw 'the service was not removed' }
+          # A failed enrollment installs nothing and leaves no token behind.
+          Set-Content "$t\token" ('smdt_' + ('a' * 43))
+          $ErrorActionPreference = 'Continue'
+          & powershell -NoProfile -ExecutionPolicy Bypass -File "$dir\install\install-service.ps1" -InstallRoot $inst -DataRoot $data -EnrollTokenFile "$t\token" 2>&1 | Out-Null
+          $enrollExit = $LASTEXITCODE
+          $ErrorActionPreference = 'Stop'
+          if ($enrollExit -eq 0) { throw 'enrollment cannot succeed without a server' }
+          if (Get-Service -Name SmdAgent -ErrorAction SilentlyContinue) { throw 'a failed enrollment left a service behind' }
+          if (Test-Path "$data\config\enrollment.token") { throw 'the enrollment token was left behind' }
 
   # Builds the API, worker and web images and checks what can be checked without a database or a network: the images
   # start as a non-root user on a Node.js 22.15+ runtime, refuse a missing configuration, run with a read-only root
@@ -306,6 +382,84 @@ jobs:
           grep -qi '^content-security-policy: .*https://other.example.test' headers2.txt
           ! grep -q 'api.example.test' page2.html
           docker rm -f web web2 >/dev/null
+
+  # The Docker agent on a real Linux host (E10-5, E10-6): the image builds, runs non-root, refuses a container that
+  # would report itself instead of the host, and with the reviewed settings reports the HOST's name, IP, memory,
+  # CPU count, OS, processes and volumes, not the container's.
+  docker-agent:
+    name: docker-agent
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: docker build -f infrastructure/docker/agent.Dockerfile --build-arg VERSION=ci --build-arg REVISION="$GITHUB_SHA" -t smd-agent:ci .
+      - name: Non-root, Node.js 22.15+, no secret in the image
+        run: |
+          set -eu
+          test "$(docker image inspect --format '{{.Config.User}}' smd-agent:ci)" = "65532:65532"
+          version=$(docker run --rm --entrypoint /nodejs/bin/node smd-agent:ci -p "process.versions.node")
+          node -e "const [a,b]='$version'.split('.').map(Number); if (a<22||(a===22&&b<15)) process.exit(1)"
+          if docker run --rm --entrypoint /nodejs/bin/node smd-agent:ci -e "const e=Object.keys(process.env).filter(k=>/SECRET|TOKEN|PASSWORD|DATABASE_URL|SERVICE_ROLE/i.test(k)); if(e.length){console.error(e.join());process.exit(1)}"; then :; else echo "a secret-like variable is baked in" >&2; exit 1; fi
+      - name: A container without the host view refuses to start
+        run: |
+          set +e
+          out=$(docker run --rm -e API_BASE_URL=https://monitoring.example.test smd-agent:ci 2>&1); code=$?
+          set -e
+          echo "$out"
+          test "$code" = 1
+          echo "$out" | grep -q AGENT_HOST_PROC
+      - name: A container on a bridge network refuses to start (it would register the bridge address)
+        run: |
+          set +e
+          out=$(docker run --rm -e API_BASE_URL=https://monitoring.example.test -e AGENT_HOST_PROC=/host/proc -v /proc:/host/proc:ro smd-agent:ci 2>&1); code=$?
+          set -e
+          echo "$out"
+          test "$code" = 1
+          echo "$out" | grep -q "host network namespace"
+      - name: A disk path inside the container's own file system is refused
+        run: |
+          set +e
+          out=$(docker run --rm --network host -e API_BASE_URL=https://monitoring.example.test -e AGENT_HOST_PROC=/host/proc -e AGENT_DISK_PATHS=/=/var/lib/smd-agent -v /proc:/host/proc:ro smd-agent:ci 2>&1); code=$?
+          set -e
+          echo "$out"
+          test "$code" = 1
+          echo "$out" | grep -q "container's own file system"
+      - name: With the reviewed settings the agent reports the host, not the container
+        run: |
+          set -eu
+          sudo mkdir -p /srv/smd-probe
+          sleep 3000 &
+          docker run --rm --network host --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 256 \
+            -e API_BASE_URL=https://monitoring.example.test -e AGENT_HOST_PROC=/host/proc \
+            -e AGENT_HOST_OS_RELEASE=/host/os-release -e AGENT_DISK_PATHS=/=/host/fs/root \
+            -v /proc:/host/proc:ro -v /etc/os-release:/host/os-release:ro -v /srv/smd-probe:/host/fs/root:ro \
+            -v smd-ci-state:/var/lib/smd-agent \
+            smd-agent:ci dist/index.js diagnostics > diagnostics.json 2> diagnostics.err || { cat diagnostics.err; exit 1; }
+          cat diagnostics.json
+          host_name=$(hostname)
+          host_mem=$(awk '/^MemTotal:/ {print $2 * 1024}' /proc/meminfo)
+          host_cpus=$(grep -c '^processor' /proc/cpuinfo)
+          host_os=$(. /etc/os-release; echo "$PRETTY_NAME")
+          host_procs=$(ls /proc | grep -c '^[0-9][0-9]*$')
+          host_ip=$(ip -4 route get 1.1.1.1 | awk '{for (i = 1; i <= NF; i++) if ($i == "src") print $(i + 1)}')
+          test "$(jq -r .host_identity.hostname diagnostics.json)" = "$host_name"
+          test "$(jq -r .host_identity.ram_total_bytes diagnostics.json)" = "$host_mem"
+          test "$(jq -r .host_identity.cpu_logical_cores diagnostics.json)" = "$host_cpus"
+          test "$(jq -r .host_identity.os_version diagnostics.json)" = "$host_os"
+          test "$(jq -r .primary_ipv4.ipv4 diagnostics.json)" = "$host_ip"
+          test "$(jq -c .host_identity.volumes diagnostics.json)" = '["/"]'
+          seen=$(jq -r .host_identity.process_count diagnostics.json)
+          echo "host processes: $host_procs, the agent sees: $seen"
+          test "$seen" -gt 20
+          test "$((seen * 100))" -ge "$((host_procs * 80))"
+          kill %1 || true
+      - name: The agent in the container sees no host files
+        run: |
+          set -eu
+          # The only host paths are the read-only /proc view and the listed empty probe directory.
+          docker run --rm --network host --entrypoint /nodejs/bin/node -v /srv/smd-probe:/host/fs/root:ro smd-agent:ci \
+            -e "const fs=require('fs'); if (fs.readdirSync('/host/fs/root').length!==0) process.exit(1); try { fs.readFileSync('/host/fs/root/../../etc/shadow'); process.exit(1) } catch { }"
 
   audit:
     name: audit

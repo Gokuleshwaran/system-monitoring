@@ -18,5 +18,12 @@
       "file": "node-v22.23.5-win-arm64.zip",
       "sha256": "c1856817f611738c77534efbff8a5a17990593eab24046bc8d2c23a77a160d13"
     }
+  },
+  "winsw": {
+    "_comment": "The Windows service wrapper shipped in the Windows archives (E10-3, decision W): WinSW 2.12.0, the .NET Framework 4.6.1 build (Windows 10 / Server 2016 and newer have it). Pinned by SHA-256 of the release asset https://github.com/winsw/winsw/releases/download/v2.12.0/WinSW.NET461.exe, recorded from the maintainers' release when it was pinned.",
+    "version": "v2.12.0",
+    "file": "WinSW.NET461.exe",
+    "url": "https://github.com/winsw/winsw/releases/download/v2.12.0/WinSW.NET461.exe",
+    "sha256": "b5066b7bbdfba1293e5d15cda3caaea88fbeab35bd5b38c41c913d492aadfc4f"
   }
 }
