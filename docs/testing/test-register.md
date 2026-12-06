@@ -145,6 +145,7 @@ Known gaps (E11-5, E11-6): nothing has run on the real stack or a real host; dat
 | E11-AT-001 | SMD-152 | `docs/testing/acceptance.md`                 | The release 1 acceptance checklist and the owner's sign-off                                                          | Every line with a result and evidence           |        | Not run |         |
 
 Known gaps: all of these are run books and checklists; none has been run. E11-11 waits for E8.
+
 ## E12-2, E12-3, E12-7 (SMD-155, SMD-156, SMD-160)
 
 | ID         | Story   | File                                                                                   | Scenario                                                                                                       | Expected                                         | Actual | Status  | Defects |
