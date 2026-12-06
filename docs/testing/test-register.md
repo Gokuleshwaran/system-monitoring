@@ -119,3 +119,16 @@ Known gaps (E11-2): history seeding for the 30-day read target is built with E11
 | E11-SK-001 | SMD-148 | `docs/testing/load-and-soak.md` section 4   | Soak with 100 simulated and 3 to 5 real agents over days                                                                                              | No failure, flat memory, no restart        |        | Not run |         |
 
 Known gaps (E11-3): not run against the real stack; the 30-day history seeding waits for E11-7; one source address means rate limits can answer 429.
+
+## E11-5 and E11-6 (SMD-145, SMD-146)
+
+| ID         | Story   | File                                               | Scenario                                                                                                       | Expected                                            | Actual | Status  | Defects |
+| ---------- | ------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ------ | ------- | ------- |
+| E11-UT-008 | SMD-145 | `infrastructure/loadtest/failure-lib.test.mjs`     | Scenario timelines (stop, start, kill), database container required, unknown scenario, recovery judging        | Correct plan and verdict                            |        | Not run |         |
+| E11-FR-001 | SMD-145 | `docs/testing/failure-and-recovery.md` section 1   | api-down, proxy-restart, worker-kill, db-down with retrying simulated agents                                   | All samples delivered, no unexpected failure, ready |        | Not run |         |
+| E11-FR-002 | SMD-145 | `docs/testing/failure-and-recovery.md` section 2   | Network loss, queue full, clock skew, restart mid-send, revoked credential, untrusted certificate (real agent) | As the approved design                              |        | Not run |         |
+| E11-UT-009 | SMD-146 | `infrastructure/loadtest/accuracy-lib.test.mjs`    | Tolerances, failure on a different value, an unreported value fails, an unreadable OS value is skipped         | Correct comparison                                  |        | Not run |         |
+| E11-AC-001 | SMD-146 | `docs/testing/integrity-and-accuracy.md` section 1 | Row counts against the report; duplicates, replays, reordering, invalid batches; units and ranges; retention   | Counts equal; nothing invented                      |        | Not run |         |
+| E11-AC-002 | SMD-146 | `docs/testing/integrity-and-accuracy.md` section 2 | Accuracy check on each real host; live CPU, memory, disk, network, GPU under a known load                      | Within the stated tolerances                        |        | Not run |         |
+
+Known gaps (E11-5, E11-6): nothing has run on the real stack or a real host; database outage beyond pooler limits, disk full and partial partitions are not scripted; Windows OS version and the primary IPv4 are compared by hand.
