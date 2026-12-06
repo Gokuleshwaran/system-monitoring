@@ -206,10 +206,21 @@ Details, options and the field-to-column map are in `docs/api/contracts.md` (SMD
 - **Images and secrets:** distroless Node 22 (non-root) pinned by digest, multi-stage, production dependencies only; tags are the commit SHA and the semantic version; Trivy scan, SBOM and attestation in the release job; the `*_FILE` convention for secrets (`DATABASE_URL_FILE`, `WORKER_DATABASE_URL_FILE`, `SUPABASE_JWT_SECRET_FILE`).
 - **Verification limits (stated):** images, Compose and the smoke test are verified in CI; the Windows service and the systemd unit need a real-host check; GPU in Docker is not verified.
 
+### X. Testing and quality (approved 2026-12-06, all recommendations; story SMD-141; details in `docs/testing/strategy.md`)
+
+- **Quality gate:** at least 80% line coverage on the critical modules only (validation, ingestion, authentication and the agent guard, the alert engine, the agent queue), as per-path Vitest thresholds in CI; tracked, not gated, elsewhere. The thresholds are switched on in E12-2 after the first full run shows the real numbers.
+- **Load and soak environment:** a local Supabase stack plus the real images on one dedicated machine or VM; never production; the cloud dev project is not used for load without approval and a cost check.
+- **Load generator:** a purpose-built Node simulator reusing the real contracts and agent transport (no new dependency; k6 not adopted), plus three to five real agents.
+- **Hardware matrix (available to the owner):** Ubuntu 24.04 or 22.04, Debian 12, Windows 11, Windows Server 2022, one NVIDIA GPU host. Anything else is reported as not verified.
+- **Security testing:** internal review per the security-review skill, the E6-13 attack suite against the full stack, automated scans, an OWASP ZAP baseline scan; no external penetration test unless requested.
+- **Acceptance:** a written checklist from the approved scope and decisions, signed off by the product owner.
+- **Performance targets (confirmed):** 100 agents at default intervals (about 50 requests per second); ingestion p95 under 200 ms; latest reads p95 under 300 ms; 30-day history reads p95 under 500 ms; evaluation cycle under 5 s; agent overhead under 2% of one core and under 100 MB (the Windows budget still waits for the owner).
+- **Defects:** severity S1 to S4 as defined in the strategy page; Bug issues linked "is caused by" to their story; a fix is re-tested by the same case; exit needs no open S1 or S2.
+
 ### Repository and tooling
 - Layout as in CLAUDE.md section 11. Node 22 LTS, pnpm workspaces, Zod for runtime validation, Vitest, Playwright, ESLint + Prettier, Husky hooks.
 - Trunk-based development with short-lived feature branches and pull-request review.
-- Load target to validate: 100 agents at default intervals.
+- Load target to validate: 100 agents at default intervals (decision X).
 
 ## Still deferred (not approved; do not assume)
 
