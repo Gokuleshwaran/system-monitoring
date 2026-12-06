@@ -20,6 +20,7 @@ import { useMemo } from 'react';
 import { LATEST_POLL_MS, useApi } from '../../lib/api';
 import { formatAgo, useReportLastUpdated } from '../app-shell';
 import { StatusBadge } from '../machine-inventory/machine-inventory';
+import { GpuContent } from './gpu-panel';
 import { LevelMeter } from '../metric-charts/level-meter';
 import { toSeries } from '../metric-charts/series';
 import { thresholdsFor } from '../metric-charts/thresholds';
@@ -43,13 +44,6 @@ const AGENT_STATE_TEXT = {
   moved: 'The agent of this record now reports from another address.',
   revoked: 'The agent of this record was revoked.',
   none: 'No agent has been enrolled on this address.',
-} as const;
-
-const GPU_REASON = {
-  unsupported:
-    'Not available: this machine has no supported GPU (NVIDIA only in this release).',
-  permission_denied: 'Not available: the agent is not allowed to read the GPU.',
-  supported: 'Not available: the agent is not reporting GPU data right now.',
 } as const;
 
 function Card({
@@ -264,20 +258,7 @@ function Cards({
       </Card>
 
       <Card title="GPU" sampledAt={gpu.sampled_at} now={now}>
-        {gpu.available ? (
-          <Rows
-            rows={[
-              ['Usage', formatPct(gpu.util_pct)],
-              ['Memory in use', formatBytes(gpu.mem_used_bytes)],
-              ['Temperature', formatNumber(gpu.temp_c, ' °C')],
-              ['Power', formatNumber(gpu.power_w, ' W')],
-            ]}
-          />
-        ) : (
-          <Unavailable>
-            {GPU_REASON[machine.capabilities.gpu_status]}
-          </Unavailable>
-        )}
+        <GpuContent machine={machine} m={m} now={now} />
       </Card>
 
       <Card title="Disk" sampledAt={disk.sampled_at} now={now}>

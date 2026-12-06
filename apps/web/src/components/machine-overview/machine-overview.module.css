@@ -67,3 +67,14 @@
   margin: var(--space-2) 0 0;
   padding-left: var(--space-4);
 }
+
+.subCard {
+  padding: var(--space-2) var(--space-3);
+  margin-top: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.subCard h4 {
+  margin: 0;
+}
