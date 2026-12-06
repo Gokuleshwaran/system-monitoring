@@ -29,7 +29,7 @@ Decision Y. Every job runs on every pull request and on push to `main`, in paral
 
 ## 3. The coverage gate
 
-`infrastructure/scripts/coverage-gates.json` lists the critical modules with a minimum share of lines (decision X: 80%). `coverage-report.mjs` fails a module below its minimum, **and a gate that matches no file** (a gate that measures nothing never passes). The job starts as a report and becomes enforcing with `--enforce` once the first numbers are read: a module below 80% gets its real floor written in the file with the reason, and the gap is recorded in the register, so the gate starts at what is true and only goes up.
+`infrastructure/scripts/coverage-gates.json` lists the critical modules with a minimum share of lines (decision X: 80%). `coverage-report.mjs` fails a module below its minimum, **and a gate that matches no file** (a gate that measures nothing never passes). The job **enforces** the gates (`--enforce`). First measured numbers (2026-12-06, unit tests only): validation 96%, authentication and security 92.1%, alert engine 92.2%, agent queue 98% (all at or above 80%), and **ingestion 53.4%**, below the target: its floor is set to 50% with the reason in the file (the routes and repositories are covered mainly by the integration and pgTAP tests, which this number does not include), and the gap is recorded in the register. A floor only goes up.
 
 ## 4. Scanning policy
 
