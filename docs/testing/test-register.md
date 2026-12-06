@@ -145,6 +145,7 @@ Known gaps (E11-5, E11-6): nothing has run on the real stack or a real host; dat
 | E12-BR-001 | SMD-165 | `docs/cicd/backup-and-recovery.md` section 3    | Restore drill into a fresh project                                                                                           | RTO 4 h, RPO 24 h, checks green           |        | Not run |         |
 
 Known gaps (E12-8 to E12-12): the migrate workflow, the deployment procedure, the rollback and restore drills and the monitoring steps have never been run; they need the Environments, a host and a Supabase project.
+
 ## E12-2, E12-3, E12-7 (SMD-155, SMD-156, SMD-160)
 
 | ID         | Story   | File                                                                                   | Scenario                                                                                                       | Expected                                         | Actual | Status  | Defects |
