@@ -14,7 +14,7 @@ WORKDIR /repo
 RUN corepack enable
 COPY . .
 RUN pnpm install --frozen-lockfile --filter @smd/api...
-RUN pnpm build:packages && pnpm --filter @smd/api build
+RUN pnpm --filter "@smd/api^..." build && pnpm --filter @smd/api build
 RUN pnpm --filter @smd/api --prod deploy /out
 
 FROM ${RUNTIME_IMAGE} AS runtime-base
