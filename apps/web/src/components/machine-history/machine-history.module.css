@@ -1,0 +1,42 @@
+.ranges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-4) 0;
+}
+
+/* The chosen range is also exposed through aria-pressed and a heavier weight, not colour alone. */
+.active {
+  font-weight: 700;
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+.note {
+  color: var(--color-text-muted);
+}
+
+.problem {
+  padding: var(--space-3);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius);
+  margin-bottom: var(--space-4);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+  gap: var(--space-4);
+}
+
+.card {
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.card h2 {
+  margin-top: 0;
+  font-size: 1.1rem;
+}

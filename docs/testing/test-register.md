@@ -145,6 +145,15 @@ Known gaps (E11-5, E11-6): nothing has run on the real stack or a real host; dat
 | E11-AT-001 | SMD-152 | `docs/testing/acceptance.md`                 | The release 1 acceptance checklist and the owner's sign-off                                                          | Every line with a result and evidence           |        | Not run |         |
 
 Known gaps: all of these are run books and checklists; none has been run. E11-11 waits for E8.
+## E12-4 to E12-6 (SMD-157, SMD-158, SMD-159)
+
+| ID         | Story            | File                                          | Scenario                                                                                                           | Expected                                    | Actual | Status  | Defects |
+| ---------- | ---------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------- | ------ | ------- | ------- |
+| E12-UT-003 | SMD-158          | `infrastructure/release/release-lib.test.mjs` | Tag grammar, version equality with the agent files, changelog section extraction, bumps, image tags without latest | Release rules enforced                      |        | Not run |         |
+| E12-RL-001 | SMD-157          | `.github/workflows/release.yml` (dry run)     | Build and scan the four images and the two agent archives; SBOMs; nothing published                                | Green dry run                               |        | Not run |         |
+| E12-RL-002 | SMD-157, SMD-159 | `.github/workflows/release.yml` (first tag)   | Images pushed with version and commit tags, attestations, draft release with archives, sums and notes              | Draft release complete; attestations verify |        | Not run |         |
+
+Known gaps (E12-4 to E12-6): the workflow has never run (it can be dispatched only after it is merged); GHCR package visibility is an owner action after the first push.
 
 ## E12-2, E12-3, E12-7 (SMD-155, SMD-156, SMD-160)
 
