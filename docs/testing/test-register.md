@@ -145,3 +145,13 @@ Known gaps (E11-5, E11-6): nothing has run on the real stack or a real host; dat
 | E11-AT-001 | SMD-152 | `docs/testing/acceptance.md`                 | The release 1 acceptance checklist and the owner's sign-off                                                          | Every line with a result and evidence           |        | Not run |         |
 
 Known gaps: all of these are run books and checklists; none has been run. E11-11 waits for E8.
+## E12-2, E12-3, E12-7 (SMD-155, SMD-156, SMD-160)
+
+| ID         | Story   | File                                                                                   | Scenario                                                                                                       | Expected                                         | Actual | Status  | Defects |
+| ---------- | ------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ------ | ------- | ------- |
+| E12-UT-001 | SMD-155 | `infrastructure/scripts/coverage-lib.test.mjs`                                         | Lines summed per module without test files, folder prefixes, Windows paths, a gate that measures nothing fails | Gate logic correct                               |        | Not run |         |
+| E12-UT-002 | SMD-156 | `infrastructure/scripts/exceptions-lib.test.mjs`                                       | Ignore file parsing, expired, missing reason, bad date, duplicate, over 90 days, ignored but not listed        | Exceptions enforced                              |        | Not run |         |
+| E12-CI-001 | SMD-155 | CI job `coverage`                                                                      | Unit tests with coverage; critical-module table in the job summary                                             | Report written; gate enforced once numbers known |        | Not run |         |
+| E12-CI-002 | SMD-156 | CI jobs `images`, `docker-agent`, `codeql`, `dependency-review`, `security-exceptions` | Trivy on four images (high and critical, fixed only), CodeQL, dependency review, exception expiry              | No unexcepted high or critical finding           |        | Not run |         |
+
+Known gaps (E12-2, E12-3, E12-7): **ingestion coverage is 53.4% from unit tests against the 80% target (floor 50%, defect-style gap to close with more tests or by counting the integration tests)**; the branch protection, push protection and Environments are owner actions and do not exist yet; CodeQL and dependency review are first exercised by this pull request.
