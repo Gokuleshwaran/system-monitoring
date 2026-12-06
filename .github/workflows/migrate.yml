@@ -1,0 +1,104 @@
+# Applies the database migrations to a named Supabase project (E12-8, decision Y). Manual only: nothing runs it
+# automatically. It always starts with a dry run; the real push needs dry_run = false, and for production also a
+# confirmed backup (an input you set only after checking it) and the approval of the `production` Environment's
+# required reviewer. A destructive migration additionally needs destructive_approved = true.
+# Not yet exercised: it needs the Environments and their secrets (docs/cicd/environments-and-secrets.md).
+name: migrate
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target environment (a GitHub Environment with its secrets)'
+        type: choice
+        options: [dev, production]
+        required: true
+      since:
+        description: 'Git ref of the last release: migrations added since it are scanned for destructive statements'
+        type: string
+        required: true
+      dry_run:
+        description: 'List what would be applied; change nothing'
+        type: boolean
+        default: true
+      backup_confirmed:
+        description: 'Production only: a backup was taken and its restorability confirmed (docs/cicd/backup-and-recovery.md)'
+        type: boolean
+        default: false
+      destructive_approved:
+        description: 'The owner explicitly approved the destructive statements the check lists'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migrate-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Names, and destructive statements since the last release
+        env:
+          SINCE: ${{ inputs.since }}
+          APPROVED: ${{ inputs.destructive_approved }}
+        run: |
+          set -eu
+          if [ "$APPROVED" = "true" ]; then
+            node infrastructure/release/check-migrations.mjs --since "$SINCE" --approved
+          else
+            node infrastructure/release/check-migrations.mjs --since "$SINCE"
+          fi
+      - name: Every migration applies to a fresh database and the database tests pass
+        run: |
+          pnpm exec supabase start -x gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+          pnpm exec supabase db reset
+          pnpm exec supabase test db
+      - if: always()
+        run: pnpm exec supabase stop --no-backup
+
+  apply:
+    name: apply (${{ inputs.environment }})
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: ${{ inputs.environment }}
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+    steps:
+      - name: A production push needs a confirmed backup
+        if: inputs.environment == 'production' && !inputs.dry_run && !inputs.backup_confirmed
+        run: |
+          echo "production migration refused: set backup_confirmed after confirming a backup" >&2
+          exit 1
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Link the project
+        env:
+          PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+        run: pnpm exec supabase link --project-ref "$PROJECT_REF"
+      - name: Dry run (lists the migrations that would be applied)
+        run: pnpm exec supabase db push --dry-run
+      - name: Apply
+        if: ${{ !inputs.dry_run }}
+        run: pnpm exec supabase db push

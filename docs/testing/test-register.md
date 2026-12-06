@@ -144,6 +144,18 @@ Known gaps (E11-5, E11-6): nothing has run on the real stack or a real host; dat
 | E12-DG-002 | SMD-171                   | Fresh-reader walkthrough of the whole documentation set | A reader who did not write it follows the set from `docs/README.md`                          | No missing step, no wrong term      |        | Not run |         |
 
 Known gaps (E12-13 to E12-18): no guide has been followed by a second person; the dashboard guide predates the finished E8 interface; first-administrator creation is SQL only.
+## E12-8 to E12-12 (SMD-161 to SMD-165)
+
+| ID         | Story   | File                                            | Scenario                                                                                                                     | Expected                                  | Actual | Status  | Defects |
+| ---------- | ------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | ------ | ------- | ------- |
+| E12-UT-004 | SMD-161 | `infrastructure/release/migration-lib.test.mjs` | Additive SQL passes; drops, type changes, renames, truncate, delete, set not null found; comments and strings ignored; names | Destructive statements found              |        | Not run |         |
+| E12-MG-001 | SMD-161 | `.github/workflows/migrate.yml` on dev          | Dry run, then apply to the dev project with the Environment and its secrets                                                  | Dry run lists the migrations; apply clean |        | Not run |         |
+| E12-DP-001 | SMD-162 | `docs/cicd/deployment-procedure.md`             | First install and an upgrade on a real host from published images                                                            | Checklist and smoke test pass             |        | Not run |         |
+| E12-RB-001 | SMD-163 | `docs/cicd/rollback.md` section 3               | The rollback drill on the local full stack: roll back to the previous version and forward again                              | Each under ten minutes, no data lost      |        | Not run |         |
+| E12-OP-001 | SMD-164 | `docs/cicd/operations.md`                       | Monitoring and maintenance steps on a running stack                                                                          | Steps work as written                     |        | Not run |         |
+| E12-BR-001 | SMD-165 | `docs/cicd/backup-and-recovery.md` section 3    | Restore drill into a fresh project                                                                                           | RTO 4 h, RPO 24 h, checks green           |        | Not run |         |
+
+Known gaps (E12-8 to E12-12): the migrate workflow, the deployment procedure, the rollback and restore drills and the monitoring steps have never been run; they need the Environments, a host and a Supabase project.
 
 ## E12-4 to E12-6 (SMD-157, SMD-158, SMD-159)
 
