@@ -1,5 +1,6 @@
 // Linux disk and network collectors (E4-11): totals for the slow sample and per-device detail.
 import { statfs } from 'node:fs/promises';
+import type { DiskPath } from './host-view.js';
 import type {
   RawDiskIo,
   RawNetTotals,
@@ -155,6 +156,52 @@ export function createVolumesCollector(
       }
       if (volumes.length === 0 && denied > 0) {
         return unavailable('permission_denied');
+      }
+      return ok(volumes);
+    },
+  };
+}
+
+/**
+ * The volumes an admin listed (`AGENT_DISK_PATHS`), for the Docker agent: each is a host path mounted read-only into the
+ * container, reported under the host's name for it. The container's own mount table is never read, so its overlay root
+ * cannot be reported as `/`. Per-volume I/O is not available this way and is left empty, never zero.
+ */
+export function createExplicitVolumesCollector(
+  paths: readonly DiskPath[],
+  stat: StatFs = realStatFs,
+): Collector<readonly RawVolume[]> {
+  return {
+    id: 'linux.volumes',
+    group: 'devices',
+    async collect() {
+      if (paths.length === 0) {
+        return unavailable('unsupported', 'no disk paths configured');
+      }
+      const volumes: RawVolume[] = [];
+      let denied = 0;
+      for (const disk of paths) {
+        try {
+          const stats = await stat(disk.path);
+          const totalBytes = stats.blocks * stats.bsize;
+          const usedBytes = (stats.blocks - stats.bfree) * stats.bsize;
+          if (!(totalBytes > 0) || usedBytes < 0) continue;
+          volumes.push({
+            device: disk.name,
+            usedBytes,
+            totalBytes,
+            readBytes: null,
+            writeBytes: null,
+          });
+        } catch (error) {
+          if (classifyReadError(error) === 'permission_denied') denied += 1;
+          // One unreadable path does not hide the others.
+        }
+      }
+      if (volumes.length === 0) {
+        return denied > 0
+          ? unavailable('permission_denied')
+          : unavailable('error', 'no configured disk path could be read');
       }
       return ok(volumes);
     },

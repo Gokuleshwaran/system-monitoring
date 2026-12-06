@@ -72,7 +72,10 @@ export function createMemoryCollector(
 /** Host details, read once at start and again when the heartbeat asks. Missing pieces are left out. */
 export function createSystemCollector(
   read: ReadText = readProcFile,
-  host: { hostname: () => string; arch: () => string } = { hostname, arch },
+  host: {
+    hostname: () => string | Promise<string>;
+    arch: () => string;
+  } = { hostname, arch },
 ): Collector<HostMetadata> {
   return {
     id: 'linux.system',
@@ -80,8 +83,12 @@ export function createSystemCollector(
     async collect() {
       const metadata: { -readonly [K in keyof HostMetadata]: HostMetadata[K] } =
         { arch: host.arch() };
-      const name = host.hostname();
-      if (name.length > 0) metadata.hostname = name.slice(0, 253);
+      try {
+        const name = (await host.hostname()).trim();
+        if (name.length > 0) metadata.hostname = name.slice(0, 253);
+      } catch {
+        // The host name is optional detail; a read that fails leaves it out.
+      }
 
       const cpuinfo = await readOrUnavailable(read, '/proc/cpuinfo');
       if (!isUnavailable(cpuinfo))

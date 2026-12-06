@@ -1,0 +1,52 @@
+# Example Compose file for the Linux Docker agent (E10-5, decision W). Placeholders only: nothing here is a secret.
+# Read docs/packaging/docker-agent.md first: every line below is part of the reviewed set of permissions.
+#
+# 1. On the host, make an EMPTY directory on each file system you want reported and note its name, for example:
+#      sudo mkdir -p /srv/smd-probe          (on the file system that holds /)
+#      sudo mkdir -p /data/smd-probe         (on the file system mounted at /data)
+#    Only these empty directories are mounted. The container never sees the host's files.
+# 2. Enroll once (the token is a file, never a command-line value):
+#      docker compose run --rm smd-agent dist/index.js enroll --token-file /run/secrets/enrollment_token
+#    (add the enrollment_token secret below for that run), then remove the token and start the agent.
+services:
+  smd-agent:
+    image: ghcr.io/OWNER/smd-agent:VERSION # a version tag, never "latest"
+    restart: unless-stopped
+    network_mode: host # required: the agent must see the host's real IP, not a bridge address
+    read_only: true
+    user: '65532:65532'
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    pids_limit: 256
+    mem_limit: 256m
+    cpus: 0.5
+    environment:
+      API_BASE_URL: https://monitoring.example.com
+      AGENT_HOST_PROC: /host/proc
+      AGENT_HOST_OS_RELEASE: /host/os-release
+      # host-name=container-path, one per file system to report
+      AGENT_DISK_PATHS: '/=/host/fs/root,/data=/host/fs/data'
+      # AGENT_CA_FILE: /run/secrets/ca.pem # only for a private CA
+    volumes:
+      - /proc:/host/proc:ro
+      - /etc/os-release:/host/os-release:ro
+      - /srv/smd-probe:/host/fs/root:ro
+      - /data/smd-probe:/host/fs/data:ro
+      - smd-agent-state:/var/lib/smd-agent
+    # secrets:            # only for a credential file you manage yourself (the agent cannot rotate it)
+    #   - smd_agent_credential
+    # NVIDIA GPU (optional, off by default; needs the NVIDIA container toolkit on the host):
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [utility]
+
+volumes:
+  smd-agent-state:
+
+# secrets:
+#   smd_agent_credential:
+#     file: ./credential.json
