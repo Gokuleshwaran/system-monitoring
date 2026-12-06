@@ -93,7 +93,7 @@ jobs:
       # Server-only code and secrets must not reach the browser (built packages and the web bundle).
       - run: pnpm check:bundle
       # The archive building blocks (E10-2): checksums, manifest, content scan, dependency closure.
-      - run: node --test "infrastructure/packaging/*.test.mjs" "infrastructure/scripts/*.test.mjs" "infrastructure/loadtest/*.test.mjs"
+      - run: node --test "infrastructure/packaging/*.test.mjs" "infrastructure/scripts/*.test.mjs" "infrastructure/loadtest/*.test.mjs" "infrastructure/release/*.test.mjs"
 
   # Runs the real collectors for 60 s on real Linux and Windows machines and fails on any collector error,
   # rejected value or missing kind of output. The runners have no NVIDIA GPU, so the GPU must report
