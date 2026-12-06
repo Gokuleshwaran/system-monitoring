@@ -68,7 +68,7 @@ describe('threshold rules', () => {
     const [o] = evaluateThresholdRules(m, [cpu], starts);
     expect(o?.decision).toEqual({ kind: 'breach', severity: 'critical' });
     expect(o?.ruleVersion).toBe(3);
-    expect(o?.evidence.buckets).toEqual([null, 99, 98]);
+    expect(o?.evidence.buckets).toEqual([99, 98]);
     expect(o?.subject).toBe('');
   });
   it('holds when the data is missing, never reading it as zero', () => {

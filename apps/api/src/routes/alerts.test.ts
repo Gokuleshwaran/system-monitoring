@@ -141,7 +141,8 @@ describe('guards', () => {
     for (const id of ['D7', 'D8', 'D10', 'D11', 'D12']) {
       expect(guards.get(id), id).toBe('viewer');
     }
-    expect(test!.routes).toHaveLength(6);
+    expect(guards.get('S5')).toBe('admin');
+    expect(test!.routes).toHaveLength(7);
   });
 });
 

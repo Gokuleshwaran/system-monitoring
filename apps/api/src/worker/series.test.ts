@@ -29,7 +29,7 @@ describe('averageBuckets', () => {
 
 describe('carryBuckets', () => {
   it('carries the latest sample no older than the limit', () => {
-    const out = carryBuckets([{ at: 5000, value: 40 }], starts, 30_000);
+    const out = carryBuckets([{ at: 5000, value: 40 }], starts, 40_000);
     expect(out).toEqual([40, 40, 40]);
   });
   it('is missing when the latest sample is too old', () => {

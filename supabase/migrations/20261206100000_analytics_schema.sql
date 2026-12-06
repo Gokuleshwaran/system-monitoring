@@ -55,6 +55,9 @@ create trigger alert_rules_touch
 
 revoke all on function app.alert_rules_touch() from public, anon, authenticated;
 
+-- Every foreign key column is indexed (a RESTRICT delete must not scan the child table).
+create index alert_rules_updated_by_idx on app.alert_rules (updated_by) where updated_by is not null;
+
 comment on column app.alert_rules.version is 'Increases on every real change; copied onto an alert when it opens.';
 comment on column app.alert_rules.subject_kind is 'What one alert is about: machine (CPU, RAM, offline), volume (disk) or gpu.';
 
@@ -149,6 +152,8 @@ alter table app.recommendations
   add constraint recommendations_severity_valid check (severity in ('warning', 'critical')),
   add constraint recommendations_not_self_superseded check (superseded_by is null or superseded_by <> id);
 
+create index recommendations_superseded_by_idx on app.recommendations (superseded_by) where superseded_by is not null;
+
 -- ---------------------------------------------------------------------------------------------
 -- agents: the queue the agent reported at its last contact (for the offline recommendation)
 -- ---------------------------------------------------------------------------------------------
@@ -192,6 +197,8 @@ insert into app.evaluator_lease (singleton) values (true);
 
 alter table app.evaluator_lease enable row level security;
 revoke all on app.evaluator_lease from public, anon, authenticated;
+-- Every table has a policy (the catalog test of AC5): an administrator may read the lease, nobody may write it.
+create policy evaluator_lease_admin_read on app.evaluator_lease for select to authenticated using (app.is_admin());
 
 -- True when `p_holder` holds the lease after the call: it was free, it had expired, or `p_holder` already held it
 -- (a renewal). False when another holder's lease is still valid. The time is the database's.
