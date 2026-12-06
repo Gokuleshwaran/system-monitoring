@@ -144,6 +144,7 @@ Known gaps (E11-5, E11-6): nothing has run on the real stack or a real host; dat
 | E12-DG-002 | SMD-171                   | Fresh-reader walkthrough of the whole documentation set | A reader who did not write it follows the set from `docs/README.md`                          | No missing step, no wrong term      |        | Not run |         |
 
 Known gaps (E12-13 to E12-18): no guide has been followed by a second person; the dashboard guide predates the finished E8 interface; first-administrator creation is SQL only.
+
 ## E12-4 to E12-6 (SMD-157, SMD-158, SMD-159)
 
 | ID         | Story            | File                                          | Scenario                                                                                                           | Expected                                    | Actual | Status  | Defects |
