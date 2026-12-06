@@ -381,7 +381,14 @@ jobs:
             return 1
           }
           wait_healthy api http://127.0.0.1:4000/api/v1/health
-          wait_healthy worker http://127.0.0.1:4100/healthz
+          # The worker's /healthz is 503 once a cycle fails to reach the database, and this step has no database. Here it
+          # only matters that the worker started under the hardening and its health port answers (200 or 503).
+          answered=0
+          for i in $(seq 1 40); do
+            if docker exec worker /nodejs/bin/node -e "fetch('http://127.0.0.1:4100/healthz').then(r=>process.exit([200,503].includes(r.status)?0:1),()=>process.exit(1))" 2>/dev/null; then answered=1; break; fi
+            sleep 1
+          done
+          if [ "$answered" != 1 ]; then echo 'worker health port did not answer' >&2; docker logs worker >&2; exit 1; fi
           docker rm -f api worker
       - name: The web image applies its public settings at run time
         run: |
