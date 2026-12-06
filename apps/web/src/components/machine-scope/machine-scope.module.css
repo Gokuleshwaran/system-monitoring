@@ -10,3 +10,22 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
 }
+
+.tabs {
+  display: flex;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.tabs a {
+  padding: var(--space-2) 0;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.tabs a[aria-current='page'] {
+  font-weight: 700;
+  text-decoration: underline;
+  color: var(--color-accent);
+}

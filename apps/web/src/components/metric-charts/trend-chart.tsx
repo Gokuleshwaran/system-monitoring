@@ -28,6 +28,8 @@ export interface TrendChartProps {
   /** Horizontal guide lines at the warning and critical levels. */
   readonly warningAt?: number;
   readonly criticalAt?: number | null;
+  /** Vertical marks, for example where the machine's address changed. */
+  readonly markers?: readonly { readonly t: number; readonly label: string }[];
   readonly height?: number;
 }
 
@@ -39,6 +41,7 @@ export function TrendChart({
   domain,
   warningAt,
   criticalAt,
+  markers = [],
   height = 160,
 }: TrendChartProps) {
   const summary = summarize(series);
@@ -52,9 +55,13 @@ export function TrendChart({
   const first = series[0]?.t ?? 0;
   const last = series[series.length - 1]?.t ?? first;
   const span = last - first;
+  const inWindow = markers.filter((m) => m.t >= first && m.t <= last);
   const alternative =
     `${title}, ${windowLabel}: latest ${format(summary.latest ?? 0)}, ` +
-    `lowest ${format(summary.min ?? 0)}, highest ${format(summary.max ?? 0)}.`;
+    `lowest ${format(summary.min ?? 0)}, highest ${format(summary.max ?? 0)}.` +
+    (inWindow.length > 0
+      ? ` Marked: ${inWindow.map((m) => `${m.label} at ${formatUtc(m.t)}`).join('; ')}.`
+      : '');
 
   return (
     <figure className={styles.figure}>
@@ -107,6 +114,21 @@ export function TrendChart({
                 strokeDasharray="4 4"
               />
             )}
+            {markers
+              .filter((marker) => marker.t >= first && marker.t <= last)
+              .map((marker) => (
+                <ReferenceLine
+                  key={`${marker.t}-${marker.label}`}
+                  x={marker.t}
+                  stroke="var(--color-text-muted)"
+                  strokeDasharray="2 2"
+                  label={{
+                    value: marker.label,
+                    fontSize: 11,
+                    fill: 'var(--color-text-muted)',
+                  }}
+                />
+              ))}
             <Line
               name={title}
               dataKey="v"
