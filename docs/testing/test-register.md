@@ -108,3 +108,14 @@ Columns: ID, epic/story, scenario, expected, actual, status, defects.
 | E11-UT-006 | SMD-142 | `packages/test-data/src/safety.test.ts`    | Clean data passes; real-looking address, host name, e-mail and user path are flagged with their location                    | Unsafe data found                          |        | Not run |         |
 
 Known gaps (E11-2): history seeding for the 30-day read target is built with E11-7; the local full stack run book was not followed on the dedicated machine; no test of this package has been run locally.
+
+## E11-3 (SMD-143)
+
+| ID         | Story   | File                                        | Scenario                                                                                                                                              | Expected                                   | Actual | Status  | Defects |
+| ---------- | ------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | ------ | ------- | ------- |
+| E11-UT-007 | SMD-143 | `infrastructure/loadtest/lib.test.mjs`      | Seeded random, percentiles, settings and refusals (including a production-looking URL), counters (expected vs unexpected rejections), report, outages | Pure logic correct                         |        | Not run |         |
+| E11-IT-001 | SMD-143 | `infrastructure/loadtest/simulate.test.mjs` | Simulator against an in-process fake API validating with the real schemas: enrolls, sends every kind, duplicates, bad batches, outage backlog, counts | Clean report; counts match the fake server |        | Not run |         |
+| E11-PF-001 | SMD-147 | `docs/testing/load-and-soak.md` section 3   | 10, 100 and 200 agents; faults at load; targets of decision X                                                                                         | Targets met or recorded                    |        | Not run |         |
+| E11-SK-001 | SMD-148 | `docs/testing/load-and-soak.md` section 4   | Soak with 100 simulated and 3 to 5 real agents over days                                                                                              | No failure, flat memory, no restart        |        | Not run |         |
+
+Known gaps (E11-3): not run against the real stack; the 30-day history seeding waits for E11-7; one source address means rate limits can answer 429.
