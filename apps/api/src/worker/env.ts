@@ -44,5 +44,7 @@ export function loadWorkerEnv(
   source: EnvSource = process.env,
   hooks?: EnvExitHooks,
 ): WorkerEnv {
-  return parseEnvOrExit(workerEnvSchema, source, hooks);
+  return parseEnvOrExit(workerEnvSchema, source, hooks, {
+    fileSecrets: ['WORKER_DATABASE_URL'],
+  });
 }

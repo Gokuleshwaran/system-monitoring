@@ -119,10 +119,15 @@ export const envSchema = z
 
 export type Env = z.output<typeof envSchema>;
 
+/** Variables that may be given as `<NAME>_FILE` (a Docker secret) instead of the value itself (E10-10). */
+export const FILE_SECRETS = ['DATABASE_URL', 'SUPABASE_JWT_SECRET'] as const;
+
 /** Validates the environment at startup; exits with code 1 and a safe message on failure. */
 export function loadEnv(
   source: EnvSource = process.env,
   hooks?: EnvExitHooks,
 ): Env {
-  return parseEnvOrExit(envSchema, source, hooks);
+  return parseEnvOrExit(envSchema, source, hooks, {
+    fileSecrets: FILE_SECRETS,
+  });
 }
