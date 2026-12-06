@@ -315,6 +315,8 @@ jobs:
           if ($enrollExit -eq 0) { throw 'enrollment cannot succeed without a server' }
           if (Get-Service -Name SmdAgent -ErrorAction SilentlyContinue) { throw 'a failed enrollment left a service behind' }
           if (Test-Path "$data\config\enrollment.token") { throw 'the enrollment token was left behind' }
+          # The last native command was the expected failure; do not let its exit code become the step's.
+          exit 0
 
   # Builds the API, worker and web images and checks what can be checked without a database or a network: the images
   # start as a non-root user on a Node.js 22.15+ runtime, refuse a missing configuration, run with a read-only root
