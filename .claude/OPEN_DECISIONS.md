@@ -217,6 +217,19 @@ Details, options and the field-to-column map are in `docs/api/contracts.md` (SMD
 - **Performance targets (confirmed):** 100 agents at default intervals (about 50 requests per second); ingestion p95 under 200 ms; latest reads p95 under 300 ms; 30-day history reads p95 under 500 ms; evaluation cycle under 5 s; agent overhead under 2% of one core and under 100 MB (the Windows budget still waits for the owner).
 - **Defects:** severity S1 to S4 as defined in the strategy page; Bug issues linked "is caused by" to their story; a fix is re-tested by the same case; exit needs no open S1 or S2.
 
+### Y. CI/CD, release, operations and documentation (decided 2026-12-06 on the owner's delegation; story SMD-154; details in `docs/cicd/design.md`)
+
+- **Release:** trunk-based; a release is the tag `vX.Y.Z` (SemVer) on `main`, one product version at first; hotfixes branch from the tag; agent and API contract versions tracked in a compatibility matrix.
+- **Pipeline:** pull requests and `main` run all current jobs plus `coverage`; a nightly audit and a short simulator smoke; long load and soak are manual (decision X).
+- **Scanning:** fail on high or critical (dependency audit, Trivy on all images, CodeQL, dependency review); exceptions only with a reason and an expiry date that a script enforces; GitHub push protection (owner action).
+- **Deployment:** **manual, documented and checked procedure in release 1**; the approval-gated SSH workflow is designed, not built, until the owner has a host and approves the host credential; no self-hosted runner.
+- **Migrations:** applied before the new version, additive; forward-fix only; confirmed backup and Environment approval for production; destructive migrations need explicit owner approval; a manual `migrate` workflow only.
+- **Rollback:** server by previous image tag; agents never rolled back automatically; the API keeps accepting previous contract versions.
+- **Documentation:** Markdown in the repository, reviewed in pull requests; **API reference generated from the contracts by a script with a CI drift check** (no OpenAPI dependency).
+- **Backup:** Supabase managed backups (point-in-time recovery depends on the plan: owner to confirm); working targets RPO 24 h and RTO 4 h; restore drill as a run book.
+- **Platform monitoring:** our agent on the host, health endpoints, an external uptime check (owner to pick), structured logs.
+- **Owner actions (not done by me):** branch protection and required checks, push protection and Dependabot, the `production` Environment reviewer, Supabase plan and backup confirmation, the uptime service.
+
 ### Repository and tooling
 - Layout as in CLAUDE.md section 11. Node 22 LTS, pnpm workspaces, Zod for runtime validation, Vitest, Playwright, ESLint + Prettier, Husky hooks.
 - Trunk-based development with short-lived feature branches and pull-request review.
