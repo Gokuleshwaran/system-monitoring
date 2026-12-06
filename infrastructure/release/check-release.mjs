@@ -1,9 +1,11 @@
 // Stops a release that is not ready: `node infrastructure/release/check-release.mjs vX.Y.Z`. Checks that the tag is a
-// version, that the agent's versions equal it, and that the changelog has a section for it.
+// version, that the agent's versions equal it, and that the changelog has a section for it. `--no-changelog` skips the
+// changelog check: only the dry run of the release workflow uses it, because the current version has no release section.
 import { readFileSync } from 'node:fs';
 import { checkReleaseVersion, extractNotes, parseTag } from './release-lib.mjs';
 
 const tag = process.argv[2] ?? '';
+const skipChangelog = process.argv.includes('--no-changelog');
 const agentPackageVersion = JSON.parse(
   readFileSync('apps/agent/package.json', 'utf8'),
 ).version;
@@ -17,6 +19,7 @@ const problems = checkReleaseVersion(tag, {
 const parsed = parseTag(tag);
 if (
   parsed &&
+  !skipChangelog &&
   extractNotes(readFileSync('CHANGELOG.md', 'utf8'), parsed.version) === null
 ) {
   problems.push(
