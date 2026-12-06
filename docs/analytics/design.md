@@ -1,6 +1,6 @@
 # Analytics design gate (E9-1, SMD-113): evaluation, alert lifecycle and recommendations
 
-> **Status: proposed, waiting for the owner's approval (2026-12-06).** Nothing in this document is built. It follows the format of `CLAUDE.md` section 13: baseline, open decisions, options with a recommendation, consolidated changes, how the stories change, and the approval requested (section 9). Nothing here may be locked into code or a migration before it is approved, and `.claude/OPEN_DECISIONS.md` is updated only after the approval.
+> **Status: approved by the owner on 2026-12-06 (all recommendations).** Recorded in `.claude/OPEN_DECISIONS.md` section V. It follows the format of `CLAUDE.md` section 13: baseline, open decisions, options with a recommendation, consolidated changes, how the stories change, and the approval that was requested (section 9). **Nothing here is built yet:** the schema changes arrive as new migrations with E9-2, and the data dictionary and ERD are updated in that story, when the tables exist.
 
 ## 1. Agreed baseline
 
