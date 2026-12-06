@@ -10,6 +10,7 @@ import styles from './machine-scope.module.css';
 const TABS = [
   { suffix: '', label: 'Overview' },
   { suffix: '/history', label: 'History' },
+  { suffix: '/processes', label: 'Processes' },
 ] as const;
 
 export function MachineTabs() {
