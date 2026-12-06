@@ -247,6 +247,21 @@ export class AgentRepository {
     }
   }
 
+  /**
+   * The queue the agent reported at its last contact (app.record_agent_queue), kept for the offline recommendation.
+   * Best effort: the heartbeat route never fails because of it.
+   */
+  async recordQueue(input: {
+    readonly agentId: string;
+    readonly depthBatches: number;
+    readonly oldestSampleAt: string | null;
+  }): Promise<void> {
+    await this.db.query(
+      'select app.record_agent_queue($1::uuid, $2::int, $3::timestamptz)',
+      [input.agentId, input.depthBatches, input.oldestSampleAt],
+    );
+  }
+
   /** Liveness, capabilities and host details of an authenticated agent that holds `machineIp` (app.record_heartbeat). */
   async recordHeartbeat(input: HeartbeatInput): Promise<HeartbeatResult> {
     const rows = await this.db.query<{ result: Record<string, unknown> }>(

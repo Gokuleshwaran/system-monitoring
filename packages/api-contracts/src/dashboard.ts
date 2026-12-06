@@ -467,6 +467,11 @@ export const alertSchema = z.strictObject({
   acknowledged_at: nullableTimestamp,
   acknowledged_by: userRefSchema.nullable(),
   cleared_at: nullableTimestamp,
+  /**
+   * What the alert is about when a machine can have several: the volume (`C:`, `/data`) of a disk alert or the GPU
+   * index of a GPU alert. `null` for machine-wide rules (CPU, RAM, offline). Added in E9-2.
+   */
+  subject: z.string().max(128).nullable().optional(),
   /** The values that triggered the alert. */
   evidence: evidenceSchema,
 });
@@ -586,6 +591,8 @@ export const alertRuleSchema = z.strictObject({
   clear_points: z.number().int().min(1),
   cooldown_seconds: z.number().int().min(0),
   enabled: z.boolean(),
+  /** Increases on every real change; an alert carries the version that triggered it. Added in E9-2. */
+  version: z.number().int().min(1).optional(),
 });
 export type AlertRule = z.infer<typeof alertRuleSchema>;
 export const alertRulesResponseSchema = z.strictObject({

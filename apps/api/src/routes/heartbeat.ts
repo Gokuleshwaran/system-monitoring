@@ -68,6 +68,18 @@ export function heartbeatRoutes(deps: {
           throw new ApiError('credential_revoked');
         }
 
+        // What the agent said about its queue is kept for the offline recommendation (E9). Telemetry only: a failure
+        // here is logged by the error path of nobody and must never turn a good heartbeat into an error.
+        try {
+          await deps.agents.recordQueue({
+            agentId: agent.agentId,
+            depthBatches: input.queue.depth_batches,
+            oldestSampleAt: input.queue.oldest_sample_at,
+          });
+        } catch {
+          // ignored on purpose
+        }
+
         const config = agentConfigSchema.parse(result.config);
         res.json(
           heartbeatResponseSchema.parse({

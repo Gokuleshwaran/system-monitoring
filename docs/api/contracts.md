@@ -114,6 +114,7 @@ Body of every error (RFC 9457):
 | `machine_not_found`                              | 404    | no        | No machine record for `{ip}`.                                                                                                     |
 | `process_data_not_found`                         | 404    | no        | A registered machine that has no top-process snapshot (D5) or no inventory (D6) yet (E7-11).                                      |
 | `alert_not_found`                                | 404    | no        | No alert with that id on that machine.                                                                                            |
+| `alert_rule_not_found`                           | 404    | no        | No alert rule with that key (S5, E9-3).                                                                                           |
 | `token_not_found`                                | 404    | no        | No enrollment token with that id.                                                                                                 |
 | `no_active_agent`                                | 404    | no        | The machine has no active agent (revoke or rotate has nothing to act on).                                                         |
 | `enrollment_token_used`                          | 409    | no        | The token was already redeemed.                                                                                                   |
@@ -579,3 +580,10 @@ Deferred: IPv6 reporting, WebSockets/SSE (not in release 1), an OpenAPI document
 | 3. Each proposal has options, a recommendation and a recorded approval         | section 10                                                            |
 | 4. Every payload field maps to a column or is marked transport-only            | section 8                                                             |
 | 5. Negative: E3-6 to E3-10 not started and no route implemented until approved | status block at the top; nothing is implemented by this change        |
+
+## As built (E9-2 and E9-3, stories SMD-114 and SMD-115; additive changes only)
+
+- **D7/D8 alert** gains an optional `subject` (`''` or absent: machine-wide; the volume name or GPU index otherwise).
+- **D12 alert rule** gains an optional `version` (bumped on every real change).
+- **S5 update an alert rule** is served: admin only, body validated, versioned by a database trigger and audited as `alert_rule.updated`. An identical request changes and audits nothing. Refusals: `400` (a field outside its bounds, the field is named), `403 forbidden` (viewer), `404 alert_rule_not_found`. Windows are multiples of 15 seconds (0 to 3600).
+- The heartbeat route stores the agent's reported queue depth best effort (`app.record_agent_queue`); a failure there never fails the heartbeat.
