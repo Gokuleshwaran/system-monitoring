@@ -1,0 +1,8 @@
+# Findings ignored by Trivy. Each id must be listed with a reason and expiry in security-exceptions.json.
+CVE-2026-31789
+CVE-2026-28387
+CVE-2026-28388
+CVE-2026-28389
+CVE-2026-28390
+CVE-2026-45447
+CVE-2026-84782

@@ -119,3 +119,75 @@ Known gaps (E11-2): history seeding for the 30-day read target is built with E11
 | E11-SK-001 | SMD-148 | `docs/testing/load-and-soak.md` section 4   | Soak with 100 simulated and 3 to 5 real agents over days                                                                                              | No failure, flat memory, no restart        |        | Not run |         |
 
 Known gaps (E11-3): not run against the real stack; the 30-day history seeding waits for E11-7; one source address means rate limits can answer 429.
+
+## E11-5 and E11-6 (SMD-145, SMD-146)
+
+| ID         | Story   | File                                               | Scenario                                                                                                       | Expected                                            | Actual | Status  | Defects |
+| ---------- | ------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ------ | ------- | ------- |
+| E11-UT-008 | SMD-145 | `infrastructure/loadtest/failure-lib.test.mjs`     | Scenario timelines (stop, start, kill), database container required, unknown scenario, recovery judging        | Correct plan and verdict                            |        | Not run |         |
+| E11-FR-001 | SMD-145 | `docs/testing/failure-and-recovery.md` section 1   | api-down, proxy-restart, worker-kill, db-down with retrying simulated agents                                   | All samples delivered, no unexpected failure, ready |        | Not run |         |
+| E11-FR-002 | SMD-145 | `docs/testing/failure-and-recovery.md` section 2   | Network loss, queue full, clock skew, restart mid-send, revoked credential, untrusted certificate (real agent) | As the approved design                              |        | Not run |         |
+| E11-UT-009 | SMD-146 | `infrastructure/loadtest/accuracy-lib.test.mjs`    | Tolerances, failure on a different value, an unreported value fails, an unreadable OS value is skipped         | Correct comparison                                  |        | Not run |         |
+| E11-AC-001 | SMD-146 | `docs/testing/integrity-and-accuracy.md` section 1 | Row counts against the report; duplicates, replays, reordering, invalid batches; units and ranges; retention   | Counts equal; nothing invented                      |        | Not run |         |
+| E11-AC-002 | SMD-146 | `docs/testing/integrity-and-accuracy.md` section 2 | Accuracy check on each real host; live CPU, memory, disk, network, GPU under a known load                      | Within the stated tolerances                        |        | Not run |         |
+
+Known gaps (E11-5, E11-6): nothing has run on the real stack or a real host; database outage beyond pooler limits, disk full and partial partitions are not scripted; Windows OS version and the primary IPv4 are compared by hand.
+
+## E12-13 to E12-18 (SMD-166 to SMD-171)
+
+| ID         | Story                     | File                                                    | Scenario                                                                                     | Expected                            | Actual | Status  | Defects |
+| ---------- | ------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------- | ------ | ------- | ------- |
+| E12-UT-005 | SMD-167, SMD-171          | `infrastructure/scripts/docs-lib.test.mjs`              | Relative links, secret and address scan, tables against the data dictionary                  | Rules enforced                      |        | Not run |         |
+| E12-UT-006 | SMD-167                   | `infrastructure/scripts/api-reference-lib.test.mjs`     | The generated reference: groups, roles, fields, optionality, error catalog, determinism      | Reference correct and deterministic |        | Not run |         |
+| E12-CI-003 | SMD-167, SMD-171          | CI job `docs` (`pnpm check:docs`)                       | Links, current API reference, data dictionary coverage, secret scan over all documentation   | Passes                              |        | Not run |         |
+| E12-DG-001 | SMD-168, SMD-169, SMD-170 | `docs/guides/*`                                         | Each guide executed by someone other than the author on a real host, with the real dashboard | Every step works as written         |        | Not run |         |
+| E12-DG-002 | SMD-171                   | Fresh-reader walkthrough of the whole documentation set | A reader who did not write it follows the set from `docs/README.md`                          | No missing step, no wrong term      |        | Not run |         |
+
+Known gaps (E12-13 to E12-18): no guide has been followed by a second person; the dashboard guide predates the finished E8 interface; first-administrator creation is SQL only.
+
+## E11-4, E11-9 to E11-12 (SMD-144, SMD-149 to SMD-152)
+
+| ID         | Story   | File                                         | Scenario                                                                                                             | Expected                                        | Actual | Status  | Defects |
+| ---------- | ------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ------ | ------- | ------- |
+| E11-VS-001 | SMD-144 | `docs/testing/hardware-matrix.md` section 2  | Per-host vertical slice: install, diagnostics, accuracy, enroll, 1 h run, alert, offline, reboot, upgrade, uninstall | Every step passes on each host                  |        | Not run |         |
+| E11-SE-001 | SMD-149 | `docs/testing/security-testing.md` section 2 | The 18-line system security review                                                                                   | Evidence for every line                         |        | Not run |         |
+| E11-SE-002 | SMD-149 | `docs/testing/security-testing.md` section 3 | Attack suite on the full stack, ZAP baseline on web and API, dependency and image scans                              | No open S1 or S2                                |        | Not run |         |
+| E11-HW-001 | SMD-150 | `docs/testing/hardware-matrix.md` section 3  | The matrix of decision X                                                                                             | Every available target run; others not verified |        | Not run |         |
+| E11-BA-001 | SMD-151 | `docs/testing/browser-accessibility.md`      | Browsers, sizes, keyboard, screen reader, contrast, responsive, error states (after E8)                              | Checklist passes per page                       |        | Not run |         |
+| E11-AT-001 | SMD-152 | `docs/testing/acceptance.md`                 | The release 1 acceptance checklist and the owner's sign-off                                                          | Every line with a result and evidence           |        | Not run |         |
+
+Known gaps: all of these are run books and checklists; none has been run. E11-11 waits for E8.
+
+## E12-8 to E12-12 (SMD-161 to SMD-165)
+
+| ID         | Story   | File                                            | Scenario                                                                                                                     | Expected                                  | Actual | Status  | Defects |
+| ---------- | ------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | ------ | ------- | ------- |
+| E12-UT-004 | SMD-161 | `infrastructure/release/migration-lib.test.mjs` | Additive SQL passes; drops, type changes, renames, truncate, delete, set not null found; comments and strings ignored; names | Destructive statements found              |        | Not run |         |
+| E12-MG-001 | SMD-161 | `.github/workflows/migrate.yml` on dev          | Dry run, then apply to the dev project with the Environment and its secrets                                                  | Dry run lists the migrations; apply clean |        | Not run |         |
+| E12-DP-001 | SMD-162 | `docs/cicd/deployment-procedure.md`             | First install and an upgrade on a real host from published images                                                            | Checklist and smoke test pass             |        | Not run |         |
+| E12-RB-001 | SMD-163 | `docs/cicd/rollback.md` section 3               | The rollback drill on the local full stack: roll back to the previous version and forward again                              | Each under ten minutes, no data lost      |        | Not run |         |
+| E12-OP-001 | SMD-164 | `docs/cicd/operations.md`                       | Monitoring and maintenance steps on a running stack                                                                          | Steps work as written                     |        | Not run |         |
+| E12-BR-001 | SMD-165 | `docs/cicd/backup-and-recovery.md` section 3    | Restore drill into a fresh project                                                                                           | RTO 4 h, RPO 24 h, checks green           |        | Not run |         |
+
+Known gaps (E12-8 to E12-12): the migrate workflow, the deployment procedure, the rollback and restore drills and the monitoring steps have never been run; they need the Environments, a host and a Supabase project.
+
+## E12-4 to E12-6 (SMD-157, SMD-158, SMD-159)
+
+| ID         | Story            | File                                          | Scenario                                                                                                           | Expected                                    | Actual | Status  | Defects |
+| ---------- | ---------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------- | ------ | ------- | ------- |
+| E12-UT-003 | SMD-158          | `infrastructure/release/release-lib.test.mjs` | Tag grammar, version equality with the agent files, changelog section extraction, bumps, image tags without latest | Release rules enforced                      |        | Not run |         |
+| E12-RL-001 | SMD-157          | `.github/workflows/release.yml` (dry run)     | Build and scan the four images and the two agent archives; SBOMs; nothing published                                | Green dry run                               |        | Not run |         |
+| E12-RL-002 | SMD-157, SMD-159 | `.github/workflows/release.yml` (first tag)   | Images pushed with version and commit tags, attestations, draft release with archives, sums and notes              | Draft release complete; attestations verify |        | Not run |         |
+
+Known gaps (E12-4 to E12-6): the workflow has never run (it can be dispatched only after it is merged); GHCR package visibility is an owner action after the first push.
+
+## E12-2, E12-3, E12-7 (SMD-155, SMD-156, SMD-160)
+
+| ID         | Story   | File                                                                                   | Scenario                                                                                                       | Expected                                         | Actual | Status  | Defects |
+| ---------- | ------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ------ | ------- | ------- |
+| E12-UT-001 | SMD-155 | `infrastructure/scripts/coverage-lib.test.mjs`                                         | Lines summed per module without test files, folder prefixes, Windows paths, a gate that measures nothing fails | Gate logic correct                               |        | Not run |         |
+| E12-UT-002 | SMD-156 | `infrastructure/scripts/exceptions-lib.test.mjs`                                       | Ignore file parsing, expired, missing reason, bad date, duplicate, over 90 days, ignored but not listed        | Exceptions enforced                              |        | Not run |         |
+| E12-CI-001 | SMD-155 | CI job `coverage`                                                                      | Unit tests with coverage; critical-module table in the job summary                                             | Report written; gate enforced once numbers known |        | Not run |         |
+| E12-CI-002 | SMD-156 | CI jobs `images`, `docker-agent`, `codeql`, `dependency-review`, `security-exceptions` | Trivy on four images (high and critical, fixed only), CodeQL, dependency review, exception expiry              | No unexcepted high or critical finding           |        | Not run |         |
+
+Known gaps (E12-2, E12-3, E12-7): **ingestion coverage is 53.4% from unit tests against the 80% target (floor 50%, defect-style gap to close with more tests or by counting the integration tests)**; the branch protection, push protection and Environments are owner actions and do not exist yet; CodeQL and dependency review are first exercised by this pull request.

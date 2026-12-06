@@ -1,0 +1,62 @@
+.figure {
+  margin: var(--space-3) 0 0;
+}
+
+.figure figcaption {
+  margin-bottom: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
+
+.unavailable {
+  color: var(--color-text-muted);
+}
+
+.meterRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-2) 0;
+}
+
+.meter {
+  flex: 1;
+  height: 0.75rem;
+  overflow: hidden;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.fill {
+  height: 100%;
+}
+
+.normal {
+  background: var(--color-ok);
+}
+
+.warning {
+  background: var(--color-warn);
+}
+
+.critical {
+  background: var(--color-danger);
+}
+
+.levelText {
+  min-width: 4.5rem;
+  font-weight: 600;
+}
+
+.normalText {
+  color: var(--color-ok);
+}
+
+.warningText {
+  color: var(--color-warn);
+}
+
+.criticalText {
+  color: var(--color-danger);
+}
