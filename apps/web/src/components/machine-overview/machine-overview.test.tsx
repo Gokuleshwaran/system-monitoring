@@ -1,5 +1,9 @@
 // @vitest-environment jsdom
-import { mockLatestMetrics, mockMachineDetail } from '@smd/api-contracts';
+import {
+  mockLatestMetrics,
+  mockMachineDetail,
+  mockMetricsHistory,
+} from '@smd/api-contracts';
 import type { LatestMetrics, MachineDetail } from '@smd/api-contracts';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -16,11 +20,16 @@ afterEach(cleanup);
 function open(options: {
   machine?: Partial<MachineDetail>;
   metrics?: LatestMetrics | Error;
+  history?: unknown;
 }) {
   const client = {
     async request(contract: { id: string }) {
       if (contract.id === 'D2') {
         return { ...mockMachineDetail, ...options.machine };
+      }
+      if (contract.id === 'D4') {
+        if (options.history instanceof Error) throw options.history;
+        return options.history ?? mockMetricsHistory;
       }
       const metrics = options.metrics ?? mockLatestMetrics;
       if (metrics instanceof Error) throw metrics;
@@ -159,5 +168,54 @@ describe('MachineOverview', () => {
     });
     expect((await screen.findByRole('alert')).textContent).toContain('req-55');
     expect(card('System details').getByText('Ubuntu 24.04')).toBeTruthy();
+  });
+
+  it('shows the CPU and memory level as text and a text alternative for the trend', async () => {
+    open({});
+    const cpu = await screen.findByLabelText('CPU');
+    expect(within(cpu).getByRole('meter').getAttribute('aria-valuetext')).toBe(
+      '12.5 %, normal',
+    );
+    expect(within(cpu).getByText('Normal')).toBeTruthy();
+    await within(cpu).findByText(
+      'CPU usage, last 15 minutes: latest 12.0 %, lowest 10.0 %, highest 12.0 %.',
+    );
+    const memory = screen.getByLabelText('Memory');
+    expect(within(memory).getByText('Available')).toBeTruthy();
+    expect(within(memory).getByText('9.5 GB')).toBeTruthy();
+    await within(memory).findByText(
+      /Memory used, last 15 minutes: latest 41.0 %/,
+    );
+  });
+
+  it('marks a CPU at the warning and critical thresholds', async () => {
+    const hot = (pct: number): LatestMetrics => ({
+      ...mockLatestMetrics,
+      cpu: { ...mockLatestMetrics.cpu, cpu_pct: pct },
+    });
+    open({ metrics: hot(90) });
+    const cpu = await screen.findByLabelText('CPU');
+    expect(within(cpu).getByText('Warning')).toBeTruthy();
+    cleanup();
+    open({ metrics: hot(97) });
+    expect(
+      await within(await screen.findByLabelText('CPU')).findByText('Critical'),
+    ).toBeTruthy();
+  });
+
+  it('keeps the live numbers when the trend cannot be loaded', async () => {
+    open({
+      history: new ApiProblem({
+        code: 'internal_error',
+        status: 500,
+        message: 'Server error',
+        retryable: false,
+      }),
+    });
+    const cpu = await screen.findByLabelText('CPU');
+    expect(within(cpu).getByText('12.5 %', { selector: 'dd' })).toBeTruthy();
+    expect(
+      within(cpu).getByText(/no data in the last 15 minutes/),
+    ).toBeTruthy();
   });
 });

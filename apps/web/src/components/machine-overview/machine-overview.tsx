@@ -4,8 +4,15 @@
 // selected machine. The machine record comes from the scope above (D2, polled); the latest metrics (D3) are polled
 // here every 5 s, paused while the tab is hidden. A group the machine does not report says so and why; it never shows
 // a 0. Uptime and agent version are not in the viewer-readable contracts (D2, D3), so they are not shown here.
-import { latestMetricsContract } from '@smd/api-contracts';
-import type { LatestMetrics, MachineDetail } from '@smd/api-contracts';
+import {
+  latestMetricsContract,
+  metricsHistoryContract,
+} from '@smd/api-contracts';
+import type {
+  LatestMetrics,
+  MachineDetail,
+  MetricsHistory,
+} from '@smd/api-contracts';
 import { encodeIpForPath } from '@smd/validation';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -13,6 +20,10 @@ import { useMemo } from 'react';
 import { LATEST_POLL_MS, useApi } from '../../lib/api';
 import { formatAgo, useReportLastUpdated } from '../app-shell';
 import { StatusBadge } from '../machine-inventory/machine-inventory';
+import { LevelMeter } from '../metric-charts/level-meter';
+import { toSeries } from '../metric-charts/series';
+import { thresholdsFor } from '../metric-charts/thresholds';
+import { TrendChart } from '../metric-charts/trend-chart';
 import { useSelectedMachine } from '../machine-scope/machine-scope';
 import {
   formatBytes,
@@ -22,6 +33,10 @@ import {
   NOT_AVAILABLE,
 } from './format';
 import styles from './machine-overview.module.css';
+
+/** The short trend under the live numbers: the last 15 minutes, refreshed every 15 s. */
+const TREND_RANGE = '15m';
+const TREND_POLL_MS = 15_000;
 
 const AGENT_STATE_TEXT = {
   active: 'An active agent reports for this address.',
@@ -146,29 +161,61 @@ function IpHistory({ machine }: { machine: MachineDetail }) {
 function Cards({
   machine,
   m,
+  history,
   now,
 }: {
   machine: MachineDetail;
   m: LatestMetrics;
+  history: MetricsHistory | undefined;
   now: number;
 }) {
+  const bucket = history?.bucket_seconds ?? 5;
+  const cpuSeries = toSeries(
+    history?.points ?? [],
+    (p) => p.cpu_pct?.avg,
+    bucket,
+  );
+  const memSeries = toSeries(
+    history?.points ?? [],
+    (p) => p.mem_used_pct?.avg,
+    bucket,
+  );
+  const cpuLimits = thresholdsFor('cpu');
+  const memLimits = thresholdsFor('memory');
   const { cpu, memory, gpu, disk, network } = m;
   return (
     <div className={styles.grid}>
       <Card title="CPU" sampledAt={cpu.sampled_at} now={now}>
         {cpu.available ? (
-          <Rows
-            rows={[
-              ['Usage', formatPct(cpu.cpu_pct)],
-              ['User', formatPct(cpu.cpu_user_pct)],
-              ['System', formatPct(cpu.cpu_system_pct)],
-              ...(machine.capabilities.has_load_average
-                ? ([
-                    ['Load average (1 min)', formatNumber(cpu.load_avg_1)],
-                  ] as const)
-                : []),
-            ]}
-          />
+          <>
+            <LevelMeter
+              label="CPU usage"
+              kind="cpu"
+              value={cpu.cpu_pct}
+              text={formatPct(cpu.cpu_pct)}
+            />
+            <Rows
+              rows={[
+                ['Usage', formatPct(cpu.cpu_pct)],
+                ['User', formatPct(cpu.cpu_user_pct)],
+                ['System', formatPct(cpu.cpu_system_pct)],
+                ...(machine.capabilities.has_load_average
+                  ? ([
+                      ['Load average (1 min)', formatNumber(cpu.load_avg_1)],
+                    ] as const)
+                  : []),
+              ]}
+            />
+            <TrendChart
+              title="CPU usage"
+              windowLabel="last 15 minutes"
+              series={cpuSeries}
+              format={(v) => formatPct(v)}
+              domain={[0, 100]}
+              warningAt={cpuLimits.warning}
+              criticalAt={cpuLimits.critical}
+            />
+          </>
         ) : (
           <Unavailable>Not available: no CPU data received.</Unavailable>
         )}
@@ -176,16 +223,41 @@ function Cards({
 
       <Card title="Memory" sampledAt={memory.sampled_at} now={now}>
         {memory.available ? (
-          <Rows
-            rows={[
-              ['Used', formatPct(memory.used_pct)],
-              [
-                'In use',
-                `${formatBytes(memory.used_bytes)} of ${formatBytes(memory.total_bytes)}`,
-              ],
-              ['Swap in use', formatBytes(memory.swap_used_bytes)],
-            ]}
-          />
+          <>
+            <LevelMeter
+              label="Memory used"
+              kind="memory"
+              value={memory.used_pct}
+              text={formatPct(memory.used_pct)}
+            />
+            <Rows
+              rows={[
+                ['Used', formatPct(memory.used_pct)],
+                [
+                  'In use',
+                  `${formatBytes(memory.used_bytes)} of ${formatBytes(memory.total_bytes)}`,
+                ],
+                [
+                  'Available',
+                  memory.used_bytes === null || memory.total_bytes === null
+                    ? NOT_AVAILABLE
+                    : formatBytes(
+                        Math.max(0, memory.total_bytes - memory.used_bytes),
+                      ),
+                ],
+                ['Swap in use', formatBytes(memory.swap_used_bytes)],
+              ]}
+            />
+            <TrendChart
+              title="Memory used"
+              windowLabel="last 15 minutes"
+              series={memSeries}
+              format={(v) => formatPct(v)}
+              domain={[0, 100]}
+              warningAt={memLimits.warning}
+              criticalAt={memLimits.critical}
+            />
+          </>
         ) : (
           <Unavailable>Not available: no memory data received.</Unavailable>
         )}
@@ -285,6 +357,12 @@ export function MachineOverview() {
   }, [data, machine.last_sample_at, machine.last_heartbeat_at]);
   useReportLastUpdated(newest);
 
+  const history = useApi(
+    metricsHistoryContract,
+    { params: { ip }, query: { range: TREND_RANGE, groups: 'cpu,memory' } },
+    { pollMs: TREND_POLL_MS },
+  );
+
   const now = Date.now();
   const anyGroup =
     data !== undefined &&
@@ -339,7 +417,9 @@ export function MachineOverview() {
           No metrics have been received from this machine yet.
         </p>
       ) : null}
-      {data && anyGroup ? <Cards machine={machine} m={data} now={now} /> : null}
+      {data && anyGroup ? (
+        <Cards machine={machine} m={data} history={history.data} now={now} />
+      ) : null}
     </article>
   );
 }
