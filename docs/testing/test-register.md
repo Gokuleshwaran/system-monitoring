@@ -133,6 +133,18 @@ Known gaps (E11-3): not run against the real stack; the 30-day history seeding w
 
 Known gaps (E11-5, E11-6): nothing has run on the real stack or a real host; database outage beyond pooler limits, disk full and partial partitions are not scripted; Windows OS version and the primary IPv4 are compared by hand.
 
+## E12-13 to E12-18 (SMD-166 to SMD-171)
+
+| ID         | Story                     | File                                                    | Scenario                                                                                     | Expected                            | Actual | Status  | Defects |
+| ---------- | ------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------- | ------ | ------- | ------- |
+| E12-UT-005 | SMD-167, SMD-171          | `infrastructure/scripts/docs-lib.test.mjs`              | Relative links, secret and address scan, tables against the data dictionary                  | Rules enforced                      |        | Not run |         |
+| E12-UT-006 | SMD-167                   | `infrastructure/scripts/api-reference-lib.test.mjs`     | The generated reference: groups, roles, fields, optionality, error catalog, determinism      | Reference correct and deterministic |        | Not run |         |
+| E12-CI-003 | SMD-167, SMD-171          | CI job `docs` (`pnpm check:docs`)                       | Links, current API reference, data dictionary coverage, secret scan over all documentation   | Passes                              |        | Not run |         |
+| E12-DG-001 | SMD-168, SMD-169, SMD-170 | `docs/guides/*`                                         | Each guide executed by someone other than the author on a real host, with the real dashboard | Every step works as written         |        | Not run |         |
+| E12-DG-002 | SMD-171                   | Fresh-reader walkthrough of the whole documentation set | A reader who did not write it follows the set from `docs/README.md`                          | No missing step, no wrong term      |        | Not run |         |
+
+Known gaps (E12-13 to E12-18): no guide has been followed by a second person; the dashboard guide predates the finished E8 interface; first-administrator creation is SQL only.
+
 ## E11-4, E11-9 to E11-12 (SMD-144, SMD-149 to SMD-152)
 
 | ID         | Story   | File                                         | Scenario                                                                                                             | Expected                                        | Actual | Status  | Defects |
