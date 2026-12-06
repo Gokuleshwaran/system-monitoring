@@ -93,7 +93,7 @@ jobs:
       # Server-only code and secrets must not reach the browser (built packages and the web bundle).
       - run: pnpm check:bundle
       # The archive building blocks (E10-2): checksums, manifest, content scan, dependency closure.
-      - run: node --test infrastructure/packaging
+      - run: node --test "infrastructure/packaging/*.test.mjs"
 
   # Runs the real collectors for 60 s on real Linux and Windows machines and fails on any collector error,
   # rejected value or missing kind of output. The runners have no NVIDIA GPU, so the GPU must report
@@ -268,8 +268,8 @@ jobs:
         run: |
           set -eu
           hardening="--read-only --cap-drop ALL --security-opt no-new-privileges"
-          docker run -d --name api $hardening -e SUPABASE_URL=https://abcdefgh.supabase.co -e DATABASE_URL=postgresql://smd_api:x@127.0.0.1:1/postgres smd-api:ci
-          docker run -d --name worker $hardening -e WORKER_DATABASE_URL=postgresql://smd_worker:x@127.0.0.1:1/postgres smd-worker:ci
+          docker run -d --name api $hardening -e SUPABASE_URL=https://abcdefgh.supabase.co -e DATABASE_URL=postgresql://smd_api:x@db.example.test:6543/postgres smd-api:ci
+          docker run -d --name worker $hardening -e WORKER_DATABASE_URL=postgresql://smd_worker:x@db.example.test:6543/postgres smd-worker:ci
           sleep 10
           docker ps --filter name=api --filter status=running --format '{{.Names}}' | grep -q '^api$' || { docker logs api; exit 1; }
           docker ps --filter name=worker --filter status=running --format '{{.Names}}' | grep -q '^worker$' || { docker logs worker; exit 1; }

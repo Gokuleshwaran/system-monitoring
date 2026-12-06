@@ -26,7 +26,7 @@ fi
 mkdir -p "$PREFIX/versions"
 rm -rf "$TARGET.new"
 mkdir -p "$TARGET.new"
-for item in runtime app VERSION RUNTIME MANIFEST.sha256; do
+for item in runtime app VERSION NODE_VERSION MANIFEST.sha256; do
   [ -e "$HERE/$item" ] && cp -R "$HERE/$item" "$TARGET.new/"
 done
 rm -rf "$TARGET"

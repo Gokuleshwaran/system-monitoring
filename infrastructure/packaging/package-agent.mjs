@@ -12,6 +12,7 @@ import { execFileSync } from 'node:child_process';
 import {
   cpSync,
   existsSync,
+  chmodSync,
   mkdirSync,
   readFileSync,
   rmSync,
@@ -205,7 +206,7 @@ async function main() {
       );
     }
     extractRuntime(options.os, archive, join(stage, 'runtime'));
-    writeFileSync(join(stage, 'RUNTIME'), `${pins.version}\n`);
+    writeFileSync(join(stage, 'NODE_VERSION'), `${pins.version}\n`);
   }
 
   // Install scripts, config template, version.
@@ -213,6 +214,11 @@ async function main() {
   cpSync(join(here, 'agent', osDir), join(stage, 'install'), {
     recursive: true,
   });
+  // A checkout may not keep the executable bit (Windows, some CI setups); the archive must.
+  for (const script of ['install.sh', 'uninstall.sh']) {
+    const file = join(stage, 'install', script);
+    if (existsSync(file)) chmodSync(file, 0o755);
+  }
   cpSync(
     join(here, 'agent', 'agent.env.example'),
     join(stage, 'agent.env.example'),

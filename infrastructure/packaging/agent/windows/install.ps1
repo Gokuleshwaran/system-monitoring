@@ -30,7 +30,7 @@ New-Item -ItemType Directory -Force -Path (Join-Path $InstallRoot 'versions') | 
 $staging = "$target.new"
 if (Test-Path $staging) { Remove-Item -Recurse -Force $staging }
 New-Item -ItemType Directory -Force -Path $staging | Out-Null
-foreach ($item in 'runtime', 'app', 'VERSION', 'RUNTIME', 'MANIFEST.sha256') {
+foreach ($item in 'runtime', 'app', 'VERSION', 'NODE_VERSION', 'MANIFEST.sha256') {
   $source = Join-Path $here $item
   if (Test-Path $source) { Copy-Item -Recurse -Force $source $staging }
 }

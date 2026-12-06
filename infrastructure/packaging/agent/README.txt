@@ -6,7 +6,7 @@ Contents
   install/       install and uninstall scripts for this operating system
   agent.env.example   settings template (placeholders only)
   MANIFEST.sha256     SHA-256 of every file; the install script checks it first
-  VERSION, RUNTIME
+  VERSION, NODE_VERSION
 
 Verify the download before extracting it:
   Linux:    sha256sum -c SHA256SUMS.linux-x64
