@@ -29,7 +29,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'Recommendations',
     group: 'main',
     needs: 'D10',
-    built: false,
+    built: true,
   },
   {
     href: '/admin/tokens',

@@ -12,6 +12,7 @@ const TABS = [
   { suffix: '/history', label: 'History' },
   { suffix: '/processes', label: 'Processes' },
   { suffix: '/alerts', label: 'Alerts' },
+  { suffix: '/recommendations', label: 'Recommendations' },
 ] as const;
 
 export function MachineTabs() {
