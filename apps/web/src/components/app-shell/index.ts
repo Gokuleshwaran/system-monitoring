@@ -6,6 +6,11 @@ export {
   formatAgo,
   useReportLastUpdated,
 } from './last-updated';
-export { machineIpFromPath } from './machine-path';
+export {
+  machineIpFromPath,
+  machinePathFor,
+  parseMachineSegment,
+} from './machine-path';
+export type { MachineSegment } from './machine-path';
 export { NAV_ITEMS, navItemsFor } from './nav-items';
 export type { NavGroup, NavItem, Role } from './nav-items';
