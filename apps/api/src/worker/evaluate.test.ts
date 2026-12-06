@@ -16,6 +16,7 @@ const cpu: Rule = {
   critical: 95,
   windowSeconds: 30,
   clearPoints: 2,
+  cooldownSeconds: 900,
   version: 3,
 };
 const disk: Rule = {
@@ -26,6 +27,7 @@ const disk: Rule = {
   critical: 95,
   windowSeconds: 0,
   clearPoints: 2,
+  cooldownSeconds: 900,
   version: 1,
 };
 const offline: Rule = {
@@ -36,6 +38,7 @@ const offline: Rule = {
   critical: 45,
   windowSeconds: 0,
   clearPoints: 2,
+  cooldownSeconds: 900,
   version: 1,
 };
 const starts = [0, 15_000, 30_000];

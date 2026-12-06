@@ -1,16 +1,18 @@
-// One evaluation cycle (E9-4): take the lease, read, evaluate, hand the observations on. The foundation stops at
-// the observations: `apply` is the seam where E9-5 plugs in the single compare-and-set `apply_alert_actions`. Until
-// then the default only counts them, so the worker is safe to run: it writes nothing but the lease.
+// One evaluation cycle (E9-4, E9-5): take the lease, read, evaluate, plan, apply. Evaluation and planning are pure
+// (see evaluate.ts and lifecycle.ts); the only write is the single compare-and-set `app.apply_alert_actions`.
 import type { Queryable } from '../db/database.js';
 import type { Logger } from '../logging/logger.js';
+import { applyActions, type ApplyCounts } from './apply.js';
 import { BUCKET_MS, settledBuckets, windowBuckets } from './buckets.js';
-import {
-  evaluateCycle,
-  SOURCE_INTERVAL_SECONDS,
-  type Observation,
-} from './evaluate.js';
+import { evaluateCycle, SOURCE_INTERVAL_SECONDS } from './evaluate.js';
 import type { Lease } from './lease.js';
-import { readMachines, readRules, readSamples } from './reader.js';
+import { planActions, type Action } from './lifecycle.js';
+import {
+  readAlertStates,
+  readMachines,
+  readRules,
+  readSamples,
+} from './reader.js';
 import { maxCarryMs } from './series.js';
 
 export interface CycleResult {
@@ -18,6 +20,8 @@ export interface CycleResult {
   readonly machines: number;
   readonly observations: number;
   readonly breaches: number;
+  readonly actions: number;
+  readonly outcomes: ApplyCounts;
   readonly durationMs: number;
 }
 
@@ -25,8 +29,8 @@ export interface CycleDeps {
   readonly db: Queryable;
   readonly lease: Lease;
   readonly logger: Logger;
-  /** Receives the observations of the cycle. E9-5 replaces the default (which does nothing). */
-  readonly apply?: (observations: readonly Observation[]) => Promise<void>;
+  /** Sends the planned actions to the database. The default calls `app.apply_alert_actions` as the lease holder. */
+  readonly apply?: (actions: readonly Action[]) => Promise<ApplyCounts>;
   /** Clock for the duration only; the evaluation time is the database's. */
   readonly monotonicMs?: () => number;
 }
@@ -41,6 +45,8 @@ export async function runCycle(deps: CycleDeps): Promise<CycleResult> {
       machines: 0,
       observations: 0,
       breaches: 0,
+      actions: 0,
+      outcomes: {},
       durationMs: clock() - started,
     };
   }
@@ -73,7 +79,13 @@ export async function runCycle(deps: CycleDeps): Promise<CycleResult> {
     samples: samples.get(m.ip) ?? new Map(),
   }));
   const observations = evaluateCycle(inputs, rules, starts);
-  await (deps.apply ?? (async () => undefined))(observations);
+  const alerts = await readAlertStates(deps.db);
+  const actions = planActions(observations, rules, alerts);
+  const apply =
+    deps.apply ??
+    ((list: readonly Action[]) =>
+      applyActions(deps.db, deps.lease.holder, list));
+  const outcomes = actions.length === 0 ? {} : await apply(actions);
 
   const breaches = observations.filter(
     (o) => o.decision.kind === 'breach',
@@ -85,6 +97,8 @@ export async function runCycle(deps: CycleDeps): Promise<CycleResult> {
       rules: rules.length,
       observations: observations.length,
       breaches,
+      actions: actions.length,
+      outcomes,
       duration_ms: Math.round(durationMs),
     },
     'Evaluation cycle finished',
@@ -94,6 +108,8 @@ export async function runCycle(deps: CycleDeps): Promise<CycleResult> {
     machines: machines.length,
     observations: observations.length,
     breaches,
+    actions: actions.length,
+    outcomes,
     durationMs,
   };
 }
