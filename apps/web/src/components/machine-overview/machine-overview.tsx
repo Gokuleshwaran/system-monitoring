@@ -20,19 +20,14 @@ import { useMemo } from 'react';
 import { LATEST_POLL_MS, useApi } from '../../lib/api';
 import { formatAgo, useReportLastUpdated } from '../app-shell';
 import { StatusBadge } from '../machine-inventory/machine-inventory';
+import { DiskContent, NetworkContent } from './disk-network-panel';
 import { GpuContent } from './gpu-panel';
 import { LevelMeter } from '../metric-charts/level-meter';
 import { toSeries } from '../metric-charts/series';
 import { thresholdsFor } from '../metric-charts/thresholds';
 import { TrendChart } from '../metric-charts/trend-chart';
 import { useSelectedMachine } from '../machine-scope/machine-scope';
-import {
-  formatBytes,
-  formatNumber,
-  formatPct,
-  formatRate,
-  NOT_AVAILABLE,
-} from './format';
+import { formatBytes, formatNumber, formatPct, NOT_AVAILABLE } from './format';
 import styles from './machine-overview.module.css';
 
 /** The short trend under the live numbers: the last 15 minutes, refreshed every 15 s. */
@@ -262,54 +257,11 @@ function Cards({
       </Card>
 
       <Card title="Disk" sampledAt={disk.sampled_at} now={now}>
-        {disk.available ? (
-          <>
-            <Rows
-              rows={[
-                ['Fullest volume', formatPct(disk.used_pct_max)],
-                ['Read', formatRate(disk.read_bps)],
-                ['Write', formatRate(disk.write_bps)],
-              ]}
-            />
-            {disk.volumes.length > 0 ? (
-              <ul className={styles.devices} aria-label="Volumes">
-                {disk.volumes.map((v) => (
-                  <li key={v.device}>
-                    {v.device}: {formatBytes(v.used_bytes)} of{' '}
-                    {formatBytes(v.total_bytes)}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </>
-        ) : (
-          <Unavailable>Not available: no disk data received.</Unavailable>
-        )}
+        <DiskContent disk={disk} />
       </Card>
 
       <Card title="Network" sampledAt={network.sampled_at} now={now}>
-        {network.available ? (
-          <>
-            <Rows
-              rows={[
-                ['Receive', formatRate(network.rx_bps)],
-                ['Send', formatRate(network.tx_bps)],
-              ]}
-            />
-            {network.interfaces.length > 0 ? (
-              <ul className={styles.devices} aria-label="Interfaces">
-                {network.interfaces.map((n) => (
-                  <li key={n.device}>
-                    {n.device}: receive {formatRate(n.rx_bps)}, send{' '}
-                    {formatRate(n.tx_bps)}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </>
-        ) : (
-          <Unavailable>Not available: no network data received.</Unavailable>
-        )}
+        <NetworkContent network={network} />
       </Card>
     </div>
   );

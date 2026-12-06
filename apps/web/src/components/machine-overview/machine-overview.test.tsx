@@ -59,8 +59,8 @@ describe('MachineOverview', () => {
       '12.5 %',
     );
     expect(card('Memory').getByText('40.7 %')).toBeTruthy();
-    expect(card('Disk').getByText('63.0 %')).toBeTruthy();
-    expect(card('Network').getByText('19.5 kB/s')).toBeTruthy();
+    expect(card('Disk').getAllByText('63.0 %').length).toBeGreaterThan(0);
+    expect(card('Network').getAllByText('19.5 kB/s').length).toBeGreaterThan(0);
   });
 
   it('says why the GPU is unavailable and never shows a zero for it', async () => {
