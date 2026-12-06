@@ -68,3 +68,31 @@ test('going offline shows the banner', async ({ page, context }) => {
   await context.setOffline(false);
   await expect(page.getByText('You are offline.')).toHaveCount(0);
 });
+
+test('an IPv6 address in the URL is named in its canonical form and refused (release 1 is IPv4 only)', async ({
+  page,
+}) => {
+  const seen: string[] = [];
+  await installBackend(page, { seen });
+  await signIn(page);
+  seen.length = 0;
+  // An upper-case, uncompressed spelling is shown canonically; the API is never asked about it.
+  await page.goto('/machines/2001%3A0DB8%3A0%3A0%3A0%3A0%3A0%3A1');
+  await expect(
+    page.getByRole('heading', { name: 'Unsupported address' }),
+  ).toBeVisible();
+  await expect(page.getByText(/2001:db8::1 is an IPv6 address/)).toBeVisible();
+  expect(seen.filter((x) => x.includes('2001'))).toEqual([]);
+});
+
+test('a malformed IP in the address is refused without asking the API', async ({
+  page,
+}) => {
+  const seen: string[] = [];
+  await installBackend(page, { seen });
+  await signIn(page);
+  seen.length = 0;
+  await page.goto('/machines/not-an-ip');
+  await expect(page.getByText(/not a valid IP address/i)).toBeVisible();
+  expect(seen.filter((s) => s.includes('not-an-ip'))).toEqual([]);
+});

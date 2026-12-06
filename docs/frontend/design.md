@@ -110,6 +110,13 @@ Gap: the existing short empty-state lines of the lists were left as they are (th
 - **Motion:** `prefers-reduced-motion` removes animation globally and the skeleton pulse.
 - **Automated check:** `@axe-core/playwright` (WCAG 2.0 and 2.1 A and AA) scans the login page and 12 dashboard and admin pages, light and dark, at 1280 px and 375 px (`e2e/a11y.spec.ts`, 52 scans, no violations). Axe finds roughly a third of the possible problems: a manual screen-reader pass is still open and has not been done.
 
+**Implemented in SMD-111 (test suite).**
+
+- **Vitest** (`pnpm --filter @smd/web test`): components against contract mocks, role gates mutation-checked, secrets, dialogs, paging, states. Statement coverage of `apps/web` is about 94% (`test:coverage`).
+- **Playwright** (`pnpm --filter @smd/web test:e2e`): the real dashboard with its real Content-Security-Policy, run against a fake Supabase and a fake API that the tests answer inside the browser (`e2e/support/backend.ts`, responses built from the `@smd/api-contracts` mocks, so they cannot drift from the contracts). Specs: `smoke.spec.ts` (sign-in, inventory, machine by IP, viewer and admin menus, a failing API with request id and retry, offline banner, IPv6 and malformed addresses refused without an API call), `responsive.spec.ts` (skip link, phone menu, no sideways scrolling, reduced motion) and `a11y.spec.ts` (axe, see SMD-110).
+- The tests run against mock data only. Nothing has been verified against the real API or a real Supabase sign-in.
+- **Gap:** a CI job for the Playwright suite is not set up yet (it needs a change to `.github/workflows`, which needs approval). The axe run takes about 8 minutes on a development server; a CI job should run it against `next build` and `next start`.
+
 **Query key convention:** every machine request goes through `useApi`, whose cache key holds the contract id and the `{ ip }` path parameter, so a page never shows another machine's data; the scope subtree is also re-mounted when the IP changes.
 
 ### D8. Roles in the UI
