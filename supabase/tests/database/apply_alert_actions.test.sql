@@ -219,8 +219,8 @@ select is(
 );
 
 -- A warning-peak alert: a critical re-breach inside the cooldown bypasses it.
-select pg_temp.act(format('{"kind":"clear","alert_id":%s,"expected_severity":"warning","cooldown_seconds":900,"evidence":{"avg":50}}',
-                          (select id from app.alerts where machine_ip = '10.9.3.1' and rule_key = 'disk_high' and subject = 'D:')));
+select is(pg_temp.act(format('{"kind":"clear","alert_id":%s,"expected_severity":"warning","cooldown_seconds":900,"evidence":{"avg":50}}',
+                          (select id from app.alerts where machine_ip = '10.9.3.1' and rule_key = 'disk_high' and subject = 'D:'))), 'ok', 'the D: warning-peak alert clears');
 select is(
   pg_temp.act('{"kind":"open","machine_ip":"10.9.3.1","rule_key":"disk_high","subject":"D:","severity":"critical","evidence":{"used_pct":97}}'),
   'ok', 'a critical re-breach is more severe than a warning-peak alert and opens inside its cooldown'
@@ -260,7 +260,7 @@ select is(
 select is((select clear_streak from app.alerts where id = (select id from off_id))::int, 0, 'resets the streak');
 
 update app.alerts set last_evaluated_at = now() - interval '20 seconds' where id = (select id from off_id);
-select pg_temp.act(format('{"kind":"offline_tick","alert_id":%s,"healthy":true,"clear_points":2,"cooldown_seconds":900,"evidence":{"heartbeat_age_seconds":3}}', (select id from off_id)));
+select is(pg_temp.act(format('{"kind":"offline_tick","alert_id":%s,"healthy":true,"clear_points":2,"cooldown_seconds":900,"evidence":{"heartbeat_age_seconds":3}}', (select id from off_id))), 'ok', 'a healthy cycle after a reset starts a new streak');
 update app.alerts set last_evaluated_at = now() - interval '20 seconds' where id = (select id from off_id);
 select is(
   pg_temp.act(format('{"kind":"offline_tick","alert_id":%s,"healthy":true,"clear_points":2,"cooldown_seconds":900,"evidence":{"heartbeat_age_seconds":3}}', (select id from off_id))),
