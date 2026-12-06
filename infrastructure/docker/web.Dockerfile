@@ -12,7 +12,7 @@ WORKDIR /repo
 RUN corepack enable
 COPY . .
 RUN pnpm install --frozen-lockfile --filter @smd/web...
-RUN pnpm build:packages && pnpm --filter @smd/web build
+RUN pnpm --filter "@smd/web^..." build && pnpm --filter @smd/web build
 
 FROM ${RUNTIME_IMAGE} AS web
 ARG VERSION=dev

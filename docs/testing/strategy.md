@@ -1,6 +1,6 @@
 # Test strategy, quality gates and defect workflow (E11-1, SMD-141)
 
-Status: **approved 2026-12-06, all recommendations** (decision X in `.claude/OPEN_DECISIONS.md`). Item 4: the owner can use Ubuntu 24.04 or 22.04, Debian 12, Windows 11, Windows Server 2022 and one NVIDIA GPU host.
+Status: **approved 2026-12-06, all recommendations** (decision X in `.claude/OPEN_DECISIONS.md`). Item 4: the owner can use Ubuntu 24.04 or 22.04, Debian 12, Windows 11, Windows Server 2022, one NVIDIA GPU host, a Docker host, and a physical machine plus a VM (the last two added by the owner after the first answer).
 
 ## 1. Baseline (what exists today)
 

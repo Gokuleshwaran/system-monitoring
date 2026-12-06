@@ -14,7 +14,7 @@ WORKDIR /repo
 RUN corepack enable
 COPY . .
 RUN pnpm install --frozen-lockfile --filter @smd/agent...
-RUN pnpm build:packages && pnpm --filter @smd/agent build
+RUN pnpm --filter "@smd/agent^..." build && pnpm --filter @smd/agent build
 RUN pnpm --filter @smd/agent --prod deploy /out
 # The state directory exists in the image, owned by the agent's user, so a new named volume starts with the right
 # owner and the right modes (the agent refuses a directory others can reach).

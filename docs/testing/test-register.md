@@ -95,3 +95,16 @@ Columns: ID, epic/story, scenario, expected, actual, status, defects.
 - The Compose stack was never run locally (Docker is not running); the policy check, the `smoke` job and the production file are first exercised by CI. The proxy as a non-root user with a namespaced sysctl is the least certain part.
 - The smoke test uses the host network for the API and worker (the pool refuses a non-TLS remote database): the production file and the TLS path to a hosted database are not exercised by it.
 - Certificate renewal, the checklist and the troubleshooting table have not been run against a real deployment or reviewed by someone who did not write them.
+
+## E11-2 (SMD-142)
+
+| ID         | Story   | File                                       | Scenario                                                                                                                    | Expected                                   | Actual | Status  | Defects |
+| ---------- | ------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | ------ | ------- | ------- |
+| E11-UT-001 | SMD-142 | `packages/test-data/src/prng.test.ts`      | Same seed same sequence; ranges; pick, chance; seed hashing; `unitAt` depends on seed and key only                          | Deterministic and in range                 |        | Not run |         |
+| E11-UT-002 | SMD-142 | `packages/test-data/src/network.test.ts`   | Three documentation blocks, 762 unique addresses, out-of-range refused, `isDocumentationIp`                                 | Only documentation addresses               |        | Not run |         |
+| E11-UT-003 | SMD-142 | `packages/test-data/src/machines.test.ts`  | Reproducible from the seed; unique address and host name; Windows and GPU shares; count limit; valid A1 body                | Valid, safe, repeatable                    |        | Not run |         |
+| E11-UT-004 | SMD-142 | `packages/test-data/src/metrics.test.ts`   | Pure in time; ranges for 40 machines over a day; null GPU and Linux-only load; bursts; disk growth cycle; A3 batch accepted | Contract-valid, in range, replay-identical |        | Not run |         |
+| E11-UT-005 | SMD-142 | `packages/test-data/src/processes.test.ts` | A4 and A5 accepted by the real schemas; sorted lists; unique pids; repeatable                                               | Contract-valid                             |        | Not run |         |
+| E11-UT-006 | SMD-142 | `packages/test-data/src/safety.test.ts`    | Clean data passes; real-looking address, host name, e-mail and user path are flagged with their location                    | Unsafe data found                          |        | Not run |         |
+
+Known gaps (E11-2): history seeding for the 30-day read target is built with E11-7; the local full stack run book was not followed on the dedicated machine; no test of this package has been run locally.
