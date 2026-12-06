@@ -10,6 +10,9 @@ permissions:
 jobs:
   dependency-review:
     name: dependency-review
+    # Needs the repository's Dependency graph (Settings, Code security): an owner action. Set the repository variable
+    # DEPENDENCY_REVIEW to true once it is on; until then the job is skipped instead of failing every pull request.
+    if: ${{ vars.DEPENDENCY_REVIEW == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

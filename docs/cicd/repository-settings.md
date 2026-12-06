@@ -33,6 +33,8 @@ Add `coverage` only after its gate is enforcing, and `codeql` and `dependency-re
 
 Settings, Code security: enable **secret scanning**, **push protection**, **Dependabot alerts** and **Dependabot security updates**. The repository is public, so all of these are available.
 
+Also turn on the **Dependency graph** (Settings, Code security) and then add the repository **variable** `DEPENDENCY_REVIEW` = `true`: the `dependency-review` workflow is skipped until then (it fails on a repository without the graph).
+
 ## 3. Environments (see `environments-and-secrets.md`)
 
 Settings, Environments: create `dev` and `production`; on `production` add a **required reviewer** (the owner) and restrict deployment to `main` and tags `v*`.
