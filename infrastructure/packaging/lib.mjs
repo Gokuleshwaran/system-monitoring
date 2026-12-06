@@ -174,7 +174,7 @@ const FORBIDDEN_CONTENT = [
     'a value shaped like an SMD token or credential',
   ],
   [/service[_-]?role/i, 'the Supabase admin key name'],
-  [/-----BEGIN [A-Z]+(?: [A-Z]+)* ?PRIVATE KEY-----/, 'a private key'],
+  [/-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----/, 'a private key'],
   [
     /\beyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}/,
     'a JSON Web Token',

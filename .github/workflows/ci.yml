@@ -224,8 +224,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'install failed' }
           if (-not (Test-Path "$inst\current\runtime\node.exe")) { throw 'current does not point at the version' }
           if (-not (Test-Path "$data\config\agent.env")) { throw 'no config template' }
-          & powershell -NoProfile -ExecutionPolicy Bypass -File "$dir\install\install.ps1" -InstallRoot $inst -DataRoot $data 2>$null
-          if ($LASTEXITCODE -eq 0) { throw 'a second install without -Force must refuse' }
+          $ErrorActionPreference = 'Continue'
+          & powershell -NoProfile -ExecutionPolicy Bypass -File "$dir\install\install.ps1" -InstallRoot $inst -DataRoot $data 2>&1 | Out-Null
+          $secondExit = $LASTEXITCODE
+          $ErrorActionPreference = 'Stop'
+          if ($secondExit -eq 0) { throw 'a second install without -Force must refuse' }
           & powershell -NoProfile -ExecutionPolicy Bypass -File "$dir\install\uninstall.ps1" -InstallRoot $inst -DataRoot $data
           if ((Test-Path $inst) -or -not (Test-Path $data)) { throw 'uninstall must keep the data' }
           & powershell -NoProfile -ExecutionPolicy Bypass -File "$dir\install\uninstall.ps1" -InstallRoot $inst -DataRoot $data -Purge
