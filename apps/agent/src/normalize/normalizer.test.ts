@@ -151,7 +151,7 @@ describe('slow samples', () => {
   const net = (rx: number, tx: number): CollectorResult<RawNetTotals> =>
     ok({ rxBytes: rx, txBytes: tx });
   const gpu: CollectorResult<RawGpu> = ok({
-    vendor: 'nvidia',
+    vendor: 'NVIDIA',
     devices: [
       { device: 'a', utilPct: 20, memUsedBytes: 100, tempC: 50, powerW: 30 },
       { device: 'b', utilPct: 80, memUsedBytes: 300, tempC: 70, powerW: 60 },
@@ -246,7 +246,7 @@ describe('device samples', () => {
           { device: 'eth1', rxBytes: 0, txBytes: 0 },
         ]),
         gpus: ok<RawGpu>({
-          vendor: 'nvidia',
+          vendor: 'NVIDIA',
           devices: [
             { device: 'GPU 0', utilPct: 10, memUsedBytes: 5, tempC: 40 },
           ],
@@ -315,14 +315,14 @@ describe('capabilities', () => {
     const t = new CapabilityTracker();
     t.recordGpu(
       ok({
-        vendor: 'nvidia',
+        vendor: 'NVIDIA',
         driverVersion: '555.10',
         devices: [{ device: 'a' }, { device: 'b' }],
       }),
     );
     expect(t.heartbeatCapabilities()).toMatchObject({
       gpu_status: 'supported',
-      gpu_vendor: 'nvidia',
+      gpu_vendor: 'NVIDIA',
       gpu_count: 2,
       gpu_driver_version: '555.10',
     });
@@ -330,7 +330,7 @@ describe('capabilities', () => {
 
   it('keeps the capability through a transient error but follows permission changes', () => {
     const t = new CapabilityTracker();
-    t.recordGpu(ok({ vendor: 'nvidia', devices: [{ device: 'a' }] }));
+    t.recordGpu(ok({ vendor: 'NVIDIA', devices: [{ device: 'a' }] }));
     t.recordGpu(unavailable('error'));
     expect(t.get('gpu')).toEqual({ status: 'supported', degraded: true });
     expect(t.heartbeatCapabilities().gpu_status).toBe('supported');
