@@ -62,8 +62,8 @@ select is(
   (select coalesce(array_agg(p.proname::text order by p.proname), '{}')
      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and has_function_privilege('smd_worker', p.oid, 'execute')),
-  array['acquire_evaluator_lease', 'release_evaluator_lease'],
-  'smd_worker can execute exactly the two lease functions (each later one is granted by its own story)'
+  array['acquire_evaluator_lease', 'apply_alert_actions', 'release_evaluator_lease'],
+  'smd_worker can execute exactly the two lease functions and apply_alert_actions (each later one is granted by its own story)'
 );
 
 -- ---------------------------------------------------------------------------------------------

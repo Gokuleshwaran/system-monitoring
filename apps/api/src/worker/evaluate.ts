@@ -19,6 +19,7 @@ export interface Rule {
   readonly critical: number | null;
   readonly windowSeconds: number;
   readonly clearPoints: number;
+  readonly cooldownSeconds: number;
   readonly version: number;
 }
 
@@ -49,6 +50,8 @@ export interface Observation {
   readonly ruleVersion: number;
   readonly subject: string;
   readonly decision: Decision;
+  /** Start times (epoch ms) of the buckets in `evidence.buckets`, oldest first, aligned one to one. */
+  readonly bucketStarts: readonly number[];
   /** The numbers behind the decision: the thresholds and the bucket values, newest last (null = missing). */
   readonly evidence: {
     readonly metric: string;
@@ -88,6 +91,7 @@ export function evaluateThresholdRules(
         ruleKey: rule.ruleKey,
         ruleVersion: rule.version,
         subject,
+        bucketStarts: starts,
         decision: decide(
           values,
           { warning: rule.warning, critical: rule.critical },
@@ -150,6 +154,7 @@ export function evaluateOffline(
     ruleVersion: rule.version,
     subject: '',
     decision,
+    bucketStarts: [],
     evidence: {
       metric: rule.metric,
       warning: null,

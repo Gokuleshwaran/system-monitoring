@@ -3,6 +3,7 @@
 // machine. Every statement is a constant; values travel as parameters.
 import type { Queryable } from '../db/database.js';
 import type { MachineInput, MachineSamples, Rule } from './evaluate.js';
+import type { AlertState } from './lifecycle.js';
 import type { Sample } from './series.js';
 
 interface RuleRow {
@@ -13,13 +14,14 @@ interface RuleRow {
   critical_threshold: number | null;
   window_seconds: number;
   clear_points: number;
+  cooldown_seconds: number;
   version: number;
 }
 
 export async function readRules(db: Queryable): Promise<Rule[]> {
   const rows = await db.query<RuleRow>(
     `select rule_key, metric, subject_kind, warning_threshold, critical_threshold,
-            window_seconds, clear_points::int as clear_points, version
+            window_seconds, clear_points::int as clear_points, cooldown_seconds, version
        from app.alert_rules
       where enabled
       order by rule_key`,
@@ -32,6 +34,7 @@ export async function readRules(db: Queryable): Promise<Rule[]> {
     critical: row.critical_threshold,
     windowSeconds: row.window_seconds,
     clearPoints: row.clear_points,
+    cooldownSeconds: row.cooldown_seconds,
     version: row.version,
   }));
 }
@@ -130,4 +133,50 @@ export async function readSamples(
     result.set(row.ip, byMetric);
   }
   return result;
+}
+
+interface AlertRow {
+  id: string;
+  ip: string;
+  rule_key: string;
+  subject: string;
+  severity: 'warning' | 'critical';
+  status: 'open' | 'acknowledged' | 'cleared';
+  peak_severity: 'warning' | 'critical';
+  clear_streak: number;
+  suppressed: boolean;
+}
+
+/**
+ * The non-cleared alerts, and for each (machine, rule, subject) the latest cleared alert whose cooldown still runs.
+ * Both sets are small (alerts are rare), so one query reads them all.
+ */
+export async function readAlertStates(db: Queryable): Promise<AlertState[]> {
+  const rows = await db.query<AlertRow>(
+    `select id::text, host(machine_ip) as ip, rule_key, subject, severity, status, peak_severity,
+            clear_streak::int as clear_streak, false as suppressed
+       from app.alerts
+      where status <> 'cleared'
+     union all
+     select * from (
+       select distinct on (a.machine_ip, a.rule_key, a.subject)
+              a.id::text, host(a.machine_ip), a.rule_key, a.subject, a.severity, a.status, a.peak_severity,
+              a.clear_streak::int,
+              exists (select 1 from app.alert_events e where e.alert_id = a.id and e.kind = 'suppressed_rebreach')
+         from app.alerts a
+        where a.status = 'cleared' and a.cooldown_until > now()
+        order by a.machine_ip, a.rule_key, a.subject, a.cleared_at desc
+     ) cooling`,
+  );
+  return rows.map((row) => ({
+    id: Number(row.id),
+    machineIp: row.ip,
+    ruleKey: row.rule_key,
+    subject: row.subject,
+    severity: row.severity,
+    status: row.status,
+    peakSeverity: row.peak_severity,
+    clearStreak: row.clear_streak,
+    suppressedNoted: row.suppressed,
+  }));
 }

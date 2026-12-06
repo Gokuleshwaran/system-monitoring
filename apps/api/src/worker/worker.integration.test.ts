@@ -6,7 +6,13 @@ import { buildPoolConfig } from '../db/config.js';
 import { createDatabase, type Database } from '../db/database.js';
 import { runCycle } from './cycle.js';
 import { createLease } from './lease.js';
-import { readMachines, readRules, readSamples } from './reader.js';
+import { applyActions } from './apply.js';
+import {
+  readAlertStates,
+  readMachines,
+  readRules,
+  readSamples,
+} from './reader.js';
 
 const url = process.env['WORKER_DATABASE_URL'];
 if (url === undefined) {
@@ -134,5 +140,42 @@ describe('the lease', () => {
     const standby = await runCycle({ db, lease: b, logger });
     expect(standby.status).toBe('not_leader');
     await a.release();
+  });
+});
+
+describe('applying actions', () => {
+  it('refuses a caller that does not hold the lease', async () => {
+    const lease = createLease(db, 'it-apply-a');
+    await lease.release();
+    await expect(applyActions(db, 'it-apply-a', [])).resolves.toEqual({});
+    await expect(
+      applyActions(db, 'it-apply-a', [
+        {
+          kind: 'clear',
+          alert_id: 1,
+          expected_severity: 'warning',
+          cooldown_seconds: 900,
+          evidence: { a: 1 },
+        },
+      ]),
+    ).rejects.toThrow();
+  });
+  it('applies as the lease holder: an action for an unknown alert is stale, never an error', async () => {
+    const lease = createLease(db, 'it-apply-b');
+    expect(await lease.acquire()).toBe(true);
+    const counts = await applyActions(db, lease.holder, [
+      {
+        kind: 'clear',
+        alert_id: 2_000_000_000,
+        expected_severity: 'warning',
+        cooldown_seconds: 900,
+        evidence: { a: 1 },
+      },
+    ]);
+    expect(counts).toEqual({ stale: 1 });
+    await lease.release();
+  });
+  it('reads the alert states without error', async () => {
+    expect(Array.isArray(await readAlertStates(db))).toBe(true);
   });
 });

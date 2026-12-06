@@ -37,7 +37,7 @@ describe('runCycle', () => {
     expect(result.status).toBe('not_leader');
     expect(d.texts).toEqual([]);
   });
-  it('evaluates and passes the observations to apply', async () => {
+  it('plans an offline alert and passes the actions to apply', async () => {
     const now = 1_700_000_000_000;
     const d = db({
       'from app.alert_rules': [
@@ -49,6 +49,7 @@ describe('runCycle', () => {
           critical_threshold: 45,
           window_seconds: 0,
           clear_points: 2,
+          cooldown_seconds: 900,
           version: 1,
         },
       ],
@@ -56,7 +57,7 @@ describe('runCycle', () => {
         { ip: '10.0.0.5', age_s: 100, db_now_ms: String(now) },
       ],
     });
-    const apply = vi.fn(async () => undefined);
+    const apply = vi.fn(async () => ({ ok: 1 }));
     const result = await runCycle({
       db: d.db,
       lease: {
@@ -72,8 +73,20 @@ describe('runCycle', () => {
       machines: 1,
       observations: 1,
       breaches: 1,
+      actions: 1,
+      outcomes: { ok: 1 },
     });
     expect(apply).toHaveBeenCalledOnce();
+    const sent = (
+      apply.mock.calls[0] as unknown as [
+        { kind: string; rule_key: string; severity: string }[],
+      ]
+    )[0];
+    expect(sent[0]).toMatchObject({
+      kind: 'open',
+      rule_key: 'offline',
+      severity: 'critical',
+    });
   });
   it('makes no write: only select statements run', async () => {
     const d = db({});
@@ -106,5 +119,20 @@ describe('runCycle', () => {
         logger,
       }),
     ).rejects.toThrow('db down');
+  });
+  it('does not call apply when there is nothing to do', async () => {
+    const d = db({});
+    const apply = vi.fn(async () => ({}));
+    await runCycle({
+      db: d.db,
+      lease: {
+        holder: 'x',
+        acquire: async () => true,
+        release: async () => undefined,
+      },
+      logger,
+      apply,
+    });
+    expect(apply).not.toHaveBeenCalled();
   });
 });
