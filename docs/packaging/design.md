@@ -1,6 +1,6 @@
 # Packaging and deployment design gate (E10-1, SMD-127)
 
-> **Status: proposed, waiting for the owner's approval.** Nothing in this document is built. It follows `CLAUDE.md` section 13: baseline, open decisions, options with a recommendation, and the approval requested (section 9). On approval it is recorded in `.claude/OPEN_DECISIONS.md` as section W.
+> **Status: approved by the owner on 2026-12-06 (all recommendations; TLS: both modes documented; no code-signing certificate, so checksums and a provenance attestation only).** Recorded in `.claude/OPEN_DECISIONS.md` section W. Nothing in this document is built. It follows `CLAUDE.md` section 13: baseline, open decisions, options with a recommendation, and the approval requested (section 9).
 
 ## 1. Agreed baseline
 

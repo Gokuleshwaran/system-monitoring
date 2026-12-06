@@ -193,6 +193,19 @@ Details, options and the field-to-column map are in `docs/api/contracts.md` (SMD
 - **Contract:** additive only: optional `subject` on the alert (D7, D8) and `version` on the alert rule (D12, S5).
 - **Batches:** (1) E9-2, E9-3, E9-4; (2) E9-5 to E9-10; (3) E9-11, E9-12, E9-13.
 
+### W. Packaging and deployment (approved 2026-12-06, all recommendations; story SMD-127; details in `docs/packaging/design.md`)
+
+- **Agent distribution:** versioned archives per OS (`.tar.gz` Linux, `.zip` Windows) with the agent build, a **pinned Node runtime** and install scripts, plus `SHA256SUMS` and a GitHub provenance attestation. **No Authenticode in release 1** (no certificate). Apps are built with `tsc` emit and `pnpm deploy --prod`: no bundler, no new dependency.
+- **Windows:** WinSW as the service wrapper, running as the virtual account `NT SERVICE\SmdAgent` (in Performance Monitor Users, not LocalSystem), DPAPI in that account's scope. Fallback after a real-host check: a dedicated local account. Elevation only to install.
+- **systemd:** dedicated `smd-agent` user, `StateDirectory`, `LoadCredential`, strict hardening; `ProtectProc`, `ProcSubset`, `MemoryDenyWriteExecute` and `PrivateDevices` deliberately not set (they break process, memory, V8 and GPU monitoring).
+- **Docker agent (reviewed elevated set):** host network namespace (required for the real IP); host `/proc` read-only at `/host/proc`; read-only per-path disk mounts chosen by the admin; the host `os-release` file read-only; **no `/sys`, no `pid: host`, never privileged, no Docker socket**; `cap_drop: ALL`, `no-new-privileges`, read-only root, fixed non-root user, limits; state in a named volume; credential as a Docker secret. Agent changes: `AGENT_HOST_PROC`, `AGENT_HOST_OS_RELEASE`, `AGENT_DISK_PATHS` and a refusal to start when misconfigured in a container.
+- **GPU in Docker:** opt-in profile with the NVIDIA container toolkit; documented, **unverified** (no GPU host).
+- **TLS:** Caddy; **both modes documented**: public domain with automatic certificates, and private network with an internal CA or provided certificates (agents trust it through `AGENT_CA_FILE`). One host name: `/api/*` to the API, the rest to the web app.
+- **Web:** `output: 'standalone'`; the public settings are read at **runtime** (one image for every environment), coordinated with the E8 owner; CSP report-only for one release, then enforcing.
+- **Compose:** only the proxy publishes ports; web, API and worker on an internal network; non-root, read-only, `cap_drop: ALL`, limits, health checks and ordering; hosted Supabase not in Compose; **migrations never at container start**; separate production and development profiles.
+- **Images and secrets:** distroless Node 22 (non-root) pinned by digest, multi-stage, production dependencies only; tags are the commit SHA and the semantic version; Trivy scan, SBOM and attestation in the release job; the `*_FILE` convention for secrets (`DATABASE_URL_FILE`, `WORKER_DATABASE_URL_FILE`, `SUPABASE_JWT_SECRET_FILE`).
+- **Verification limits (stated):** images, Compose and the smoke test are verified in CI; the Windows service and the systemd unit need a real-host check; GPU in Docker is not verified.
+
 ### Repository and tooling
 - Layout as in CLAUDE.md section 11. Node 22 LTS, pnpm workspaces, Zod for runtime validation, Vitest, Playwright, ESLint + Prettier, Husky hooks.
 - Trunk-based development with short-lived feature branches and pull-request review.
