@@ -1,0 +1,22 @@
+{
+  "_comment": "The Node.js runtime shipped inside the agent archives (E10-2, decision W). Pinned by version and SHA-256, taken from https://nodejs.org/dist/<version>/SHASUMS256.txt. The agent needs Node 22.15 or newer. Change both together and nothing else.",
+  "version": "v22.23.5",
+  "archives": {
+    "linux-x64": {
+      "file": "node-v22.23.5-linux-x64.tar.gz",
+      "sha256": "c54118104acc524633b5abe106bbf44a53126ec8b4e5fa105cb92b5d7de8a1a1"
+    },
+    "linux-arm64": {
+      "file": "node-v22.23.5-linux-arm64.tar.gz",
+      "sha256": "8bd3dc69eee8f3f226315a80d7d1d4faccf217a4c8fae500168ac2e38f3bdba3"
+    },
+    "win32-x64": {
+      "file": "node-v22.23.5-win-x64.zip",
+      "sha256": "4a191082e9706866830379d577d2cc8a50c776fcd9436a8d061b063ed0d9a0e3"
+    },
+    "win32-arm64": {
+      "file": "node-v22.23.5-win-arm64.zip",
+      "sha256": "c1856817f611738c77534efbff8a5a17990593eab24046bc8d2c23a77a160d13"
+    }
+  }
+}

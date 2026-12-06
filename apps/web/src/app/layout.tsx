@@ -4,12 +4,14 @@ import { AuthProvider } from '../lib/auth';
 import '../styles/tokens.css';
 import '../styles/globals.css';
 
-// Fail fast: an invalid public environment fails `next build` (exit code 1, safe message).
-const env = loadEnv();
+// The public settings are read from the server's environment on every request, not frozen into the build, so one
+// built image serves every environment (E10-8). An invalid value exits with code 1 and a safe message.
+export const dynamic = 'force-dynamic';
 
 export const metadata = { title: 'System Monitoring Dashboard' };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
+  const env = loadEnv();
   return (
     <html lang="en">
       <body>

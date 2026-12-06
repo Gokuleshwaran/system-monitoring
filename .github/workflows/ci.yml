@@ -92,6 +92,8 @@ jobs:
       - run: pnpm build
       # Server-only code and secrets must not reach the browser (built packages and the web bundle).
       - run: pnpm check:bundle
+      # The archive building blocks (E10-2): checksums, manifest, content scan, dependency closure.
+      - run: node --test "infrastructure/packaging/*.test.mjs"
 
   # Runs the real collectors for 60 s on real Linux and Windows machines and fails on any collector error,
   # rejected value or missing kind of output. The runners have no NVIDIA GPU, so the GPU must report
@@ -143,6 +145,167 @@ jobs:
           WORKER_DATABASE_URL: postgresql://smd_worker:smd_worker_dev_only@127.0.0.1:54322/postgres
       - if: always()
         run: pnpm exec supabase stop --no-backup
+
+  # Builds the agent archive with the pinned Node.js runtime (verified by SHA-256) on the OS it is for, then
+  # extracts it, starts it, runs its install and uninstall scripts in temporary directories and checks the
+  # checksum file (E10-2). Nothing is signed or uploaded.
+  agent-package:
+    name: agent-package (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Build the archive
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then OS=win32; else OS=linux; fi
+          node infrastructure/packaging/package-agent.mjs --os "$OS" --arch x64 --out dist-packages
+          ls -l dist-packages
+      - name: The checksum file matches the archive
+        working-directory: dist-packages
+        run: sha256sum -c SHA256SUMS.*
+      - name: Extract, start, install and uninstall (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          set -eu
+          mkdir extracted && tar -xzf dist-packages/smd-agent-*-linux-x64.tar.gz -C extracted
+          cd extracted/smd-agent-*-linux-x64
+          ./runtime/node --version | tee /tmp/node-version
+          grep -q "^v22\." /tmp/node-version
+          set +e
+          out=$(./runtime/node app/dist/index.js 2>&1); code=$?
+          set -e
+          test "$code" = 1 && echo "$out" | grep -q API_BASE_URL
+          T="$RUNNER_TEMP/agent-install"
+          export SMD_PREFIX="$T/opt" SMD_CONFIG_DIR="$T/etc" SMD_STATE_DIR="$T/var" SMD_LOG_DIR="$T/log"
+          ./install/install.sh
+          test -L "$T/opt/current"
+          test -x "$T/opt/current/runtime/node"
+          test -f "$T/etc/agent.env"
+          test "$(stat -c %a "$T/var/credentials")" = 700
+          if ./install/install.sh; then echo "a second install without --force must refuse" >&2; exit 1; fi
+          ./install/install.sh --force
+          ./install/uninstall.sh
+          test ! -e "$T/opt" && test -d "$T/etc"
+          ./install/uninstall.sh --purge
+          test ! -e "$T/etc" && test ! -e "$T/var"
+          echo tamper >> VERSION
+          if ./install/install.sh --force; then echo "a changed file must be refused" >&2; exit 1; fi
+      - name: Extract, start, install and uninstall (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = (Get-ChildItem dist-packages -Filter 'smd-agent-*-windows-x64.zip').FullName
+          Expand-Archive -Path $zip -DestinationPath extracted
+          $dir = (Get-ChildItem extracted | Select-Object -First 1).FullName
+          & "$dir\runtime\node.exe" --version
+          $ErrorActionPreference = 'Continue'
+          $out = & "$dir\runtime\node.exe" "$dir\app\dist\index.js" 2>&1 | Out-String
+          $nodeExit = $LASTEXITCODE
+          $ErrorActionPreference = 'Stop'
+          if ($nodeExit -ne 1 -or $out -notmatch 'API_BASE_URL') { throw "the agent must exit 1 naming API_BASE_URL (exit $nodeExit)" }
+          $t = Join-Path $env:RUNNER_TEMP 'agent-install'
+          $inst = "$t\prog"; $data = "$t\data"
+          & powershell -NoProfile -ExecutionPolicy Bypass -File "$dir\install\install.ps1" -InstallRoot $inst -DataRoot $data
+          if ($LASTEXITCODE -ne 0) { throw 'install failed' }
+          if (-not (Test-Path "$inst\current\runtime\node.exe")) { throw 'current does not point at the version' }
+          if (-not (Test-Path "$data\config\agent.env")) { throw 'no config template' }
+          $ErrorActionPreference = 'Continue'
+          & powershell -NoProfile -ExecutionPolicy Bypass -File "$dir\install\install.ps1" -InstallRoot $inst -DataRoot $data 2>&1 | Out-Null
+          $secondExit = $LASTEXITCODE
+          $ErrorActionPreference = 'Stop'
+          if ($secondExit -eq 0) { throw 'a second install without -Force must refuse' }
+          & powershell -NoProfile -ExecutionPolicy Bypass -File "$dir\install\uninstall.ps1" -InstallRoot $inst -DataRoot $data
+          if ((Test-Path $inst) -or -not (Test-Path $data)) { throw 'uninstall must keep the data' }
+          & powershell -NoProfile -ExecutionPolicy Bypass -File "$dir\install\uninstall.ps1" -InstallRoot $inst -DataRoot $data -Purge
+          if (Test-Path $data) { throw 'purge must remove the data' }
+
+  # Builds the API, worker and web images and checks what can be checked without a database or a network: the images
+  # start as a non-root user on a Node.js 22.15+ runtime, refuse a missing configuration, run with a read-only root
+  # filesystem and no capabilities, and the web image applies its public settings at run time (E10-7, E10-8).
+  images:
+    name: images
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          set -eu
+          docker build -f infrastructure/docker/node-service.Dockerfile --target api --build-arg VERSION=ci --build-arg REVISION="$GITHUB_SHA" -t smd-api:ci .
+          docker build -f infrastructure/docker/node-service.Dockerfile --target worker --build-arg VERSION=ci --build-arg REVISION="$GITHUB_SHA" -t smd-worker:ci .
+          docker build -f infrastructure/docker/web.Dockerfile --build-arg VERSION=ci --build-arg REVISION="$GITHUB_SHA" -t smd-web:ci .
+      - name: Non-root, a Node.js 22.15+ runtime and no secrets in the image
+        run: |
+          set -eu
+          for image in smd-api:ci smd-worker:ci smd-web:ci; do
+            test "$(docker image inspect --format '{{.Config.User}}' "$image")" = "65532:65532"
+            version=$(docker run --rm --entrypoint /nodejs/bin/node "$image" -p "process.versions.node")
+            node -e "const [a,b]='$version'.split('.').map(Number); if (a<22||(a===22&&b<15)) { console.error('Node '+'$version'+' is too old'); process.exit(1) }"
+            if docker run --rm --entrypoint /nodejs/bin/node "$image" -e "const e=Object.keys(process.env).filter(k=>/SECRET|TOKEN|PASSWORD|DATABASE_URL|SERVICE_ROLE/i.test(k)); if(e.length){console.error(e.join());process.exit(1)}"; then :; else echo "$image has a secret-like variable baked in" >&2; exit 1; fi
+          done
+      - name: The API and the worker refuse a missing configuration
+        run: |
+          set +e
+          out=$(docker run --rm smd-api:ci 2>&1); code=$?
+          test "$code" = 1 || { echo "api exit $code" >&2; exit 1; }
+          echo "$out" | grep -q DATABASE_URL
+          out=$(docker run --rm smd-worker:ci 2>&1); code=$?
+          test "$code" = 1 || { echo "worker exit $code" >&2; exit 1; }
+          echo "$out" | grep -q WORKER_DATABASE_URL
+      - name: The API and the worker start with a read-only root filesystem and no capabilities
+        run: |
+          set -eu
+          hardening="--read-only --cap-drop ALL --security-opt no-new-privileges"
+          docker run -d --name api $hardening -e SUPABASE_URL=https://abcdefgh.supabase.co -e DATABASE_URL=postgresql://smd_api:x@db.example.test:6543/postgres smd-api:ci
+          docker run -d --name worker $hardening -e WORKER_DATABASE_URL=postgresql://smd_worker:x@db.example.test:6543/postgres smd-worker:ci
+          # Wait for each service to answer its health URL (up to 40 seconds), then show its logs if it never does.
+          wait_healthy() {
+            for i in $(seq 1 40); do
+              if docker exec "$1" /nodejs/bin/node /app/healthcheck.mjs "$2" 2>/dev/null; then return 0; fi
+              sleep 1
+            done
+            echo "$1 did not answer $2" >&2
+            docker ps -a --filter "name=$1" >&2
+            docker logs "$1" >&2
+            return 1
+          }
+          wait_healthy api http://127.0.0.1:4000/api/v1/health
+          wait_healthy worker http://127.0.0.1:4100/healthz
+          docker rm -f api worker
+      - name: The web image applies its public settings at run time
+        run: |
+          set -eu
+          docker run -d --name web --read-only --tmpfs /tmp --tmpfs /app/apps/web/.next/cache --cap-drop ALL --security-opt no-new-privileges \
+            -p 3000:3000 -e NEXT_PUBLIC_API_BASE_URL=https://api.example.test -e CSP_MODE=report-only smd-web:ci
+          for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:3000/login && break; sleep 1; done
+          curl -fsS -D headers.txt -o page.html http://127.0.0.1:3000/login
+          grep -qi '^content-security-policy-report-only:.*connect-src .self. https://api.example.test' headers.txt
+          grep -q 'api.example.test' page.html
+          grep -qi '^x-frame-options: DENY' headers.txt
+          grep -qi '^x-content-type-options: nosniff' headers.txt
+          ! grep -qi '^x-powered-by' headers.txt
+          docker stop web >/dev/null
+          docker run -d --name web2 -p 3001:3000 -e NEXT_PUBLIC_API_BASE_URL=https://other.example.test -e CSP_MODE=enforce smd-web:ci
+          for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:3001/login && break; sleep 1; done
+          curl -fsS -D headers2.txt -o page2.html http://127.0.0.1:3001/login
+          grep -qi '^content-security-policy: .*https://other.example.test' headers2.txt
+          ! grep -q 'api.example.test' page2.html
+          docker rm -f web web2 >/dev/null
 
   audit:
     name: audit

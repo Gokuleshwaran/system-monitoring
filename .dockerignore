@@ -1,0 +1,19 @@
+# What the image builds never need (E10-7, E10-8). Keeps secrets, history and build output out of the build context.
+.git
+.github
+.claude
+.husky
+**/node_modules
+**/dist
+**/.next
+**/coverage
+**/playwright-report
+**/test-results
+dist-packages
+docs
+supabase
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.key

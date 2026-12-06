@@ -10,6 +10,8 @@
     "zod": "^4.6.7"
   },
   "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/index.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "smoke": "tsc -p tsconfig.json --outDir dist --declaration false && node dist/index.js smoke 60",
     "test": "vitest run",
@@ -17,5 +19,8 @@
   },
   "engines": {
     "node": ">=22.15"
-  }
+  },
+  "files": [
+    "dist"
+  ]
 }
