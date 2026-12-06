@@ -22,6 +22,13 @@ export interface AlertState {
 
 export type Evidence = Readonly<Record<string, unknown>>;
 
+/** Advice attached to an `open` or `escalate` action; the database stores it as given (E9-11). */
+export interface Recommendation {
+  readonly title: string;
+  readonly detail: string;
+  readonly evidence: Evidence;
+}
+
 export type Action =
   | {
       readonly kind: 'open';
@@ -31,10 +38,16 @@ export type Action =
       readonly severity: Severity;
       readonly rule_version: number;
       readonly evidence: Evidence;
+      readonly recommendation?: Recommendation;
     }
   | {
       readonly kind: 'escalate' | 'deescalate';
       readonly alert_id: number;
+      /** What the alert is about; used to gather the recommendation context. */
+      readonly machine_ip: string;
+      readonly rule_key: string;
+      readonly subject: string;
+      readonly recommendation?: Recommendation;
       readonly expected_severity: Severity;
       readonly to_severity: Severity;
       readonly evidence: Evidence;
@@ -156,6 +169,9 @@ export function planThreshold(
     return {
       kind: 'escalate',
       alert_id: alert.id,
+      machine_ip: obs.machineIp,
+      rule_key: obs.ruleKey,
+      subject: obs.subject,
       expected_severity: alert.severity,
       to_severity: sustained,
       evidence: buildEvidence(obs, rule),
@@ -177,6 +193,9 @@ export function planThreshold(
     return {
       kind: 'deescalate',
       alert_id: alert.id,
+      machine_ip: obs.machineIp,
+      rule_key: obs.ruleKey,
+      subject: obs.subject,
       expected_severity: alert.severity,
       to_severity: 'warning',
       evidence: buildEvidence(obs, rule),
