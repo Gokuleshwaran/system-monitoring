@@ -1,5 +1,5 @@
-// How the API connects to Postgres (E7-3, decision R): through the Supabase pooler, as the least-privilege role
-// `smd_api`, with TLS and certificate verification ALWAYS on. There is no option to skip verification. Only a
+// How the API (and, with its own role, the analytics worker) connects to Postgres (E7-3, decision R): through the
+// Supabase pooler, as the least-privilege role `smd_api` (the worker: `smd_worker`), with TLS and certificate verification ALWAYS on. There is no option to skip verification. Only a
 // loopback host (the local development database and the CI database, which have no TLS) may connect without TLS,
 // and never in production.
 import type { PoolConfig } from 'pg';
@@ -15,6 +15,8 @@ export interface DatabaseSettings {
   readonly url: string;
   readonly nodeEnv: 'development' | 'test' | 'production';
   readonly poolMax: number;
+  /** Which least-privilege role this process may connect as. The API uses `smd_api` (the default), the analytics worker `smd_worker`. */
+  readonly role?: 'smd_api' | 'smd_worker';
   /** PEM text of an extra CA to trust (the pooler's certificate authority), already read from `DATABASE_CA_FILE`. */
   readonly caPem?: string | undefined;
 }
@@ -50,9 +52,11 @@ export function buildPoolConfig(settings: DatabaseSettings): PoolConfig {
     throw new DatabaseConfigError('DATABASE_URL has no user');
   }
   const user = decodeURIComponent(url.username).split('.')[0];
-  // A pooler user looks like `smd_api.<project-ref>`; the role part must be the API role, never a powerful one.
-  if (user !== 'smd_api') {
-    throw new DatabaseConfigError('the database user must be the smd_api role');
+  // A pooler user looks like `smd_api.<project-ref>`; the role part must be the expected least-privilege role,
+  // never a powerful one.
+  const role = settings.role ?? 'smd_api';
+  if (user !== role) {
+    throw new DatabaseConfigError(`the database user must be the ${role} role`);
   }
   const database = url.pathname.replace(/^\//, '') || 'postgres';
 
@@ -88,7 +92,7 @@ export function buildPoolConfig(settings: DatabaseSettings): PoolConfig {
     connectionTimeoutMillis: CONNECTION_TIMEOUT_MS,
     // Client-side limit, a little above the role's own statement timeout (8 s), so the server cancels first.
     query_timeout: STATEMENT_TIMEOUT_MS,
-    application_name: 'smd-api',
+    application_name: role === 'smd_worker' ? 'smd-worker' : 'smd-api',
     allowExitOnIdle: false,
   };
 }

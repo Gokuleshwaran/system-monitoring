@@ -6,7 +6,7 @@ import { createDatabase } from './database.js';
 import type { Database } from './database.js';
 
 /** Reads `DATABASE_CA_FILE` (a PEM) when set; the message never includes the file content or the connection string. */
-function readCa(path: string | undefined): string | undefined {
+export function readCa(path: string | undefined): string | undefined {
   if (path === undefined) return undefined;
   try {
     const text = readFileSync(path, 'utf8');

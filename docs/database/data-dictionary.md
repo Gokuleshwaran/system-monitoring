@@ -415,3 +415,16 @@ Machine + time queries are served by the primary keys `(machine_ip, sampled_at)`
 | `ingest_batches` (48 h)                                | about 3.5 M        | about 0.4 GB     |
 
 Approved design: about 165 GB in total. With the approved top-N change: about 45 GB. Estimates are rough (plus or minus 50%) and must be validated in E2-12.
+
+## Analytics additions (E9-2 and E9-4, migrations 20261206100000 and 20261206110000)
+
+| Table or column                                                             | Notes                                                                                                                                                                                         |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `alert_rules.version`, `updated_at`, `updated_by`                           | Version is bumped by a trigger on every real change; `updated_by` is set by `app.update_alert_rule`.                                                                                          |
+| `alert_rules.subject_kind`                                                  | `machine`, `volume` or `gpu`: what one alert is about. `disk_high` now uses metric `disk_used_pct` per volume.                                                                                |
+| `alerts.subject`                                                            | `''` machine-wide; volume name; GPU index. Unique key of a non-cleared alert is `(machine_ip, rule_key, subject)`.                                                                            |
+| `alerts.rule_version`, `peak_severity`, `clear_streak`, `last_evaluated_at` | Rule version at opening; highest severity reached (trigger-maintained, used by the cooldown bypass); offline-rule counters.                                                                   |
+| `alert_events`                                                              | Append-only history of an alert (`opened`, `escalated`, `deescalated`, `acknowledged`, `ack_reset`, `cleared`, `suppressed_rebreach`), deleted with its alert. No role can write it directly. |
+| `recommendations.severity`, `superseded_by`                                 | One per alert and severity; a newer one supersedes the older.                                                                                                                                 |
+| `agents.last_queue_depth`, `last_queue_oldest_at`                           | Written by `app.record_agent_queue` from the heartbeat.                                                                                                                                       |
+| `evaluator_lease`                                                           | One row; `app.acquire_evaluator_lease` and `app.release_evaluator_lease` are the only ways to change it.                                                                                      |

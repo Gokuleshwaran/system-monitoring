@@ -140,6 +140,7 @@ jobs:
         run: pnpm --filter @smd/api test:integration
         env:
           DATABASE_URL: postgresql://smd_api:smd_api_dev_only@127.0.0.1:54322/postgres
+          WORKER_DATABASE_URL: postgresql://smd_worker:smd_worker_dev_only@127.0.0.1:54322/postgres
       - if: always()
         run: pnpm exec supabase stop --no-backup
 

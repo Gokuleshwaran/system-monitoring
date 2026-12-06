@@ -9,6 +9,8 @@ export type Logger = PinoLogger;
 
 export interface LoggerOptions {
   readonly level?: string;
+  /** The `service` field of every line: `smd-api` (default) or `smd-worker`. */
+  readonly service?: string;
   /** Where lines go; standard output by default. */
   readonly destination?: DestinationStream;
 }
@@ -17,7 +19,7 @@ export function createLogger(options: LoggerOptions = {}): Logger {
   return pino(
     {
       level: options.level ?? 'info',
-      base: { service: 'smd-api' },
+      base: { service: options.service ?? 'smd-api' },
       timestamp: pino.stdTimeFunctions.isoTime,
       // Never serialize an error with its stack (host paths): only name and message, redacted.
       serializers: { err: (error: unknown) => redactValue(error) },
