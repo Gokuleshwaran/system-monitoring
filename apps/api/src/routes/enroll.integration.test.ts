@@ -169,7 +169,12 @@ describe('A1 enroll', () => {
     );
     const statuses = responses.map((r) => r.status).sort();
     expect(statuses.filter((s) => s === 201)).toHaveLength(1);
-    expect(statuses.filter((s) => s === 409)).toHaveLength(7);
+    // Every loser is refused. Usually with 409 (token used); a loser whose attempt reaches the handler after five
+    // failures on this token were already recorded is refused with 429 by the per-token limit (by design, and it
+    // depends on timing), so both are correct here. Never anything else, and never a second winner.
+    const losers = statuses.filter((s) => s !== 201);
+    expect(losers).toHaveLength(7);
+    expect(losers.every((s) => s === 409 || s === 429)).toBe(true);
     const { rows } = await owner.query(
       'select count(*)::int as n from app.agents where agent_id in (select used_by_agent_id from app.enrollment_tokens where token_hash = $1)',
       [sha256Hex(token)],

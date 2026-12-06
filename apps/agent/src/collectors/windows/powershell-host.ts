@@ -24,6 +24,12 @@ export type SpawnHost = () => ChildProcessWithoutNullStreams;
 
 const MAX_OUTPUT_CHARS = 8 * 1024 * 1024;
 const DEFAULT_TIMEOUT_MS = 10_000;
+/**
+ * Extra time for the FIRST call on a freshly started host: it includes the process start and the engine's load, which
+ * took longer than the normal timeout on a loaded machine (a CI runner scanning the new process). A host that has
+ * answered once keeps the normal timeout, so a hung query is still cut off at once.
+ */
+export const DEFAULT_STARTUP_GRACE_MS = 30_000;
 const DENIED = '__SMD_DENIED__';
 const FAILED = '__SMD_FAILED__';
 
@@ -57,10 +63,13 @@ export class PowerShellHost {
   private calls = 0;
   private sequence = 0;
   private closed = false;
+  /** True once the current host has answered a call. */
+  private warm = false;
 
   constructor(
     private readonly start: SpawnHost = defaultSpawn,
     private readonly timeoutMs: number = DEFAULT_TIMEOUT_MS,
+    private readonly startupGraceMs: number = DEFAULT_STARTUP_GRACE_MS,
   ) {}
 
   /** Runs a script and parses its JSON output. Calls run one at a time, in order. */
@@ -79,6 +88,7 @@ export class PowerShellHost {
   private kill(): void {
     const child = this.child;
     this.child = undefined;
+    this.warm = false;
     if (child && !child.killed) child.kill();
   }
 
@@ -119,6 +129,8 @@ export class PowerShellHost {
         }
         const end = buffer.indexOf(marker);
         if (end === -1) return;
+        // The host answered, so it is started and loaded: later calls use the normal timeout.
+        this.warm = true;
         finish(parseOutput(buffer.slice(0, end)), false);
       };
       const onExit = () => finish({ ok: false, reason: 'error' }, true);
@@ -126,7 +138,7 @@ export class PowerShellHost {
         finish({ ok: false, reason: reasonFor(error) }, true);
       const timer = setTimeout(
         () => finish({ ok: false, reason: 'error' }, true),
-        this.timeoutMs,
+        this.timeoutMs + (this.warm ? 0 : this.startupGraceMs),
       );
       child.stdout.on('data', onData);
       child.once('exit', onExit);

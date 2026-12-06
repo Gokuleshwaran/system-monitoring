@@ -100,17 +100,53 @@ describe('PowerShellHost', () => {
   it('kills a host that times out and starts a new one for the next call', async () => {
     const children: FakeChild[] = [];
     let first = true;
-    const host = new PowerShellHost(() => {
-      const hang = first;
-      first = false;
-      const child = fakeChild((cmd, push) => {
-        if (!hang) push(`1\n${markerOf(cmd)}\n`);
-      });
-      children.push(child);
-      return child;
-    }, 30);
+    const host = new PowerShellHost(
+      () => {
+        const hang = first;
+        first = false;
+        const child = fakeChild((cmd, push) => {
+          if (!hang) push(`1\n${markerOf(cmd)}\n`);
+        });
+        children.push(child);
+        return child;
+      },
+      30,
+      0,
+    );
     expect(await host.run(script)).toEqual({ ok: false, reason: 'error' });
     expect(children[0]?.killed).toBe(true);
+    expect(await host.run(script)).toEqual({ ok: true, json: 1 });
+    expect(children).toHaveLength(2);
+    host.close();
+  });
+
+  it('gives the first call on a new host extra time for its start, then the normal timeout', async () => {
+    const children: FakeChild[] = [];
+    // Every reply takes 80 ms; the normal timeout is 30 ms and the start-up grace 500 ms.
+    const host = new PowerShellHost(
+      () => {
+        const child = fakeChild((cmd, push) => {
+          setTimeout(
+            () =>
+              push(`1
+${markerOf(cmd)}
+`),
+            80,
+          );
+        });
+        children.push(child);
+        return child;
+      },
+      30,
+      500,
+    );
+    // Cold: the 80 ms reply is past the normal timeout but inside the grace, so it counts.
+    expect(await host.run(script)).toEqual({ ok: true, json: 1 });
+    expect(children[0]?.killed).toBe(false);
+    // Warm: the same 80 ms reply now exceeds the normal timeout, so the host is cut off and replaced.
+    expect(await host.run(script)).toEqual({ ok: false, reason: 'error' });
+    expect(children[0]?.killed).toBe(true);
+    // The replacement host is cold again and gets the grace.
     expect(await host.run(script)).toEqual({ ok: true, json: 1 });
     expect(children).toHaveLength(2);
     host.close();
