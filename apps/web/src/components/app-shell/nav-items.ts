@@ -22,7 +22,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'Alerts',
     group: 'main',
     needs: 'D7',
-    built: false,
+    built: true,
   },
   {
     href: '/recommendations',
