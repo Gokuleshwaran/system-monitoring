@@ -36,28 +36,28 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'Enrollment tokens',
     group: 'admin',
     needs: 'M2',
-    built: false,
+    built: true,
   },
   {
     href: '/admin/agents',
     label: 'Agents',
     group: 'admin',
     needs: 'M4',
-    built: false,
+    built: true,
   },
   {
     href: '/admin/defaults',
     label: 'Default settings',
     group: 'admin',
     needs: 'S3',
-    built: false,
+    built: true,
   },
   {
     href: '/admin/audit',
     label: 'Audit log',
     group: 'admin',
     needs: 'M8',
-    built: false,
+    built: true,
   },
 ];
 
