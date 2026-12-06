@@ -273,11 +273,19 @@ jobs:
           hardening="--read-only --cap-drop ALL --security-opt no-new-privileges"
           docker run -d --name api $hardening -e SUPABASE_URL=https://abcdefgh.supabase.co -e DATABASE_URL=postgresql://smd_api:x@db.example.test:6543/postgres smd-api:ci
           docker run -d --name worker $hardening -e WORKER_DATABASE_URL=postgresql://smd_worker:x@db.example.test:6543/postgres smd-worker:ci
-          sleep 10
-          docker ps --filter name=api --filter status=running --format '{{.Names}}' | grep -q '^api$' || { docker logs api; exit 1; }
-          docker ps --filter name=worker --filter status=running --format '{{.Names}}' | grep -q '^worker$' || { docker logs worker; exit 1; }
-          docker exec api /nodejs/bin/node /app/healthcheck.mjs http://127.0.0.1:4000/api/v1/health
-          docker exec worker /nodejs/bin/node /app/healthcheck.mjs http://127.0.0.1:4100/healthz
+          # Wait for each service to answer its health URL (up to 40 seconds), then show its logs if it never does.
+          wait_healthy() {
+            for i in $(seq 1 40); do
+              if docker exec "$1" /nodejs/bin/node /app/healthcheck.mjs "$2" 2>/dev/null; then return 0; fi
+              sleep 1
+            done
+            echo "$1 did not answer $2" >&2
+            docker ps -a --filter "name=$1" >&2
+            docker logs "$1" >&2
+            return 1
+          }
+          wait_healthy api http://127.0.0.1:4000/api/v1/health
+          wait_healthy worker http://127.0.0.1:4100/healthz
           docker rm -f api worker
       - name: The web image applies its public settings at run time
         run: |
