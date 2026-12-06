@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
+import { POWERSHELL_ARGS } from '../commands.js';
 import {
   PowerShellHost,
   RECYCLE_AFTER_CALLS,
@@ -224,3 +225,36 @@ describe.skipIf(process.platform !== 'win32')('real PowerShell host', () => {
     }
   }, 30_000);
 });
+
+describe('how the host is started', () => {
+  it('reads its commands in a loop and never uses `-Command -` (a mode that stalls on lines with ; or try)', () => {
+    expect(POWERSHELL_ARGS).not.toContain('-');
+    const last = POWERSHELL_ARGS[POWERSHELL_ARGS.length - 1] ?? '';
+    expect(last).toContain('[Console]::In.ReadLine()');
+    expect(last).toContain('Invoke-Expression');
+    expect(POWERSHELL_ARGS.slice(0, 3)).toEqual([
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+    ]);
+  });
+});
+
+// The real PowerShell, only on Windows: the scripts the agent sends hold `;` and `try`/`catch`, written the moment the
+// host starts. They must run and answer (the old start-up mode never answered on some Windows builds).
+describe.skipIf(process.platform !== 'win32')(
+  'the real PowerShell host',
+  () => {
+    it('answers a script with semicolons and try/catch sent at start-up, and a second one after it', async () => {
+      const host = new PowerShellHost();
+      try {
+        const first = await host.run({ id: 'semi', body: "1 + 1; 'x'" });
+        expect(first).toEqual({ ok: true, json: [2, 'x'] });
+        const second = await host.run({ id: 'again', body: '@{ a = 1 }' });
+        expect(second).toEqual({ ok: true, json: { a: 1 } });
+      } finally {
+        host.close();
+      }
+    }, 60_000);
+  },
+);

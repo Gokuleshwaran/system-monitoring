@@ -22,11 +22,22 @@ function system32(): string {
   return join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32');
 }
 
+/**
+ * The persistent host reads one command per line from its standard input and runs it itself. It is NOT started with
+ * `-Command -`: on some Windows builds that mode waits for more input before it runs a line that holds a `;` or a
+ * `try`/`catch` (every script the agent sends), so the host never answered and every call timed out after 40 s
+ * (found on a Windows 11 laptop: no default route, no process list, no enrollment). A loop that reads each line with
+ * `[Console]::In.ReadLine()` has no such parser mode. The text sent is still only the agent's own fixed scripts
+ * (`HostScript`); nothing from a caller or a payload ever reaches it.
+ */
+export const POWERSHELL_READ_LOOP =
+  'while ($true) { $l = [Console]::In.ReadLine(); if ($null -eq $l) { break }; try { Invoke-Expression $l } catch { } }';
+
 export const POWERSHELL_ARGS = [
   '-NoProfile',
   '-NonInteractive',
   '-Command',
-  '-',
+  POWERSHELL_READ_LOOP,
 ] as const;
 
 /** Loop mode: one long-lived process that prints a table every 5 seconds (measured 0.10% of a core). */
