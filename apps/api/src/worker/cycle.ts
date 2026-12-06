@@ -7,6 +7,7 @@ import { BUCKET_MS, settledBuckets, windowBuckets } from './buckets.js';
 import { evaluateCycle, SOURCE_INTERVAL_SECONDS } from './evaluate.js';
 import type { Lease } from './lease.js';
 import { planActions, type Action } from './lifecycle.js';
+import { attachRecommendations } from './recommendation-context.js';
 import {
   readAlertStates,
   readMachines,
@@ -80,7 +81,17 @@ export async function runCycle(deps: CycleDeps): Promise<CycleResult> {
   }));
   const observations = evaluateCycle(inputs, rules, starts);
   const alerts = await readAlertStates(deps.db);
-  const actions = planActions(observations, rules, alerts);
+  const planned = planActions(observations, rules, alerts);
+  // Advice is secondary: if gathering it fails the alerts are still applied, without a recommendation.
+  const actions = await attachRecommendations(deps.db, planned).catch(
+    (error: unknown) => {
+      deps.logger.warn(
+        { error },
+        'Recommendations could not be prepared; applying the alerts without them',
+      );
+      return planned;
+    },
+  );
   const apply =
     deps.apply ??
     ((list: readonly Action[]) =>
