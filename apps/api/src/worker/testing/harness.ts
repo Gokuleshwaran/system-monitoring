@@ -281,13 +281,14 @@ function lay(
   fromS: number,
   toS: number,
   online: (t: number) => boolean,
+  startMs: number,
 ): Sample[] {
   const out: Sample[] = [];
   const first = Math.ceil(Math.max(fromS, 0) / cadenceS) * cadenceS;
   for (let t = first; t < toS; t += cadenceS) {
     if (!online(t)) continue;
     const value = fn(t);
-    if (value !== null) out.push({ at: t * 1000, value });
+    if (value !== null) out.push({ at: startMs + t * 1000, value });
   }
   return out;
 }
@@ -351,12 +352,22 @@ export function simulate(options: SimOptions): SimResult {
         bySubject.set(subject, list);
         samples.set(metric, bySubject);
       };
-      if (m.cpu) put('cpu_pct', '', lay(m.cpu, 2, from, t, online));
-      if (m.mem) put('mem_used_pct', '', lay(m.mem, 2, from, t, online));
+      if (m.cpu)
+        put('cpu_pct', '', lay(m.cpu, 2, from, t, online, options.startMs));
+      if (m.mem)
+        put(
+          'mem_used_pct',
+          '',
+          lay(m.mem, 2, from, t, online, options.startMs),
+        );
       for (const [vol, fn] of Object.entries(m.disk ?? {}))
-        put('disk_used_pct', vol, lay(fn, 30, from, t, online));
+        put(
+          'disk_used_pct',
+          vol,
+          lay(fn, 30, from, t, online, options.startMs),
+        );
       for (const [idx, fn] of Object.entries(m.gpu ?? {}))
-        put('gpu_util_pct', idx, lay(fn, 5, from, t, online));
+        put('gpu_util_pct', idx, lay(fn, 5, from, t, online, options.startMs));
       // Heartbeats every 15 s while the agent is up.
       let age: number | null = null;
       for (
