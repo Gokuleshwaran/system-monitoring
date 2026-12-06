@@ -378,3 +378,13 @@ Verified by unit tests: directory resolution, the env variable, the two runtime 
 `apps/api/src/route-coverage.test.ts` (unit, runs without a database, passed): the composed API serves every contract endpoint exactly once with the guard its contract implies, serves nothing without a contract except the readiness probe, and keeps credentials and tokens out of the request log. Mutation-checked (dropping a route group from `compose.ts` made it fail). It found that **S5 (`PATCH /api/v1/alert-rules/{rule_key}`) is a contract endpoint that nothing serves**; the test pins that as a known gap.
 
 `apps/api/src/routes/api-suite.integration.test.ts` (**written, not run**, needs `DATABASE_URL`): walks every dashboard read that needs only the machine IP as a viewer and an admin, validates 200 bodies against the contract schema, checks problem+json with a request id, and scans the request log for the agent credential. Who may call what is already walked in `security/attacks.integration.test.ts` (T11). No agent CI step was added because no agent integration test exists (section 24).
+
+## 27. Analytics worker foundation (E9-4, story SMD-116; design in docs/analytics/design.md)
+
+- **Where:** `apps/api/src/worker/`, started with `node dist/worker/index.js`; a second entry point of `apps/api`, not a new app.
+- **Role:** `smd_worker` (migration `20261206110000_create_worker_role.sql`): select on what an evaluation reads, a column grant on `agents` without credential columns, execute on the two lease functions only. It cannot write any table. `WORKER_DATABASE_URL`; the pool config refuses a user that is not `smd_worker`.
+- **Cycle:** every 15 s on the epoch boundary (never two at once; a late tick is skipped and logged). It takes the lease (`app.evaluator_lease`, a table row, because the pooler is in transaction mode), reads rules, machines with an active agent and samples (one query per source for all machines), evaluates in pure TypeScript and hands the observations to `apply`.
+- **`apply` is a seam:** in this story it does nothing, so the worker writes only the lease. E9-5 plugs in `apply_alert_actions` (open, escalate, clear, cooldown, history, audit).
+- **Rules of the data:** 15 s buckets, only buckets that ended at least 15 s ago; fast sources averaged, slower sources carry the latest sample no older than 1.5 times the interval (at least 15 s); a missing bucket is `null`, never 0, and holds the state.
+- **Health:** `GET /healthz` on `WORKER_HEALTH_PORT` (default 4100): 200 while cycles finish (leader or standby), 503 after 45 s without one or when the database failed.
+- **Shutdown:** SIGTERM/SIGINT stop the timer, wait for the running cycle, release the lease, close the pool.

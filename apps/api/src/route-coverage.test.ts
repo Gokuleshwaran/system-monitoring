@@ -33,10 +33,10 @@ function composition() {
 // operational route for the load balancer. Anything else without a contract is a failure.
 const OPERATIONAL_ROUTES = new Set(['GET /api/v1/ready']);
 
-// Contract endpoints that are known not to be served yet. S5 (tune an alert rule) was left out in Batch 1 of E7
-// on purpose and is still open. This list is asserted EXACTLY: serving S5 makes the test fail until it is removed
-// here, and any other missing endpoint fails at once.
-const KNOWN_UNSERVED = new Set(['PATCH /api/v1/alert-rules/{rule_key}']);
+// Contract endpoints that are known not to be served yet. S5 (tune an alert rule) was served by E9-2, so the list is
+// empty. It is asserted EXACTLY: a contract endpoint that is added without a route fails here at once, unless it is
+// listed on purpose.
+const KNOWN_UNSERVED = new Set<string>();
 
 describe('route coverage (E7-14)', () => {
   const { logger } = createCapturingLogger();

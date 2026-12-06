@@ -224,6 +224,12 @@ export const ERROR_CATALOG = {
     title: 'Alert not found',
     detail: 'No such alert on that machine.',
   },
+  alert_rule_not_found: {
+    status: 404,
+    retryable: false,
+    title: 'Alert rule not found',
+    detail: 'No such alert rule.',
+  },
   token_not_found: {
     status: 404,
     retryable: false,

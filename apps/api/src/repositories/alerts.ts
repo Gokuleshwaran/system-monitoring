@@ -22,6 +22,8 @@ export interface AlertRecord {
   readonly acknowledgedBy: UserRef | null;
   readonly clearedAt: Date | null;
   readonly evidence: Record<string, unknown>;
+  /** The volume or GPU an alert is about; null for machine-wide rules. Absent only in fixtures that predate E9-2. */
+  readonly subject?: string | null;
   /** `opened_at` as the database prints it (microseconds): the cursor position. */
   readonly openedKey: string;
 }
@@ -68,7 +70,18 @@ export interface AlertRuleRecord {
   readonly clearPoints: number;
   readonly cooldownSeconds: number;
   readonly enabled: boolean;
+  /** Increases on every real change of the rule (E9-2). */
+  readonly version?: number;
 }
+
+export type RuleUpdateOutcome =
+  | { readonly outcome: 'ok'; readonly changed: boolean }
+  | { readonly outcome: 'not_found' }
+  | {
+      readonly outcome: 'invalid';
+      readonly field: string;
+      readonly message: string;
+    };
 
 export type AcknowledgeOutcome = 'ok' | 'not_found' | 'already_cleared';
 
@@ -84,6 +97,7 @@ interface AlertRaw {
   acknowledged_by_name: string | null;
   cleared_at: Date | null;
   evidence: Record<string, unknown>;
+  subject?: string;
   opened_key: string;
 }
 
@@ -109,11 +123,12 @@ interface RuleRaw {
   clear_points: number;
   cooldown_seconds: number;
   enabled: boolean;
+  version?: number;
 }
 
 const ALERT_COLUMNS = `
   a.id::float8 as id, host(a.machine_ip) as machine_ip, a.rule_key, a.severity, a.status, a.opened_at,
-  a.acknowledged_at, a.acknowledged_by, p.display_name as acknowledged_by_name, a.cleared_at, a.evidence,
+  a.acknowledged_at, a.acknowledged_by, p.display_name as acknowledged_by_name, a.cleared_at, a.evidence, a.subject,
   to_char(a.opened_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as opened_key`;
 
 const toAlert = (r: AlertRaw): AlertRecord => ({
@@ -130,7 +145,25 @@ const toAlert = (r: AlertRaw): AlertRecord => ({
       : { userId: r.acknowledged_by, displayName: r.acknowledged_by_name },
   clearedAt: r.cleared_at,
   evidence: r.evidence,
+  ...(r.subject === undefined
+    ? {}
+    : { subject: r.subject === '' ? null : r.subject }),
   openedKey: r.opened_key,
+});
+
+const RULE_COLUMNS = `rule_key, metric, warning_threshold, critical_threshold, window_seconds::int as window_seconds,
+  clear_points::int as clear_points, cooldown_seconds::int as cooldown_seconds, enabled, version`;
+
+const toRule = (r: RuleRaw): AlertRuleRecord => ({
+  ruleKey: r.rule_key,
+  metric: r.metric,
+  warningThreshold: r.warning_threshold,
+  criticalThreshold: r.critical_threshold,
+  windowSeconds: r.window_seconds,
+  clearPoints: r.clear_points,
+  cooldownSeconds: r.cooldown_seconds,
+  enabled: r.enabled,
+  ...(r.version === undefined ? {} : { version: r.version }),
 });
 
 export class AlertRepository {
@@ -242,20 +275,60 @@ export class AlertRepository {
   /** Every alert rule with its thresholds (D12). */
   async listRules(): Promise<AlertRuleRecord[]> {
     const rows = await this.db.query<RuleRaw>(
-      `select rule_key, metric, warning_threshold, critical_threshold, window_seconds::int as window_seconds,
-              clear_points::int as clear_points, cooldown_seconds::int as cooldown_seconds, enabled
+      `select ${RULE_COLUMNS}
          from app.alert_rules
         order by rule_key`,
     );
-    return rows.map((r) => ({
-      ruleKey: r.rule_key,
-      metric: r.metric,
-      warningThreshold: r.warning_threshold,
-      criticalThreshold: r.critical_threshold,
-      windowSeconds: r.window_seconds,
-      clearPoints: r.clear_points,
-      cooldownSeconds: r.cooldown_seconds,
-      enabled: r.enabled,
-    }));
+    return rows.map(toRule);
+  }
+
+  /** One rule, or null. */
+  async findRule(ruleKey: string): Promise<AlertRuleRecord | null> {
+    const rows = await this.db.query<RuleRaw>(
+      `select ${RULE_COLUMNS} from app.alert_rules where rule_key = $1::text`,
+      [ruleKey],
+    );
+    const row = rows[0];
+    return row === undefined ? null : toRule(row);
+  }
+
+  /**
+   * S5. The database function checks the admin again, validates every bound, increases the version only on a real
+   * change and audits in the same transaction. `patch` carries only the fields to change.
+   */
+  async updateRule(input: {
+    readonly ruleKey: string;
+    readonly patch: Record<string, unknown>;
+    readonly actor: string;
+    readonly requestId: string;
+  }): Promise<RuleUpdateOutcome> {
+    const rows = await this.db.query<{
+      result: {
+        outcome?: string;
+        changed?: boolean;
+        field?: string;
+        message?: string;
+      };
+    }>(
+      'select app.update_alert_rule($1::text, $2::jsonb, $3::uuid, $4::text) as result',
+      [
+        input.ruleKey,
+        JSON.stringify(input.patch),
+        input.actor,
+        input.requestId,
+      ],
+    );
+    const result = rows[0]?.result;
+    if (result?.outcome === 'ok') {
+      return { outcome: 'ok', changed: result.changed === true };
+    }
+    if (result?.outcome === 'invalid') {
+      return {
+        outcome: 'invalid',
+        field: result.field ?? '$',
+        message: result.message ?? 'The value is not valid.',
+      };
+    }
+    return { outcome: 'not_found' };
   }
 }
